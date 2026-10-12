@@ -223,6 +223,49 @@ class BodyMeasurements extends Table with UuidPrimaryKey {
   RealColumn get calfCm => real().nullable()();
 }
 
+// ─── Nutrition ───────────────────────────────────────────────────────────────
+
+/// Un aliment de la bibliothèque personnelle (NU-02), avec sa propre portion
+/// de référence (libellé libre : « 100 g », « 1 œuf »…). Archivé (`deletedAt`)
+/// plutôt que supprimé s'il est déjà utilisé dans le journal, comme un
+/// exercice perso (EX-05). *Ajoutée en v14.*
+@TableIndex.sql(
+  'CREATE UNIQUE INDEX foods_active_barcode ON foods (barcode) '
+  'WHERE deleted_at IS NULL AND barcode IS NOT NULL',
+)
+class Foods extends Table with UuidPrimaryKey, Timestamps {
+  // Les intitulés CIQUAL très descriptifs dépassent parfois 100 caractères.
+  TextColumn get name => text().withLength(min: 1, max: 200)();
+
+  /// Nom en minuscules sans accents, pour la recherche (comme EX-02).
+  TextColumn get nameNormalized => text()();
+  TextColumn get portionLabel => text()();
+  RealColumn get kcal => real()();
+  RealColumn get proteinG => real()();
+  RealColumn get carbsG => real()();
+  RealColumn get fatG => real()();
+
+  /// Code-barre scanné (NU-07, NU-08) ; `null` si créé à la main.
+  TextColumn get barcode => text().nullable()();
+
+  /// Aliment générique livré avec l'app (table Ciqual, D53), par opposition à
+  /// un aliment ajouté par l'utilisateur. Sert à ne pas noyer « Aliments »
+  /// sous ~3000 entrées : la bibliothèque n'affiche que les siens par défaut,
+  /// la recherche porte sur les deux. *Ajoutée en v15.*
+  BoolColumn get isBuiltIn => boolean().withDefault(const Constant(false))();
+}
+
+/// Un repas du journal (NU-03) : un aliment, une quantité (multiplicateur de
+/// sa portion de référence), un jour. *Ajoutée en v14.*
+@TableIndex(name: 'food_entries_day', columns: {#day})
+class FoodEntries extends Table with UuidPrimaryKey {
+  TextColumn get foodId => text().references(Foods, #id)();
+  DateTimeColumn get day => dateTime()();
+  RealColumn get quantity => real()();
+  TextColumn get mealLabel => text().nullable()();
+  DateTimeColumn get createdAt => dateTime().clientDefault(clock.now)();
+}
+
 // ─── Réglages ────────────────────────────────────────────────────────────────
 
 /// Réglages (ST-*) et état du minuteur de repos, sous forme clé → valeur.

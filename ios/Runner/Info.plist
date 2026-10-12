@@ -30,6 +30,9 @@
 	     sommeil dans Apple Santé. -->
 	<key>NSHealthShareUsageDescription</key>
 	<string>AppMuscu lit tes pas, ta distance, tes calories et ton sommeil pour les afficher dans l'onglet Activité.</string>
+	<!-- Onglet Nutrition (D47) : caméra pour scanner le code-barre d'un aliment. -->
+	<key>NSCameraUsageDescription</key>
+	<string>AppMuscu utilise l'appareil photo pour scanner le code-barre d'un aliment.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

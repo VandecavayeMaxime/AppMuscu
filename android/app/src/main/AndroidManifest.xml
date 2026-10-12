@@ -19,6 +19,11 @@
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
 
+    <!-- Nutrition (D47) : caméra pour scanner un code-barre, réseau pour
+         interroger OpenFoodFacts (seule exception au 100 % hors-ligne). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:label="AppMuscu"
         android:name="${applicationName}"

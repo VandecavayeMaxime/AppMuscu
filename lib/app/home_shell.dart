@@ -5,8 +5,11 @@ import '../features/workout/presentation/active_workout_bar.dart';
 
 /// Écran principal : l'onglet actif au-dessus, la barre d'onglets en bas et,
 /// juste au-dessus d'elle, la séance réduite s'il y en a une (WO-20).
-/// Réglages n'a pas de 4e onglet ici (D32) : une icône en haut à droite des 3
-/// autres onglets (`SettingsButton`) y mène aussi vite.
+/// Réglages n'est pas un onglet ici (D32) : une icône en haut à droite de
+/// chacun des 4 onglets (`SettingsButton`) y mène aussi vite. Nutrition, lui,
+/// est un vrai 4e onglet (D46), à la différence d'Activité qui a rejoint les
+/// sous-onglets de Stats (D37) : plus de contenu propre (bibliothèque et
+/// journal, pas juste une courbe) pour justifier le sien.
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key, required this.navigationShell});
 
@@ -42,6 +45,11 @@ class HomeShell extends StatelessWidget {
                 icon: Icon(Icons.insights_outlined),
                 selectedIcon: Icon(Icons.insights),
                 label: 'Stats',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.restaurant_outlined),
+                selectedIcon: Icon(Icons.restaurant),
+                label: 'Nutrition',
               ),
             ],
           ),

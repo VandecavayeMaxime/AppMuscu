@@ -7,6 +7,8 @@ import '../../features/workout/domain/set_type.dart';
 import '../utils/text_normalizer.dart';
 import 'app_database.steps.dart';
 import 'seed/built_in_exercises.dart';
+import 'seed/built_in_foods.dart';
+import 'seed/foods_removed_in_v16.dart';
 import 'tables.dart';
 
 // Code généré par Drift à partir des tables (ne pas modifier à la main).
@@ -23,6 +25,8 @@ part 'app_database.g.dart';
     WorkoutSets,
     BodyMeasurements,
     Settings,
+    Foods,
+    FoodEntries,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -36,7 +40,7 @@ class AppDatabase extends _$AppDatabase {
   /// 2. `dart run build_runner build` puis `dart run drift_dev make-migrations` ;
   /// 3. écrire l'étape `fromXToY` ci-dessous et compléter test/drift/.
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -44,6 +48,7 @@ class AppDatabase extends _$AppDatabase {
     onCreate: (m) async {
       await m.createAll();
       await batch((b) => b.insertAll(exercises, builtInExercises));
+      await batch((b) => b.insertAll(foods, builtInFoods));
     },
     // Base existante plus ancienne : on applique les étapes une par une.
     onUpgrade: stepByStep(
@@ -210,6 +215,28 @@ class AppDatabase extends _$AppDatabase {
       // cohérentes, voir docs/ARCHITECTURE.md §4). Aucune colonne ajoutée.
       from12To13: (m, schema) async {
         await batch((b) => b.insertAll(exercises, builtInExercisesAddedInV13));
+      },
+      // v14 : bibliothèque d'aliments et journal (NU, D46/D47).
+      from13To14: (m, schema) async {
+        await m.createTable(schema.foods);
+        await m.createIndex(schema.foodsActiveBarcode);
+        await m.createTable(schema.foodEntries);
+        await m.createIndex(schema.foodEntriesDay);
+      },
+      // v15 : bibliothèque d'aliments génériques Ciqual (D53).
+      from14To15: (m, schema) async {
+        await m.addColumn(schema.foods, schema.foods.isBuiltIn);
+        await batch((b) => b.insertAll(foods, builtInFoods));
+      },
+      // v16 : la liste Ciqual gardait une entrée par découpe/variante (D54,
+      // ex. 24 pour l'agneau) — ne reste que l'« aliment moyen » le plus
+      // générique par sous-groupe (ex. agneau cru/cuit). Aucune colonne
+      // ajoutée : purge des aliments intégrés devenus inutiles.
+      from15To16: (m, schema) async {
+        await (delete(foods)..where(
+              (f) => f.isBuiltIn.equals(true) & f.id.isIn(foodsRemovedInV16),
+            ))
+            .go();
       },
     ),
     // À chaque ouverture : SQLite n'applique les clés étrangères que si on le demande.

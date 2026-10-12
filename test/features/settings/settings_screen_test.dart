@@ -79,6 +79,8 @@ void main() {
     expect(themeMode(), ThemeMode.system);
 
     await openSettings(tester);
+    await tester.ensureVisible(find.text('Sombre'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sombre'));
     await tester.pumpAndSettle();
 
@@ -110,4 +112,66 @@ void main() {
       expect(screenAwakeOf(tester).keptOn, isFalse);
     },
   );
+
+  testApp('objectif calorique quotidien, réglé à la main (ST-05)', (
+    tester,
+  ) async {
+    await openSettings(tester);
+    expect(find.text('2000 kcal'), findsOneWidget);
+
+    await tester.tap(find.text('Objectif calorique quotidien'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '2200');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2200 kcal'), findsOneWidget);
+  });
+
+  testApp('objectifs de macros quotidiens, réglés à la main (ST-06)', (
+    tester,
+  ) async {
+    await openSettings(tester);
+    expect(find.text('250 g'), findsOneWidget); // glucides
+    expect(find.text('100 g'), findsOneWidget); // protéines
+    expect(find.text('65 g'), findsOneWidget); // lipides
+
+    await tester.tap(find.text('Objectif de protéines'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '120');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('120 g'), findsOneWidget);
+  });
+
+  testApp('clé API Gemini, réglée à la main (D52)', (tester) async {
+    await openSettings(tester);
+    expect(find.text('Non réglée'), findsOneWidget);
+
+    await tester.tap(find.text('Clé API Gemini'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'ma-cle-secrete-1234');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('••••1234'), findsOneWidget);
+  });
+
+  testApp('tutoriel pour obtenir une clé API Gemini, avec un lien (D52)', (
+    tester,
+  ) async {
+    await openSettings(tester);
+
+    await tester.tap(find.text('Comment obtenir une clé API ?'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('aistudio.google.com'), findsWidgets);
+
+    await tester.tap(find.text('Ouvrir aistudio.google.com'));
+    await tester.pumpAndSettle();
+
+    expect(urlOpenerOf(tester).opened, [
+      Uri.parse('https://aistudio.google.com/app/apikey'),
+    ]);
+  });
 }

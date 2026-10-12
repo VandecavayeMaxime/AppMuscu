@@ -1,6 +1,6 @@
 # AppMuscu — Spécification fonctionnelle (MVP)
 
-> Statut : **brouillon à valider** · Dernière mise à jour : 2026-09-26
+> Statut : **brouillon à valider** · Dernière mise à jour : 2026-10-04
 > Document compagnon : [ARCHITECTURE.md](ARCHITECTURE.md) (choix techniques, modèle de données, plan de développement)
 
 ---
@@ -32,7 +32,7 @@ Application mobile de suivi de musculation inspirée de **Strong** : noter vite 
 | Technologie | Flutter (Dart) |
 | Plateforme cible | **Android uniquement** (développement sous Windows, tests sur le téléphone Android du développeur) |
 | Développeur | Débutant en Flutter : chaque jalon introduit et explique ses nouveaux concepts |
-| Réseau | Aucun, 100 % hors-ligne. Données stockées localement (SQLite) |
+| Réseau | Aucun, 100 % hors-ligne, pour tout le reste de l'app. Données stockées localement (SQLite). **Exception** : le scan de code-barre d'un aliment (NU-07) interroge OpenFoodFacts en ligne — nécessite une connexion, échoue proprement sinon (D47) |
 | Évolutivité | Modèle de données conçu pour permettre une sync cloud en v2 sans migration destructive |
 | Langue / unités | Interface en français, poids en kg |
 
@@ -51,6 +51,10 @@ Application mobile de suivi de musculation inspirée de **Strong** : noter vite 
 | **1RM estimé** | Charge qu'on pourrait soulever une seule fois, estimée à partir d'une série (RG-13). |
 | **Muscles secondaires** | Muscles qu'un exercice fait travailler en plus de son groupe musculaire principal (triceps et épaules pour le développé couché). |
 | **Mesure** | Valeur corporelle datée, saisie à la main : poids, masse grasse, masse musculaire ou tour (bras, taille…). |
+| **Aliment** | Entrée de la bibliothèque personnelle de nutrition : nom, calories et macros (protéines, glucides, lipides) pour une portion de référence propre à l'aliment (ex. « 100 g », « 1 œuf »). |
+| **Repas** | Entrée du journal d'un jour : un aliment, une quantité (multiplicateur de sa portion de référence), un libellé optionnel (petit-déj, midi, soir, collation). |
+| **Objectif calorique** | Valeur quotidienne fixe de calories visée, réglée dans Réglages. |
+| **Bilan (calorique)** | Calories consommées (repas du jour) moins calories actives brûlées (lues dans l'onglet Activité, D36). |
 
 ## 4. Navigation et écrans
 
@@ -60,8 +64,9 @@ Barre d'onglets en bas, 4 entrées :
 |---|---|
 | **Séance** | Liste des modèles, création de modèle. Toute séance démarre d'un modèle |
 | **Exercices** | Bibliothèque, recherche, filtres, exercices perso |
-| **Stats** | Séances par semaine, carte des muscles travaillés, poids et mensurations (§5.6) |
-| **Réglages** | Temps de repos par défaut, son et vibration, écran allumé, thème |
+| **Stats** | Séances par semaine, carte des muscles travaillés, poids et mensurations, activité (§5.6) |
+| **Nutrition** | Bibliothèque d'aliments, journal du jour, bilan calorique (§5.7) |
+| **Réglages** | Temps de repos par défaut, son et vibration, écran allumé, thème, objectif calorique |
 
 L'écran **Séance en cours** s'ouvre en plein écran par-dessus les onglets. On peut le réduire en une barre au-dessus des onglets, visible dans tous les onglets (WO-20) :
 
@@ -366,6 +371,7 @@ Priorités : **M** = Must (indispensable au MVP) · **S** = Should (MVP si le te
 | ST-02 | Activer ou désactiver le son et la vibration de fin de repos (deux interrupteurs, activés au départ). Le changement vaut à partir du repos suivant. | M |
 | ST-03 | Thème clair, sombre ou selon le système (au départ). | S |
 | ST-04 | Garder l'écran allumé tant qu'une séance est en cours (désactivé au départ). | C |
+| ST-05 | **Objectif calorique quotidien** (NU-05) : une valeur fixe réglée par l'utilisateur. | M |
 
 ### 5.6 Onglet Stats (SA)
 
@@ -378,6 +384,20 @@ Priorités : **M** = Must (indispensable au MVP) · **S** = Should (MVP si le te
 | SA-05 | Sous les silhouettes, les groupes musculaires travaillés sur la semaine, du plus au moins travaillé : nom, nombre de séries (RG-17), puis une échelle des 3 zones (RG-23) avec les 2 seuils chiffrés et un repère à la position du muscle. Toucher un muscle sur une silhouette met sa ligne en avant. Semaine sans aucune série validée : la carte reste affichée, tout en gris, avec un message sous la liste. | S |
 | SA-06 | **Nouvelle mesure** : « + Mesure » ouvre un formulaire daté du jour (date modifiable) : poids (kg), masse grasse (%), masse musculaire (kg) et tours en cm (cou, poitrine, bras, avant-bras, taille, hanches, fesses, cuisse, mollet). Tous les champs sont facultatifs, mais il faut au moins une valeur (RG-22). Chaque champ affiche en grisé sa dernière valeur, qui n'est **pas** enregistrée si on n'y touche pas. | M |
 | SA-07 | **Sous-onglet « Corps »** : la courbe du poids avec sa moyenne lissée (RG-20) et sa période (1 mois, 3 mois au départ, 1 an), la dernière valeur en gros et son écart (RG-21) ; la masse grasse et la masse musculaire (dernière valeur et écart) ; puis les tours, écrits autour de la silhouette neutre de la carte des muscles (D26), chacun avec sa valeur et son écart. Seules les mesures déjà saisies apparaissent ; sans aucune mesure, un message invite à en ajouter. | M |
+
+### 5.7 Nutrition (NU)
+
+| ID | Exigence | Prio |
+|---|---|---|
+| NU-01 | Un onglet **Nutrition**, au même niveau que Séance, Exercices, Stats et Réglages (D46). | M |
+| NU-02 | **Bibliothèque d'aliments** personnelle (comme la bibliothèque d'exercices, EX) : nom, calories, protéines, glucides et lipides, pour une portion de référence propre à l'aliment (libellé libre, ex. « 100 g », « 1 œuf », « 1 part »). Créer, modifier, supprimer un aliment. | M |
+| NU-03 | **Journal du jour** : ajouter un repas en choisissant un aliment de la bibliothèque et une quantité (multiplicateur de sa portion de référence), modifier ou supprimer un repas du jour. Navigation entre jours (comme le résumé des séances passées). | M |
+| NU-04 | **Total du jour** : calories, protéines, glucides et lipides, somme des repas du journal de ce jour. | M |
+| NU-05 | **Objectif calorique quotidien** (ST-05), une valeur fixe réglée par l'utilisateur dans Réglages. | M |
+| NU-06 | **Bilan du jour** : calories consommées (NU-04) moins calories actives brûlées (réutilise l'onglet Activité, D36), comparé à l'objectif (NU-05). | M |
+| NU-07 | **Scanner un code-barre** (depuis la création d'un aliment) : ouvre la caméra, décode le code, interroge OpenFoodFacts (D47). Trouvé → pré-remplit le formulaire (nom, calories, macros pour 100 g, portion de référence « 100 g »), code-barre enregistré sur l'aliment créé. Échec (pas de réseau, ou code inconnu d'OpenFoodFacts) → message d'erreur, retour au formulaire vide. | S |
+| NU-08 | **Code-barre déjà connu** : scanner le code-barre d'un aliment déjà créé (NU-07) le retrouve directement dans la bibliothèque, sans nouvelle requête à OpenFoodFacts. | S |
+
 ## 6. Règles de gestion
 
 | ID | Règle |
@@ -434,6 +454,7 @@ Priorités : **M** = Must (indispensable au MVP) · **S** = Should (MVP si le te
 - **Bibliothèque :** enrichir la liste d'exercices intégrés
 - **Cloud :** comptes et synchronisation multi-appareils (ex. Supabase)
 - **Plateformes et intégrations :** widget d'écran d'accueil *(iOS : ébauche en place, jamais testée en vrai sans Mac ; Health Connect/Apple Santé : faits, D36)*
+- **Nutrition :** historique/tendance du bilan calorique sur plusieurs jours *(bibliothèque d'aliments, journal, objectif, bilan du jour : D46, NU-01 à NU-06)*
 
 ## 9. Décisions
 
@@ -484,3 +505,8 @@ Priorités : **M** = Must (indispensable au MVP) · **S** = Should (MVP si le te
 | D43 | Après le premier essai de D42, revu plus simple | **La ligne du poids devient juste son chiffre, centré** (plus de nom « Poids » ni d'écart à côté, à la différence de masse grasse et masse musculaire) — reste tapotable, toujours pour ouvrir sa page |
 | D44 | Signalé gênant par l'utilisateur, suite à D43 | **Toucher le chiffre du poids sélectionne le poids pour le graphique commun** (comme un tour sur la silhouette, D31), au lieu d'ouvrir la page du poids — ouvrir une page redonnait justement l'impression du graphique cliquable retiré en D40 |
 | D45 | Demandé explicitement par l'utilisateur | **Plus de page séparée par mesure (SA-08 retiré)** : masse grasse et masse musculaire sélectionnent désormais aussi le champ pour le graphique commun en les touchant (comme le poids, D44, et les tours, D31), au lieu d'ouvrir `MeasurementDetailScreen` — supprimé, avec sa route et les méthodes de modification/suppression d'une valeur précise (`BodyRepository.updateValue`/`clearValue`) qui ne servaient qu'à lui. Plus aucun moyen de corriger ou supprimer une mesure d'un jour passé dans l'app, en échange d'un onglet Corps plus simple |
+| D46 | Demandé explicitement par l'utilisateur | **Nutrition (NU-01 à NU-06)** : bilan calorique (consommé − brûlé), pas juste les calories actives déjà lues dans l'onglet Activité (D36). Saisie via une **bibliothèque d'aliments personnelle** (pas de recherche en ligne, l'app étant 100 % hors-ligne) plutôt qu'une base externe, chaque aliment ayant sa propre portion de référence (libellé libre, ex. « 100 g » ou « 1 œuf », pas toujours 100 g — plus flexible pour les aliments comptés à l'unité). Calories **et** les 3 macros (protéines, glucides, lipides) suivis, pas seulement les calories. Objectif calorique **fixe**, réglé à la main (ST-05), pas calculé automatiquement. **Nouvel onglet dédié** plutôt qu'un sous-onglet de Stats ou d'Activité — à l'inverse du choix fait pour Activité (D37, un onglet de moins), la nutrition est jugée assez distincte (bibliothèque + journal, pas juste une courbe) pour justifier le sien. Historique/tendance du bilan sur plusieurs jours reporté à plus tard (roadmap, §8), ce premier jalon se limitant au bilan du jour |
+| D47 | Demandé explicitement par l'utilisateur | **Scan de code-barre pour un aliment (NU-07, NU-08)**, en interrogeant **OpenFoodFacts** en ligne — première **exception** à la contrainte « 100 % hors-ligne » (§2) du projet. Choisi plutôt que de rester 100 % hors-ligne (biblothèque perso uniquement, pas de code-barre reconnu automatiquement) pour éviter la ressaisie manuelle des infos nutritionnelles d'un produit du commerce. En cas d'échec (pas de réseau, code inconnu), juste un message d'erreur — pas de repli automatique vers un formulaire pré-rempli, l'utilisateur recrée l'aliment à la main si besoin. Un aliment déjà créé via un scan retrouve son code-barre directement, sans nouvel appel réseau |
+| D52 | Demandé explicitement par l'utilisateur | **Lecture d'étiquette nutritionnelle par photo, via Gemini (Google)**, deuxième exception à la contrainte « 100 % hors-ligne » (§2) : la photo et une clé API Gemini (réglée à la main dans Réglages, avec tutoriel et lien vers aistudio.google.com) sont envoyées à `gemini-3.8-flash`, qui renvoie directement les valeurs nutritionnelles en JSON structuré (`responseSchema`), plutôt que de tenter un OCR + une analyse du texte en local. En cas d'échec, le message affiché reprend la raison exacte renvoyée par Gemini (réseau, clé invalide, étiquette illisible…), pas un message générique |
+| D53 | Demandé explicitement par l'utilisateur | **Bibliothèque de ~3000 aliments génériques intégrés**, importés de la table **Ciqual 2020** (ANSES, licence ouverte, créditée dans Réglages comme RepDB, D30) plutôt que d'OpenFoodFacts (orienté produits de marque avec code-barre, pas aliments génériques) (colonne `is_built_in`, migration v14 → v15) |
+| D54 | Demandé explicitement par l'utilisateur | **« Aliments » affiche tout, pas seulement les siens** (retour sur la 2ᵉ moitié de D53) — avec ou sans recherche, les aliments de l'utilisateur et ceux de Ciqual se mélangent, triés par nom. **Doublons de granularité Ciqual retirés** (ex. 24 découpes d'agneau ramenées à 2 : cru/cuit) : par sous-groupe Ciqual, seul l'« aliment moyen » le plus générique est gardé quand il existe, le reste n'a pas de doublon à retirer (migration v15 → v16, ~1340 aliments intégrés restants sur ~3079) |

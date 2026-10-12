@@ -11,6 +11,13 @@ AppDatabase createTestDatabase() {
   return AppDatabase(NativeDatabase.memory());
 }
 
+/// Règle directement la clé API Gemini (D52), sans passer par Réglages.
+Future<void> setGeminiApiKey(AppDatabase db, String key) => db
+    .into(db.settings)
+    .insertOnConflictUpdate(
+      SettingsCompanion.insert(key: 'gemini_api_key', value: key),
+    );
+
 /// Identifiants fixes de trois exercices de base (voir built_in_exercises.dart).
 const benchPressId = '509d3ccf-bf4e-411b-a5db-2d2e491f586c';
 const squatId = 'c152f391-b038-44f6-b8df-cfef1d1a789d';
@@ -94,6 +101,52 @@ Future<void> addMeasurement(
         weightKg: Value(weightKg),
         bodyFatPercent: Value(bodyFatPercent),
         muscleMassKg: Value(muscleMassKg),
+      ),
+    );
+
+/// Ajoute un aliment à la bibliothèque (NU-02).
+Future<String> addFood(
+  AppDatabase db, {
+  String name = 'Banane',
+  String portionLabel = '1 banane',
+  double kcal = 90,
+  double proteinG = 1,
+  double carbsG = 23,
+  double fatG = 0.3,
+  String? barcode,
+}) async {
+  final food = await db
+      .into(db.foods)
+      .insertReturning(
+        FoodsCompanion.insert(
+          name: name,
+          nameNormalized: name.toLowerCase(),
+          portionLabel: portionLabel,
+          kcal: kcal,
+          proteinG: proteinG,
+          carbsG: carbsG,
+          fatG: fatG,
+          barcode: Value(barcode),
+        ),
+      );
+  return food.id;
+}
+
+/// Ajoute un repas du journal (NU-03) pour l'aliment [foodId], daté de [day].
+Future<void> addFoodEntry(
+  AppDatabase db, {
+  required String foodId,
+  required DateTime day,
+  double quantity = 1,
+  String? mealLabel,
+}) => db
+    .into(db.foodEntries)
+    .insert(
+      FoodEntriesCompanion.insert(
+        foodId: foodId,
+        day: day,
+        quantity: quantity,
+        mealLabel: Value(mealLabel),
       ),
     );
 

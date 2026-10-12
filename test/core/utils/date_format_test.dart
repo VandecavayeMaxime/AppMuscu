@@ -26,6 +26,11 @@ void main() {
     test('titre de la semaine', () {
       expect(formatWeekOf(monday), 'Semaine du 21 septembre');
     });
+
+    test('date complète (NU-03)', () {
+      expect(formatFullDate(DateTime(2026, 10, 8)), 'Jeudi 8 octobre 2026');
+      expect(formatFullDate(monday), 'Lundi 21 septembre 2026');
+    });
   });
 
   test('durée à la minute', () {

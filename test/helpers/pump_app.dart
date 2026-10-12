@@ -1,17 +1,27 @@
 import 'package:app_muscu/app/app.dart';
 import 'package:app_muscu/core/database/app_database.dart';
 import 'package:app_muscu/core/database/database_provider.dart';
+import 'package:app_muscu/core/platform/barcode_scanner.dart';
+import 'package:app_muscu/core/platform/gemini_client.dart';
 import 'package:app_muscu/core/platform/health_data.dart';
+import 'package:app_muscu/core/platform/label_photo_capture.dart';
+import 'package:app_muscu/core/platform/open_food_facts_client.dart';
 import 'package:app_muscu/core/platform/screen_awake.dart';
+import 'package:app_muscu/core/platform/url_opener.dart';
 import 'package:app_muscu/core/utils/clock_tick.dart';
 import 'package:app_muscu/features/rest_timer/data/rest_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_barcode_scanner.dart';
+import 'fake_gemini_client.dart';
 import 'fake_health_data.dart';
+import 'fake_label_photo_capture.dart';
+import 'fake_open_food_facts_client.dart';
 import 'fake_rest_notifications.dart';
 import 'fake_screen_awake.dart';
+import 'fake_url_opener.dart';
 import 'test_database.dart';
 
 /// Comme `testWidgets`, mais avec l'app complète sur un écran de téléphone
@@ -40,6 +50,13 @@ void testApp(
           restNotificationsProvider.overrideWithValue(FakeRestNotifications()),
           screenAwakeProvider.overrideWithValue(FakeScreenAwake()),
           healthDataProvider.overrideWithValue(FakeHealthData()),
+          barcodeScannerProvider.overrideWithValue(FakeBarcodeScanner()),
+          openFoodFactsClientProvider.overrideWithValue(
+            FakeOpenFoodFactsClient(),
+          ),
+          geminiClientProvider.overrideWithValue(FakeGeminiClient()),
+          labelPhotoCaptureProvider.overrideWithValue(FakeLabelPhotoCapture()),
+          urlOpenerProvider.overrideWithValue(FakeUrlOpener()),
         ],
         child: const AppMuscu(),
       ),
@@ -73,6 +90,36 @@ FakeHealthData healthDataOf(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(AppMuscu)))
             .read(healthDataProvider)
         as FakeHealthData;
+
+/// Le faux scanner de code-barre de l'app en cours de test (NU-07).
+FakeBarcodeScanner barcodeScannerOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(AppMuscu)))
+            .read(barcodeScannerProvider)
+        as FakeBarcodeScanner;
+
+/// Le faux client OpenFoodFacts de l'app en cours de test (NU-07).
+FakeOpenFoodFactsClient openFoodFactsOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(AppMuscu)))
+            .read(openFoodFactsClientProvider)
+        as FakeOpenFoodFactsClient;
+
+/// Le faux client Gemini de l'app en cours de test (NU-10).
+FakeGeminiClient geminiClientOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(AppMuscu)))
+            .read(geminiClientProvider)
+        as FakeGeminiClient;
+
+/// La fausse capture photo de l'app en cours de test (NU-10).
+FakeLabelPhotoCapture labelPhotoCaptureOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(AppMuscu)))
+            .read(labelPhotoCaptureProvider)
+        as FakeLabelPhotoCapture;
+
+/// Le faux ouvreur de lien de l'app en cours de test (D52).
+FakeUrlOpener urlOpenerOf(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(AppMuscu)))
+            .read(urlOpenerProvider)
+        as FakeUrlOpener;
 
 /// Le défileur de la liste d'exercices (bibliothèque ou sélecteur). Pas
 /// `Scrollable` seul : la barre de filtres défile aussi horizontalement, et

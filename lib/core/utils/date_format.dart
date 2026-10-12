@@ -33,6 +33,16 @@ const _shortMonths = [
 
 const _shortWeekdays = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
+const _weekdays = [
+  'Lundi',
+  'Mardi',
+  'Mercredi',
+  'Jeudi',
+  'Vendredi',
+  'Samedi',
+  'Dimanche',
+];
+
 /// « 1er » pour le premier du mois, comme on l'écrit en français.
 String _day(DateTime date) => date.day == 1 ? '1er' : '${date.day}';
 
@@ -46,6 +56,12 @@ String formatDayMonth(DateTime date) =>
 /// Jour, mois abrégé et année : `'12 sept. 2026'`.
 String formatDayMonthYear(DateTime date) =>
     '${formatDayMonth(date)} ${date.year}';
+
+/// Jour de la semaine complet, jour, mois complet et année (NU-03) :
+/// `'Lundi 8 octobre 2026'`.
+String formatFullDate(DateTime date) =>
+    '${_weekdays[date.weekday - 1]} ${_day(date)} ${_months[date.month - 1]} '
+    '${date.year}';
 
 /// Jour de la semaine abrégé et numéro du jour : `'lun. 21'`.
 String formatWeekday(DateTime date) =>

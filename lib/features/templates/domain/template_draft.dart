@@ -67,7 +67,9 @@ class DraftExercise {
   DraftExercise(this.exercise, [List<DraftSet>? sets])
     : sets = sets == null || sets.isEmpty ? [DraftSet()] : sets;
 
-  final Exercise exercise;
+  /// Mutable : « Remplacer l'exercice » (WO-21) ne change que lui, les
+  /// séries restent telles quelles.
+  Exercise exercise;
   final List<DraftSet> sets;
 
   /// Ajoute une série en bas, copie de celle du dessus : valeurs prévues et

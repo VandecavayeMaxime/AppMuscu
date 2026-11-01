@@ -20,8 +20,8 @@ class StatsScreen extends StatelessWidget {
           actions: const [SettingsButton()],
           bottom: const TabBar(
             tabs: [
-              Tab(text: 'Séances'),
               Tab(text: 'Muscles'),
+              Tab(text: 'Séances'),
               Tab(text: 'Corps'),
               Tab(text: 'Activité'),
             ],
@@ -31,7 +31,7 @@ class StatsScreen extends StatelessWidget {
         // à changer de semaine (SA-04), les deux gestes se gênaient.
         body: const TabBarView(
           physics: NeverScrollableScrollPhysics(),
-          children: [SessionsTab(), MusclesTab(), BodyTab(), ActivityTab()],
+          children: [MusclesTab(), SessionsTab(), BodyTab(), ActivityTab()],
         ),
       ),
     );

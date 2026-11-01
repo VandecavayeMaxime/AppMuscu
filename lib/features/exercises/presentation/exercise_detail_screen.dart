@@ -169,7 +169,10 @@ class _AboutTab extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: ExerciseMediaView(builtInExerciseMedia[exercise.id]),
+          child: ExerciseMediaView(
+            builtInExerciseMedia[exercise.id],
+            photoPath: exercise.photoPath,
+          ),
         ),
         const SizedBox(height: 8),
         ListTile(

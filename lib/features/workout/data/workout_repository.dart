@@ -506,6 +506,98 @@ class WorkoutRepository {
     )..where((e) => e.id.equals(workoutExerciseId))).go();
   }
 
+  /// Remplace l'exercice d'une ligne par un ou plusieurs autres (WO-21), à sa
+  /// place : le premier choisi prend la ligne (ses séries, poids et reps
+  /// déjà saisis, restent telles quelles), les suivants s'insèrent juste
+  /// après, avec une série vide chacun (comme [addExercises]).
+  Future<void> replaceExercise(
+    String workoutExerciseId,
+    List<String> newExerciseIds,
+  ) async {
+    if (newExerciseIds.isEmpty) return;
+    await _db.transaction(() async {
+      final entry = await (_db.select(
+        _db.workoutExercises,
+      )..where((e) => e.id.equals(workoutExerciseId))).getSingle();
+
+      await (_db.update(
+        _db.workoutExercises,
+      )..where((e) => e.id.equals(workoutExerciseId))).write(
+        WorkoutExercisesCompanion(exerciseId: Value(newExerciseIds.first)),
+      );
+
+      final extra = newExerciseIds.skip(1);
+      if (extra.isNotEmpty) {
+        final order =
+            (await (_db.select(_db.workoutExercises)
+                      ..where((e) => e.workoutId.equals(entry.workoutId))
+                      ..orderBy([(e) => OrderingTerm.asc(e.position)]))
+                    .get())
+                .map((e) => e.id)
+                .toList();
+        var insertAt = order.indexOf(workoutExerciseId) + 1;
+        for (final exerciseId in extra) {
+          final newEntry = await _db
+              .into(_db.workoutExercises)
+              .insertReturning(
+                WorkoutExercisesCompanion.insert(
+                  workoutId: entry.workoutId,
+                  exerciseId: exerciseId,
+                  position: 0, // corrigée juste en dessous, avec les autres
+                ),
+              );
+          await _db
+              .into(_db.workoutSets)
+              .insert(
+                WorkoutSetsCompanion.insert(
+                  workoutExerciseId: newEntry.id,
+                  position: 0,
+                ),
+              );
+          order.insert(insertAt++, newEntry.id);
+        }
+        for (final (position, id) in order.indexed) {
+          await (_db.update(_db.workoutExercises)
+                ..where((e) => e.id.equals(id)))
+              .write(WorkoutExercisesCompanion(position: Value(position)));
+        }
+      }
+      await _touchWorkout(entry.workoutId);
+    });
+  }
+
+  /// Nombre de fois où chaque exercice a été fait (EX-02, WO-04) : séances
+  /// terminées, non supprimées, avec au moins une série validée.
+  Stream<Map<String, int>> watchExerciseUsageCounts() {
+    final exercise = _db.workoutExercises;
+    final workout = _db.workouts;
+    final set = _db.workoutSets;
+
+    final query = _db.selectOnly(set, distinct: true)
+      ..addColumns([exercise.exerciseId, exercise.id])
+      ..join([
+        innerJoin(exercise, exercise.id.equalsExp(set.workoutExerciseId)),
+        innerJoin(workout, workout.id.equalsExp(exercise.workoutId)),
+      ])
+      ..where(
+        set.completedAt.isNotNull() &
+            workout.endedAt.isNotNull() &
+            workout.deletedAt.isNull(),
+      );
+
+    return query.watch().map((rows) {
+      final occurrences = <String, Set<String>>{};
+      for (final row in rows) {
+        final exerciseId = row.read(exercise.exerciseId)!;
+        final occurrenceId = row.read(exercise.id)!;
+        (occurrences[exerciseId] ??= {}).add(occurrenceId);
+      }
+      return {
+        for (final entry in occurrences.entries) entry.key: entry.value.length,
+      };
+    });
+  }
+
   // ─── Horodatage de la séance (sync future) ─────────────────────────────────
 
   Future<void> _touchWorkout(String workoutId) {

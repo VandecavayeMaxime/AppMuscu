@@ -1,3 +1,6 @@
+@Skip('Nutrition retirée de l’app pour le moment (D62)')
+library;
+
 import 'package:app_muscu/core/database/app_database.dart';
 import 'package:app_muscu/features/nutrition/domain/nutrition_totals.dart';
 import 'package:flutter_test/flutter_test.dart';

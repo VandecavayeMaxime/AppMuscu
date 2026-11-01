@@ -170,6 +170,17 @@ class $ExercisesTable extends Exercises
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _photoPathMeta = const VerificationMeta(
+    'photoPath',
+  );
+  @override
+  late final GeneratedColumn<String> photoPath = GeneratedColumn<String>(
+    'photo_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -187,6 +198,7 @@ class $ExercisesTable extends Exercises
     note,
     secondaryMuscles,
     isCustom,
+    photoPath,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -270,6 +282,12 @@ class $ExercisesTable extends Exercises
         isCustom.isAcceptableOrUnknown(data['is_custom']!, _isCustomMeta),
       );
     }
+    if (data.containsKey('photo_path')) {
+      context.handle(
+        _photoPathMeta,
+        photoPath.isAcceptableOrUnknown(data['photo_path']!, _photoPathMeta),
+      );
+    }
     return context;
   }
 
@@ -349,6 +367,10 @@ class $ExercisesTable extends Exercises
         DriftSqlType.bool,
         data['${effectivePrefix}is_custom'],
       )!,
+      photoPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_path'],
+      ),
     );
   }
 
@@ -405,6 +427,11 @@ class Exercise extends DataClass implements Insertable<Exercise> {
 
   /// `false` pour les exercices livrés avec l'app.
   final bool isCustom;
+
+  /// Photo prise par l'utilisateur pour un exercice perso (EX-04, EX-05),
+  /// à la place de l'image générique. Chemin d'un fichier sur l'appareil,
+  /// `null` si aucune photo. *Ajoutée en v17.*
+  final String? photoPath;
   const Exercise({
     required this.id,
     required this.createdAt,
@@ -421,6 +448,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     this.note,
     required this.secondaryMuscles,
     required this.isCustom,
+    this.photoPath,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -468,6 +496,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       );
     }
     map['is_custom'] = Variable<bool>(isCustom);
+    if (!nullToAbsent || photoPath != null) {
+      map['photo_path'] = Variable<String>(photoPath);
+    }
     return map;
   }
 
@@ -494,6 +525,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       secondaryMuscles: Value(secondaryMuscles),
       isCustom: Value(isCustom),
+      photoPath: photoPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoPath),
     );
   }
 
@@ -528,6 +562,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
         json['secondaryMuscles'],
       ),
       isCustom: serializer.fromJson<bool>(json['isCustom']),
+      photoPath: serializer.fromJson<String?>(json['photoPath']),
     );
   }
   @override
@@ -557,6 +592,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       'note': serializer.toJson<String?>(note),
       'secondaryMuscles': serializer.toJson<List<BodyPart>>(secondaryMuscles),
       'isCustom': serializer.toJson<bool>(isCustom),
+      'photoPath': serializer.toJson<String?>(photoPath),
     };
   }
 
@@ -576,6 +612,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     Value<String?> note = const Value.absent(),
     List<BodyPart>? secondaryMuscles,
     bool? isCustom,
+    Value<String?> photoPath = const Value.absent(),
   }) => Exercise(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -594,6 +631,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     note: note.present ? note.value : this.note,
     secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles,
     isCustom: isCustom ?? this.isCustom,
+    photoPath: photoPath.present ? photoPath.value : this.photoPath,
   );
   Exercise copyWithCompanion(ExercisesCompanion data) {
     return Exercise(
@@ -624,6 +662,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           ? data.secondaryMuscles.value
           : this.secondaryMuscles,
       isCustom: data.isCustom.present ? data.isCustom.value : this.isCustom,
+      photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
     );
   }
 
@@ -644,7 +683,8 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           ..write('instructions: $instructions, ')
           ..write('note: $note, ')
           ..write('secondaryMuscles: $secondaryMuscles, ')
-          ..write('isCustom: $isCustom')
+          ..write('isCustom: $isCustom, ')
+          ..write('photoPath: $photoPath')
           ..write(')'))
         .toString();
   }
@@ -666,6 +706,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     note,
     secondaryMuscles,
     isCustom,
+    photoPath,
   );
   @override
   bool operator ==(Object other) =>
@@ -685,7 +726,8 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           other.instructions == this.instructions &&
           other.note == this.note &&
           other.secondaryMuscles == this.secondaryMuscles &&
-          other.isCustom == this.isCustom);
+          other.isCustom == this.isCustom &&
+          other.photoPath == this.photoPath);
 }
 
 class ExercisesCompanion extends UpdateCompanion<Exercise> {
@@ -704,6 +746,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
   final Value<String?> note;
   final Value<List<BodyPart>> secondaryMuscles;
   final Value<bool> isCustom;
+  final Value<String?> photoPath;
   final Value<int> rowid;
   const ExercisesCompanion({
     this.id = const Value.absent(),
@@ -721,6 +764,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     this.note = const Value.absent(),
     this.secondaryMuscles = const Value.absent(),
     this.isCustom = const Value.absent(),
+    this.photoPath = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExercisesCompanion.insert({
@@ -739,6 +783,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     this.note = const Value.absent(),
     this.secondaryMuscles = const Value.absent(),
     this.isCustom = const Value.absent(),
+    this.photoPath = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : name = Value(name),
        nameNormalized = Value(nameNormalized),
@@ -761,6 +806,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     Expression<String>? note,
     Expression<String>? secondaryMuscles,
     Expression<bool>? isCustom,
+    Expression<String>? photoPath,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -780,6 +826,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
       if (note != null) 'note': note,
       if (secondaryMuscles != null) 'secondary_muscles': secondaryMuscles,
       if (isCustom != null) 'is_custom': isCustom,
+      if (photoPath != null) 'photo_path': photoPath,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -800,6 +847,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     Value<String?>? note,
     Value<List<BodyPart>>? secondaryMuscles,
     Value<bool>? isCustom,
+    Value<String?>? photoPath,
     Value<int>? rowid,
   }) {
     return ExercisesCompanion(
@@ -818,6 +866,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
       note: note ?? this.note,
       secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles,
       isCustom: isCustom ?? this.isCustom,
+      photoPath: photoPath ?? this.photoPath,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -882,6 +931,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     if (isCustom.present) {
       map['is_custom'] = Variable<bool>(isCustom.value);
     }
+    if (photoPath.present) {
+      map['photo_path'] = Variable<String>(photoPath.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -906,6 +958,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
           ..write('note: $note, ')
           ..write('secondaryMuscles: $secondaryMuscles, ')
           ..write('isCustom: $isCustom, ')
+          ..write('photoPath: $photoPath, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6303,6 +6356,7 @@ typedef $$ExercisesTableCreateCompanionBuilder = ExercisesCompanion Function({
   Value<String?> note,
   Value<List<BodyPart>> secondaryMuscles,
   Value<bool> isCustom,
+  Value<String?> photoPath,
   Value<int> rowid,
 });
 typedef $$ExercisesTableUpdateCompanionBuilder = ExercisesCompanion Function({
@@ -6321,6 +6375,7 @@ typedef $$ExercisesTableUpdateCompanionBuilder = ExercisesCompanion Function({
   Value<String?> note,
   Value<List<BodyPart>> secondaryMuscles,
   Value<bool> isCustom,
+  Value<String?> photoPath,
   Value<int> rowid,
 });
 
@@ -6459,6 +6514,11 @@ class $$ExercisesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> templateExercisesRefs(
     Expression<bool> Function($$TemplateExercisesTableFilterComposer f) f,
   ) {
@@ -6593,6 +6653,11 @@ class $$ExercisesTableOrderingComposer
     column: $table.isCustom,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExercisesTableAnnotationComposer
@@ -6663,6 +6728,9 @@ class $$ExercisesTableAnnotationComposer
 
   GeneratedColumn<bool> get isCustom =>
       $composableBuilder(column: $table.isCustom, builder: (column) => column);
+
+  GeneratedColumn<String> get photoPath =>
+      $composableBuilder(column: $table.photoPath, builder: (column) => column);
 
   Expression<T> templateExercisesRefs<T extends Object>(
     Expression<T> Function($$TemplateExercisesTableAnnotationComposer a) f,
@@ -6762,6 +6830,7 @@ class $$ExercisesTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<List<BodyPart>> secondaryMuscles = const Value.absent(),
                 Value<bool> isCustom = const Value.absent(),
+                Value<String?> photoPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExercisesCompanion(
                 id: id,
@@ -6779,6 +6848,7 @@ class $$ExercisesTableTableManager
                 note: note,
                 secondaryMuscles: secondaryMuscles,
                 isCustom: isCustom,
+                photoPath: photoPath,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6798,6 +6868,7 @@ class $$ExercisesTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<List<BodyPart>> secondaryMuscles = const Value.absent(),
                 Value<bool> isCustom = const Value.absent(),
+                Value<String?> photoPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExercisesCompanion.insert(
                 id: id,
@@ -6815,6 +6886,7 @@ class $$ExercisesTableTableManager
                 note: note,
                 secondaryMuscles: secondaryMuscles,
                 isCustom: isCustom,
+                photoPath: photoPath,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

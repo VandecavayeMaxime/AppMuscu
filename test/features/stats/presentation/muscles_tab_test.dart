@@ -1,6 +1,7 @@
 import 'package:app_muscu/core/utils/date_format.dart';
 import 'package:app_muscu/features/stats/domain/weekly_sessions.dart';
 import 'package:app_muscu/features/stats/presentation/body_silhouette.dart';
+import 'package:app_muscu/features/stats/presentation/line_chart.dart';
 import 'package:app_muscu/features/stats/presentation/muscles_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,9 +82,25 @@ void main() {
     return box.color.a;
   }
 
+  /// Couleur de la ligne (bas/optimal/élevé, RG-23), sans son opacité.
+  Color rowFillColor(WidgetTester tester, String label) {
+    final box = tester.widget<ColoredBox>(
+      find.descendant(
+        of: find.widgetWithText(InkWell, label),
+        matching: find.byType(ColoredBox),
+      ),
+    );
+    return box.color.withValues(alpha: 1);
+  }
+
   /// Glisse sur la silhouette pour changer de semaine (SA-04) : vers la
   /// droite pour reculer, vers la gauche pour avancer.
   Future<void> swipeWeek(WidgetTester tester, {required bool forward}) async {
+    // Remonte d'abord tout en haut : sinon, la position de la silhouette
+    // (et donc le point visé par `fling`) dépend d'où la liste a été
+    // laissée défilée par un appel précédent, ce qui rend le geste fragile.
+    await tester.drag(musclesScrollable(), const Offset(0, 100000));
+    await tester.pumpAndSettle();
     // Le centre de la zone entière tombe pile sur l'espace vide entre les
     // deux silhouettes (face/dos) : on vise plutôt la première (face).
     await tester.fling(
@@ -193,6 +210,89 @@ void main() {
       // Toucher à nouveau retire la mise en avant.
       await tapMuscle(tester, BodyView.front, const Offset(305, 377));
       expect(rowHighlightAlpha(tester, 'Pectoraux'), closeTo(0.3, 0.001));
+    },
+  );
+
+  testApp(
+    'atteindre le repère bas d’un muscle le passe déjà en optimal (RG-23)',
+    setUp: (db) => addWorkout(
+      db,
+      day: inWeek(thisMonday, 2),
+      exerciseId: pullUpId,
+      // Dorsaux (lats) : repère bas = 8 — exactement atteint ici, aucun
+      // muscle secondaire (biceps, avant-bras) n'y contribue.
+      sets: [for (var i = 0; i < 8; i++) const TestSet(0, 8)],
+    ),
+    (tester) async {
+      await openMuscles(tester);
+      await scrollToMuscle(tester, 'Dorsaux');
+
+      expect(rowFillColor(tester, 'Dorsaux'), optimalColor);
+    },
+  );
+
+  testApp(
+    '« Par muscle »/« Fréquence » bascule la vue, par boutons ou en '
+    'balayant',
+    setUp: (db) => addWorkout(
+      db,
+      day: inWeek(thisMonday, 2),
+      sets: [TestSet(80, 8), TestSet(80, 8)],
+    ),
+    (tester) async {
+      await openMuscles(tester);
+
+      expect(find.text('Séries par muscle'), findsOneWidget);
+      expect(find.text('Fréquence des séries'), findsNothing);
+
+      // Le bouton « Fréquence » : le graphique, sans muscle mis en avant
+      // (total de toutes les séries).
+      await tester.tap(find.text('Fréquence'));
+      await tester.pumpAndSettle();
+      expect(find.text('Séries par muscle'), findsNothing);
+      expect(find.text('Fréquence des séries'), findsOneWidget);
+      expect(find.textContaining('2 séries ·'), findsOneWidget);
+
+      // Balayer vers la droite : retour à la liste.
+      await tester.fling(find.byType(LineChart), const Offset(300, 0), 800);
+      await tester.pumpAndSettle();
+      expect(find.text('Séries par muscle'), findsOneWidget);
+
+      // Mettre un muscle en avant puis rebalayer : le graphique suit ce
+      // muscle, plus le total (RG-17 : ½ pour un muscle secondaire).
+      await tester.tap(find.text('Pectoraux'));
+      await tester.pumpAndSettle();
+      await tester.fling(find.text('Pectoraux'), const Offset(-300, 0), 800);
+      await tester.pumpAndSettle();
+      expect(find.text('Pectoraux, fréquence'), findsOneWidget);
+      expect(find.textContaining('2 séries ·'), findsOneWidget);
+
+      // Toucher un point du graphique en sélectionne un autre que le
+      // dernier (12 semaines, celle-ci toujours la plus à droite).
+      await tester.tapAt(tester.getTopLeft(find.byType(LineChart)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('0 séries ·'), findsOneWidget);
+
+      // Le bouton « Par muscle » ramène à la liste.
+      await tester.tap(find.text('Par muscle'));
+      await tester.pumpAndSettle();
+      expect(find.text('Séries par muscle'), findsOneWidget);
+    },
+  );
+
+  testApp(
+    'sans la version Pro, l’onglet Muscles propose de la débloquer (D63)',
+    setUp: (db) => lockPro(db),
+    (tester) async {
+      await openMuscles(tester);
+
+      expect(find.text('Séries par muscle'), findsNothing);
+      expect(find.text('Carte musculaire — Pro'), findsOneWidget);
+
+      await tester.tap(find.textContaining('Débloquer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Carte musculaire — Pro'), findsNothing);
+      expect(find.text('Pectoraux'), findsOneWidget);
     },
   );
 }

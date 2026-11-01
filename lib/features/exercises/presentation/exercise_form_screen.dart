@@ -1,9 +1,16 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/platform/label_photo_capture.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/pro_lock.dart';
+import '../../settings/data/settings_repository.dart';
+import '../data/exercise_photo_storage.dart';
 import '../data/exercise_repository.dart';
 import '../domain/exercise_enums.dart';
 import 'exercise_providers.dart';
@@ -71,6 +78,11 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
   late TrackingType _trackingType =
       widget.initial?.trackingType ?? TrackingType.weightReps;
 
+  /// Photo déjà enregistrée (`null` si aucune, ou si retirée) ; une nouvelle
+  /// photo prise reste en mémoire (`_pendingPhoto`) jusqu'à l'enregistrement.
+  late String? _photoPath = widget.initial?.photoPath;
+  Uint8List? _pendingPhoto;
+
   /// Erreur venant de la base (nom déjà pris), affichée sous le champ Nom.
   String? _nameError;
   bool _saving = false;
@@ -116,6 +128,8 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
                 if (_nameError != null) setState(() => _nameError = null);
               },
             ),
+            const SizedBox(height: 16),
+            _photoSection(),
             const SizedBox(height: 16),
             DropdownButtonFormField<BodyPart>(
               initialValue: _bodyPart,
@@ -202,6 +216,96 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
     );
   }
 
+  /// Photo de l'exercice perso (EX-04, EX-05), à la place de l'image
+  /// générique : un aperçu, et un bouton pour la prendre ou la retirer.
+  Widget _photoSection() {
+    final pending = _pendingPhoto;
+    final path = _photoPath;
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(
+            width: 64,
+            height: 64,
+            child: pending != null
+                ? Image.memory(pending, fit: BoxFit.cover)
+                : path != null
+                ? Image.file(File(path), fit: BoxFit.cover)
+                : Container(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    child: const Icon(Icons.image_outlined),
+                  ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextButton(
+            onPressed: _takePhoto,
+            child: Text(
+              pending != null || path != null
+                  ? 'Changer la photo'
+                  : 'Prendre une photo',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+        if (pending != null || path != null)
+          IconButton(
+            tooltip: 'Retirer la photo',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => setState(() {
+              _pendingPhoto = null;
+              _photoPath = null;
+            }),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _takePhoto() async {
+    final isPro = await ref.read(settingsRepositoryProvider).readIsPro();
+    if (!isPro) {
+      if (!mounted) return;
+      final unlocked = await showProUpsell(
+        context,
+        ref,
+        message:
+            "Remplace l'image générique par une photo prise avec ton "
+            'téléphone en débloquant la version Pro.',
+      );
+      if (!unlocked || !mounted) return;
+    }
+    final bytes = await ref.read(labelPhotoCaptureProvider).capture();
+    if (bytes != null && mounted) {
+      setState(() {
+        _pendingPhoto = bytes;
+        _photoPath = null;
+      });
+    }
+  }
+
+  /// Enregistre (ou retire) le fichier photo après la création/modification
+  /// de l'exercice : il faut son identifiant pour nommer le fichier, connu
+  /// seulement après [ExerciseRepository.createCustom].
+  Future<void> _savePhoto(String id) async {
+    final original = widget.initial?.photoPath;
+    final pending = _pendingPhoto;
+    final storage = ref.read(exercisePhotoStorageProvider);
+    final repository = ref.read(exerciseRepositoryProvider);
+    if (pending != null) {
+      final newPath = await storage.save(id, pending);
+      if (original != null) await storage.delete(original);
+      await repository.setPhotoPath(id, newPath);
+    } else if (_photoPath == null && original != null) {
+      await storage.delete(original);
+      await repository.setPhotoPath(id, null);
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
@@ -211,8 +315,9 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
     final instructions = text.isEmpty ? null : text;
     try {
       if (_isEditing) {
+        final id = widget.initial!.id;
         await repository.updateCustom(
-          widget.initial!.id,
+          id,
           name: _nameController.text,
           equipment: _equipment!,
           bodyPart: _bodyPart!,
@@ -220,6 +325,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
           trackingType: _trackingType,
           instructions: instructions,
         );
+        await _savePhoto(id);
         if (mounted) context.pop();
       } else {
         // Le nouvel identifiant est renvoyé à l'écran précédent : le
@@ -232,6 +338,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
           trackingType: _trackingType,
           instructions: instructions,
         );
+        await _savePhoto(created.id);
         if (mounted) context.pop(created.id);
       }
     } on DuplicateExerciseNameException {

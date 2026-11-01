@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:app_muscu/app/app.dart';
 import 'package:app_muscu/core/database/app_database.dart';
 import 'package:app_muscu/core/database/database_provider.dart';
@@ -9,7 +11,9 @@ import 'package:app_muscu/core/platform/open_food_facts_client.dart';
 import 'package:app_muscu/core/platform/screen_awake.dart';
 import 'package:app_muscu/core/platform/url_opener.dart';
 import 'package:app_muscu/core/utils/clock_tick.dart';
+import 'package:app_muscu/features/exercises/data/exercise_photo_storage.dart';
 import 'package:app_muscu/features/rest_timer/data/rest_notifications.dart';
+import 'package:app_muscu/features/settings/data/settings_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +43,10 @@ void testApp(
     addTearDown(tester.view.reset);
 
     final db = createTestDatabase();
+    // Pro débloquée par défaut : la plupart des tests exercent des
+    // fonctionnalités, pas les verrous (D63). Ceux qui testent les verrous
+    // remettent `is_pro` à faux dans leur propre `setUp`.
+    await SettingsRepository(db).unlockPro();
     await setUp?.call(db);
     await tester.pumpWidget(
       ProviderScope(
@@ -57,6 +65,12 @@ void testApp(
           geminiClientProvider.overrideWithValue(FakeGeminiClient()),
           labelPhotoCaptureProvider.overrideWithValue(FakeLabelPhotoCapture()),
           urlOpenerProvider.overrideWithValue(FakeUrlOpener()),
+          // Vrai système de fichiers, dans un dossier temporaire : pas besoin
+          // de fausse implémentation, `dart:io` marche déjà sous `flutter
+          // test` (seul `getApplicationDocumentsDirectory` ne marche pas).
+          exercisePhotoStorageProvider.overrideWithValue(
+            FilesystemExercisePhotoStorage(() async => Directory.systemTemp),
+          ),
         ],
         child: const AppMuscu(),
       ),
@@ -160,24 +174,35 @@ Future<Finder> findExerciseTile(WidgetTester tester, String name) async {
   return tile;
 }
 
-/// Dans le sélecteur d'exercices, coche l'exercice [name], en faisant
-/// d'abord défiler la liste jusqu'à lui.
+/// Dans le sélecteur d'exercices, sélectionne l'exercice [name] (toucher la
+/// ligne), en faisant d'abord défiler la liste jusqu'à lui.
 Future<void> checkExercise(WidgetTester tester, String name) async {
   final tile = await findExerciseTile(tester, name);
-  final checkbox = find.descendant(of: tile, matching: find.byType(Checkbox));
-  await tester.ensureVisible(checkbox);
+  await tester.ensureVisible(tile);
   await tester.pumpAndSettle();
-  await tester.tap(checkbox);
+  await tester.tap(tile);
   await tester.pump();
 }
 
 /// Touche l'exercice [name] dans une liste (bibliothèque, sélecteur…), en
-/// faisant d'abord défiler jusqu'à lui (voir [checkExercise]).
+/// faisant d'abord défiler jusqu'à lui (voir [checkExercise]). Dans la
+/// bibliothèque, ouvre sa fiche ; dans le sélecteur, le sélectionne (voir
+/// [openExerciseFiche] pour ouvrir sa fiche depuis le sélecteur).
 Future<void> tapExercise(WidgetTester tester, String name) async {
   final tile = await findExerciseTile(tester, name);
   await tester.ensureVisible(tile);
   await tester.pumpAndSettle();
   await tester.tap(tile);
+  await tester.pumpAndSettle();
+}
+
+/// Dans le sélecteur d'exercices, ouvre la fiche de [name] par un appui long
+/// (un simple appui le sélectionne, voir [checkExercise]).
+Future<void> openExerciseFiche(WidgetTester tester, String name) async {
+  final tile = await findExerciseTile(tester, name);
+  await tester.ensureVisible(tile);
+  await tester.pumpAndSettle();
+  await tester.longPress(tile);
   await tester.pumpAndSettle();
 }
 

@@ -2,6 +2,8 @@
 // séances terminées d'une période.
 
 import '../../exercises/domain/exercise_enums.dart';
+import 'chart_point.dart';
+import 'weekly_sessions.dart';
 
 /// Ce qu'il faut savoir d'une série validée pour la compter dans la charge
 /// musculaire : le groupe principal et les muscles secondaires de son
@@ -84,4 +86,62 @@ List<MapEntry<BodyPart, double>> rankedMuscles(Map<BodyPart, double> load) {
       return byLoad != 0 ? byLoad : a.key.index.compareTo(b.key.index);
     });
   return entries;
+}
+
+/// Ce qu'il faut savoir d'une série validée pour la compter semaine par
+/// semaine : sa date et les muscles travaillés (même structure que
+/// `MuscleUsage`, data/stats_repository.dart — pas importée ici, le domaine
+/// ne dépend pas de la couche données ; les `record` se correspondent par
+/// structure, sans import).
+typedef WeeklyCountedSet = ({
+  DateTime workoutStartedAt,
+  BodyPart main,
+  List<BodyPart> secondary,
+});
+
+/// Un point par semaine (SA-04) : le nombre de séries d'un muscle précis
+/// cette semaine-là (1 pour le groupe principal, ½ pour un muscle secondaire,
+/// comme [muscleLoad]), ou le nombre total de séries validées (toutes
+/// confondues, sans pondération) si [part] est `null`. Au moins [minWeeks]
+/// semaines, sans trou, jusqu'à celle de [now] (comme `groupByWeek` pour les
+/// séances, SA-02).
+List<ChartPoint> weeklySetCounts(
+  Iterable<WeeklyCountedSet> usage,
+  DateTime now, {
+  BodyPart? part,
+  int minWeeks = 12,
+}) {
+  final current = startOfWeek(now);
+  var monday = DateTime(
+    current.year,
+    current.month,
+    current.day - 7 * (minWeeks - 1),
+  );
+  for (final set in usage) {
+    final week = startOfWeek(set.workoutStartedAt);
+    if (week.isBefore(monday)) monday = week;
+  }
+
+  final totals = <DateTime, double>{};
+  for (
+    var week = monday;
+    !week.isAfter(current);
+    week = DateTime(week.year, week.month, week.day + 7)
+  ) {
+    totals[week] = 0;
+  }
+  for (final set in usage) {
+    final week = startOfWeek(set.workoutStartedAt);
+    final total = totals[week];
+    if (total == null) continue; // hors plage (horloge changée)
+    if (part == null) {
+      totals[week] = total + 1;
+    } else if (set.main == part) {
+      totals[week] = total + 1;
+    } else if (set.secondary.contains(part)) {
+      totals[week] = total + 0.5;
+    }
+  }
+  final weeks = totals.keys.toList()..sort();
+  return [for (final week in weeks) ChartPoint(week, totals[week]!)];
 }

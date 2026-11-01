@@ -146,6 +146,21 @@ class ExerciseRepository {
     );
   }
 
+  /// Règle (ou retire, si `null`) la photo d'un exercice perso (EX-04,
+  /// EX-05), à la place de l'image générique. Le fichier lui-même est géré
+  /// par l'appelant (`ExercisePhotoStorage`) : ici, on ne touche qu'au
+  /// chemin enregistré.
+  Future<void> setPhotoPath(String id, String? photoPath) async {
+    await (_db.update(
+      _db.exercises,
+    )..where((e) => e.id.equals(id) & e.isCustom.equals(true))).write(
+      ExercisesCompanion(
+        photoPath: Value(photoPath),
+        updatedAt: Value(clock.now()),
+      ),
+    );
+  }
+
   /// Archive un exercice perso (EX-05) : il disparaît de la bibliothèque mais
   /// reste en base, lié aux séances et modèles qui l'utilisent. Son nom
   /// redevient disponible.

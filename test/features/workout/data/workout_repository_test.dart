@@ -184,6 +184,39 @@ void main() {
     });
   });
 
+  group('watchExerciseUsageCounts (EX-02, WO-04)', () {
+    Future<Map<String, int>> counts() =>
+        repository.watchExerciseUsageCounts().first;
+
+    test(
+      'compte les séances, par exercice, et ignore ce qui ne compte pas '
+      'pour l’historique (en cours, supprimée, sans série validée)',
+      () async {
+        await addWorkout(db, day: monday, sets: [const TestSet(70, 10)]);
+        await addWorkout(db, day: wednesday, sets: [const TestSet(75, 8)]);
+        await addWorkout(
+          db,
+          day: DateTime(2026, 9, 19),
+          exerciseId: squatId,
+          sets: [const TestSet(100, 5)],
+        );
+        await addWorkout(
+          db,
+          day: DateTime(2026, 9, 22),
+          sets: [const TestSet(90, 5)],
+          finished: false,
+        );
+        await addWorkout(
+          db,
+          day: DateTime(2026, 9, 20),
+          sets: [const TestSet(60, 5, done: false)],
+        );
+
+        expect(await counts(), {benchPressId: 2, squatId: 1});
+      },
+    );
+  });
+
   group('séance en cours', () {
     Future<WorkoutDetails> details(String workoutId) async =>
         (await repository.watchWorkoutDetails(workoutId).first)!;
@@ -368,6 +401,44 @@ void main() {
       expect(result.exercises, hasLength(1));
       expect(result.exercises.single.sets.map((s) => s.id), [
         benchSets.first.id,
+      ]);
+    });
+
+    test(
+      'remplace l’exercice d’une ligne, ses séries restent (WO-21)',
+      () async {
+        final workout = await repository.startWorkout(templateId);
+        await repository.addExercises(workout.id, [benchPressId, squatId]);
+        final bench = (await details(workout.id)).exercises.first;
+        await repository.updateSet(
+          bench.sets.single.id,
+          weightKg: const Value(80),
+          reps: const Value(8),
+        );
+
+        await repository.replaceExercise(bench.entry.id, [pullUpId]);
+
+        final result = await details(workout.id);
+        expect(result.exercises.first.exercise.id, pullUpId);
+        expect(result.exercises.first.sets.single.weightKg, 80);
+        expect(result.exercises.first.sets.single.reps, 8);
+        expect(result.exercises.last.exercise.id, squatId);
+      },
+    );
+
+    test('remplace par plusieurs exercices : ils prennent tous sa place, dans '
+        'l’ordre (WO-21)', () async {
+      final workout = await repository.startWorkout(templateId);
+      await repository.addExercises(workout.id, [benchPressId, squatId]);
+      final bench = (await details(workout.id)).exercises.first;
+
+      await repository.replaceExercise(bench.entry.id, [pullUpId, squatId]);
+
+      final result = await details(workout.id);
+      expect(result.exercises.map((e) => e.exercise.id), [
+        pullUpId,
+        squatId,
+        squatId,
       ]);
     });
 

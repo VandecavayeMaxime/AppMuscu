@@ -1,9 +1,11 @@
 import 'package:app_muscu/features/exercises/data/exercise_repository.dart';
 import 'package:app_muscu/features/exercises/domain/exercise_enums.dart';
+import 'package:app_muscu/features/exercises/presentation/exercise_media_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_app.dart';
+import '../../../helpers/test_database.dart';
 
 void main() {
   Future<void> openExercisesTab(WidgetTester tester) async {
@@ -70,6 +72,44 @@ void main() {
       expect(find.text('Ab Wheel Rollout'), findsNothing);
     });
 
+    testApp(
+      'affiche à droite le nombre de fois où l’exercice a été fait (EX-02)',
+      setUp: (db) async {
+        await addWorkout(
+          db,
+          day: DateTime(2026, 9, 21, 18),
+          sets: [const TestSet(80, 8)],
+        );
+        await addWorkout(
+          db,
+          day: DateTime(2026, 9, 23, 18),
+          sets: [const TestSet(82, 8)],
+        );
+      },
+      (tester) async {
+        await openExercisesTab(tester);
+        await findExerciseTile(tester, 'Bench Press (Barbell)');
+
+        expect(
+          find.descendant(
+            of: find.widgetWithText(ListTile, 'Bench Press (Barbell)'),
+            matching: find.text('2'),
+          ),
+          findsOneWidget,
+        );
+
+        // Jamais fait : pas de zéro affiché.
+        await findExerciseTile(tester, 'Arnold Press');
+        expect(
+          find.descendant(
+            of: find.widgetWithText(ListTile, 'Arnold Press'),
+            matching: find.text('0'),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
     testApp('affiche un message quand rien ne correspond', (tester) async {
       await openExercisesTab(tester);
 
@@ -133,6 +173,34 @@ void main() {
         find.descendant(of: tile, matching: find.text('Fessiers · Barre')),
         findsOneWidget,
       );
+    });
+
+    testApp('un filtre laissé actif n’empêche pas de retrouver l’exercice créé '
+        '(EX-04)', (tester) async {
+      await openExercisesTab(tester);
+
+      // Un filtre sur un groupe musculaire différent, laissé actif.
+      await tester.tap(find.text('Filtres'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilterChip, 'Pectoraux'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Nouvel exercice'));
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField(), 'Exercice test');
+      await choose(tester, 'Groupe musculaire', 'Biceps');
+      await choose(tester, 'Catégorie', 'Barre');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      // Le filtre (Pectoraux) ne correspond pas à l'exercice créé
+      // (Biceps) : il doit être retiré pour que l'exercice reste visible.
+      expect(find.textContaining('Filtres ('), findsNothing);
+      await tester.enterText(find.byType(SearchBar), 'exercice test');
+      await tester.pumpAndSettle();
+      expect(find.text('Exercice test'), findsOneWidget);
     });
 
     testApp('exige les champs obligatoires', (tester) async {
@@ -235,6 +303,102 @@ void main() {
         expect(find.text('Exercice test (machine)'), findsNothing);
         expect(
           await findExerciseTile(tester, 'Ab Wheel Rollout'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testApp(
+      'la photo d’un exercice perso est réservée à la version Pro (D63)',
+      setUp: (db) => lockPro(db),
+      (tester) async {
+        await openNewExerciseForm(tester);
+        await tester.enterText(nameField(), 'Exercice test');
+        await choose(tester, 'Groupe musculaire', 'Fessiers');
+        await choose(tester, 'Catégorie', 'Barre');
+
+        await tester.tap(find.text('Prendre une photo'));
+        await tester.pumpAndSettle();
+        expect(find.text('Fonctionnalité Pro'), findsOneWidget);
+        expect(find.text('Changer la photo'), findsNothing);
+
+        await tester.tap(find.textContaining('Débloquer'));
+        await tester.pumpAndSettle();
+        expect(find.text('Changer la photo'), findsOneWidget);
+      },
+    );
+
+    testApp('prend une photo en créant un exercice perso, à la place de '
+        'l’initiale (EX-04)', (tester) async {
+      await openNewExerciseForm(tester);
+
+      await tester.enterText(nameField(), 'Exercice test');
+      await choose(tester, 'Groupe musculaire', 'Fessiers');
+      await choose(tester, 'Catégorie', 'Barre');
+
+      expect(find.text('Prendre une photo'), findsOneWidget);
+      await tester.tap(find.text('Prendre une photo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Changer la photo'), findsOneWidget);
+      expect(find.byTooltip('Retirer la photo'), findsOneWidget);
+
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      final tile = await findExerciseTile(tester, 'Exercice test');
+      final avatarFinder = find.descendant(
+        of: tile,
+        matching: find.byType(CircleAvatar),
+      );
+      expect(avatarFinder, findsOneWidget);
+      expect(
+        tester.widget<CircleAvatar>(avatarFinder).backgroundImage,
+        isA<FileImage>(),
+      );
+    });
+
+    testApp(
+      'change puis retire la photo d’un exercice perso (EX-05)',
+      setUp: (db) => ExerciseRepository(db).createCustom(
+        name: 'Exercice test',
+        equipment: Equipment.barbell,
+        bodyPart: BodyPart.glutes,
+        trackingType: TrackingType.weightReps,
+      ),
+      (tester) async {
+        Future<void> openEditForm() async {
+          await tester.tap(find.byTooltip("Plus d'options"));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Modifier'));
+          await tester.pumpAndSettle();
+        }
+
+        await openExercisesTab(tester);
+        await tapExercise(tester, 'Exercice test');
+
+        await openEditForm();
+        expect(find.text('Prendre une photo'), findsOneWidget);
+        await tester.tap(find.text('Prendre une photo'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Enregistrer'));
+        await tester.pumpAndSettle();
+
+        // Repasser par le formulaire confirme que la photo a été enregistrée.
+        await openEditForm();
+        expect(find.text('Changer la photo'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Retirer la photo'));
+        await tester.pumpAndSettle();
+        expect(find.text('Prendre une photo'), findsOneWidget);
+        await tester.tap(find.text('Enregistrer'));
+        await tester.pumpAndSettle();
+
+        // De retour sur la fiche : plus de photo, l'icône générique revient.
+        expect(
+          find.descendant(
+            of: find.byType(ExerciseMediaView),
+            matching: find.byIcon(Icons.fitness_center),
+          ),
           findsOneWidget,
         );
       },

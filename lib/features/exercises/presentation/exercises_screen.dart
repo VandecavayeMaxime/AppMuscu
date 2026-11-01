@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,10 +20,10 @@ class ExercisesScreen extends ConsumerStatefulWidget {
   const ExercisesScreen({super.key}) : pickerOwnerPath = null;
 
   /// Le sélecteur, ouvert par-dessus l'écran situé à [ownerPath] (séance en
-  /// cours ou éditeur de modèle). Toucher un nom ouvre la fiche, la case à
-  /// cocher sélectionne l'exercice ; « Ajouter » renvoie les identifiants
-  /// choisis, dans l'ordre de sélection. Un exercice créé depuis le
-  /// sélecteur est sélectionné d'office.
+  /// cours ou éditeur de modèle). Toucher une ligne la sélectionne (coche à
+  /// gauche, fond teinté) ; un appui long ouvre sa fiche. « Ajouter » renvoie
+  /// les identifiants choisis, dans l'ordre de sélection. Un exercice créé
+  /// depuis le sélecteur est sélectionné d'office.
   const ExercisesScreen.picker({super.key, required String ownerPath})
     : pickerOwnerPath = ownerPath;
 
@@ -55,6 +57,8 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
     final filter = ref.watch(exerciseFilterProvider(_mode));
     final filterNotifier = ref.read(exerciseFilterProvider(_mode).notifier);
     final exercises = ref.watch(exerciseListProvider(_mode));
+    final usageCounts =
+        ref.watch(exerciseUsageCountsProvider).value ?? const {};
     final ownerPath = _ownerPath;
 
     return Scaffold(
@@ -133,7 +137,8 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
                           bottom: 88,
                         ), // place du bouton +
                         itemCount: list.length,
-                        itemBuilder: (context, index) => _tile(list[index]),
+                        itemBuilder: (context, index) =>
+                            _tile(list[index], usageCounts),
                       ),
                     ),
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -149,44 +154,84 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
     );
   }
 
-  Widget _tile(Exercise exercise) {
+  Widget _tile(Exercise exercise, Map<String, int> usageCounts) {
     final ownerPath = _ownerPath;
-    final imageAsset = builtInExerciseMedia[exercise.id]?.imageAsset;
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundImage: imageAsset == null ? null : AssetImage(imageAsset),
-        child: imageAsset != null
+    final selected = ownerPath != null && _selected.contains(exercise.id);
+    final theme = Theme.of(context);
+
+    // Sélectionné (sélecteur) : coche, à la place de la photo/illustration.
+    // Sinon, photo perso (EX-04, EX-05) avant l'illustration intégrée (RepDB).
+    final Widget leading;
+    if (selected) {
+      leading = CircleAvatar(
+        backgroundColor: theme.colorScheme.primary,
+        child: Icon(Icons.check, color: theme.colorScheme.onPrimary),
+      );
+    } else {
+      final photoPath = exercise.photoPath;
+      final imageAsset = builtInExerciseMedia[exercise.id]?.imageAsset;
+      final backgroundImage = photoPath != null
+          ? FileImage(File(photoPath))
+          : imageAsset != null
+          ? AssetImage(imageAsset) as ImageProvider
+          : null;
+      leading = CircleAvatar(
+        backgroundImage: backgroundImage,
+        child: backgroundImage != null
             ? null
             : Text(exercise.name.characters.first.toUpperCase()),
-      ),
+      );
+    }
+
+    return ListTile(
+      tileColor: selected ? theme.colorScheme.primaryContainer : null,
+      leading: leading,
       title: Text(exercise.name),
       subtitle: Text(
         '${exercise.bodyPart.label} · ${exercise.equipment.label}',
       ),
+      // Nombre de fois fait (EX-02, WO-04) : dans la bibliothèque comme dans
+      // le sélecteur, là où était la case à cocher. Rien n'est affiché pour
+      // un exercice jamais fait, plutôt qu'un zéro.
+      trailing: switch (usageCounts[exercise.id]) {
+        null => null,
+        final count => Text('$count', style: theme.textTheme.bodyLarge),
+      },
       onTap: () => ownerPath == null
           ? context.go('/exercices/${exercise.id}')
-          : context.push('$ownerPath/exercice/${exercise.id}'),
-      trailing: ownerPath == null
+          : _toggleSelection(exercise.id),
+      onLongPress: ownerPath == null
           ? null
-          : Checkbox(
-              value: _selected.contains(exercise.id),
-              onChanged: (checked) => setState(() {
-                checked == true
-                    ? _selected.add(exercise.id)
-                    : _selected.remove(exercise.id);
-              }),
-            ),
+          : () => context.push('$ownerPath/exercice/${exercise.id}'),
     );
   }
+
+  void _toggleSelection(String id) => setState(() {
+    _selected.contains(id) ? _selected.remove(id) : _selected.add(id);
+  });
 
   Future<void> _createExercise() async {
     final ownerPath = _ownerPath;
     if (ownerPath == null) {
-      context.go('/exercices/nouveau');
+      final id = await context.push<String>('/exercices/nouveau');
+      if (id != null && mounted) _makeVisible();
       return;
     }
     final id = await context.push<String>('$ownerPath/nouvel-exercice');
-    if (id != null && mounted) setState(() => _selected.add(id));
+    if (id != null && mounted) {
+      _makeVisible();
+      setState(() => _selected.add(id));
+    }
+  }
+
+  /// Après une création, efface recherche et filtres (EX-02, EX-03) : sinon
+  /// le nouvel exercice reste invisible s'ils ne lui correspondent pas, sans
+  /// que ce soit évident pourquoi (signalé par l'utilisateur).
+  void _makeVisible() {
+    _searchController.clear();
+    final notifier = ref.read(exerciseFilterProvider(_mode).notifier);
+    notifier.search('');
+    notifier.clearFilters();
   }
 }
 

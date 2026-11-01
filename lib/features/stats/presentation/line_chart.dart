@@ -5,6 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/date_format.dart';
 import '../domain/chart_point.dart';
 
+/// Les 3 repères (bas/optimal/élevé, RG-23) à remplir sous la courbe
+/// (`LineChart.zones`) : [low] et [high] dans l'unité de l'axe des valeurs.
+typedef ChartZones = ({
+  double low,
+  double high,
+  Color lowColor,
+  Color optimalColor,
+  Color highColor,
+});
+
 /// Courbe d'une valeur dans le temps (EX-12), dessinée à la main : axe des
 /// valeurs à gauche, dates de début et de fin en bas, un point par valeur.
 /// Toucher la courbe sélectionne le point le plus proche.
@@ -19,6 +29,7 @@ class LineChart extends StatelessWidget {
     this.selectedIndex,
     this.onSelect,
     this.height = 200,
+    this.zones,
   });
 
   /// Dans l'ordre chronologique, au moins un.
@@ -30,6 +41,11 @@ class LineChart extends StatelessWidget {
   final int? selectedIndex;
   final ValueChanged<int>? onSelect;
   final double height;
+
+  /// Remplit la surface sous la courbe de 3 bandes (bas/optimal/élevé,
+  /// RG-23), plutôt qu'une teinte unie ; `null` = pas de remplissage (EX-12,
+  /// pas de repère pour une valeur quelconque).
+  final ChartZones? zones;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +80,7 @@ class LineChart extends StatelessWidget {
                       onSelect(geometry.nearest(details.localPosition.dx)),
             child: CustomPaint(
               size: Size.infinite,
-              painter: _LineChartPainter(geometry, style, selectedIndex),
+              painter: _LineChartPainter(geometry, style, selectedIndex, zones),
             ),
           );
         },
@@ -181,17 +197,25 @@ TextPainter _text(String text, TextStyle style) => TextPainter(
 )..layout();
 
 class _LineChartPainter extends CustomPainter {
-  _LineChartPainter(this.geometry, this.style, this.selectedIndex);
+  _LineChartPainter(this.geometry, this.style, this.selectedIndex, this.zones);
 
   final _Geometry geometry;
   final _ChartStyle style;
   final int? selectedIndex;
+  final ChartZones? zones;
 
   @override
   void paint(Canvas canvas, Size size) {
     final g = geometry;
     final plot = g.plot;
     final points = g.points;
+
+    final offsets = [
+      for (final point in points) Offset(g.x(point.date), g.y(point.value)),
+    ];
+
+    final zones = this.zones;
+    if (zones != null) _paintZoneFill(canvas, g, offsets, zones);
 
     // Graduations : une ligne fine et sa valeur à gauche.
     final gridPaint = Paint()
@@ -241,9 +265,6 @@ class _LineChartPainter extends CustomPainter {
     }
 
     // La courbe, puis ses points.
-    final offsets = [
-      for (final point in points) Offset(g.x(point.date), g.y(point.value)),
-    ];
     final path = Path()..moveTo(offsets.first.dx, offsets.first.dy);
     for (final offset in offsets.skip(1)) {
       path.lineTo(offset.dx, offset.dy);
@@ -270,11 +291,51 @@ class _LineChartPainter extends CustomPainter {
     }
   }
 
+  /// Remplit la surface sous la courbe de 3 bandes horizontales (bas/
+  /// optimal/élevé, RG-23) plutôt que d'une teinte unie, en la découpant
+  /// par [zones] : du haut du graphique à [ChartZones.high] en élevé,
+  /// jusqu'à [ChartZones.low] en optimal, puis jusqu'à l'axe en bas.
+  void _paintZoneFill(
+    Canvas canvas,
+    _Geometry g,
+    List<Offset> offsets,
+    ChartZones zones,
+  ) {
+    final plot = g.plot;
+    final areaPath = Path()..moveTo(offsets.first.dx, offsets.first.dy);
+    for (final offset in offsets.skip(1)) {
+      areaPath.lineTo(offset.dx, offset.dy);
+    }
+    areaPath
+      ..lineTo(offsets.last.dx, plot.bottom)
+      ..lineTo(offsets.first.dx, plot.bottom)
+      ..close();
+
+    final highY = g.y(zones.high).clamp(plot.top, plot.bottom);
+    final lowY = g.y(zones.low).clamp(plot.top, plot.bottom);
+
+    void band(double top, double bottom, Color color) {
+      if (bottom <= top) return;
+      canvas.drawRect(
+        Rect.fromLTRB(plot.left, top, plot.right, bottom),
+        Paint()..color = color.withValues(alpha: 0.35),
+      );
+    }
+
+    canvas.save();
+    canvas.clipPath(areaPath);
+    band(plot.top, highY, zones.highColor);
+    band(highY, lowY, zones.optimalColor);
+    band(lowY, plot.bottom, zones.lowColor);
+    canvas.restore();
+  }
+
   @override
   bool shouldRepaint(_LineChartPainter old) =>
       old.geometry.points != geometry.points ||
       old.geometry.size != geometry.size ||
       old.selectedIndex != selectedIndex ||
+      old.zones != zones ||
       old.style.line != style.line ||
       old.style.background != style.background;
 }

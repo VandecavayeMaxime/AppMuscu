@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
+import '../domain/app_language.dart';
 import '../domain/app_theme.dart';
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
@@ -32,6 +33,11 @@ final appThemeProvider = StreamProvider<AppTheme>(
   (ref) => ref.watch(settingsRepositoryProvider).watchTheme(),
 );
 
+/// Langue choisie (D64).
+final appLanguageProvider = StreamProvider<AppLanguage>(
+  (ref) => ref.watch(settingsRepositoryProvider).watchLanguage(),
+);
+
 /// Objectif calorique quotidien (ST-05, NU-05).
 final dailyCalorieGoalProvider = StreamProvider<int>(
   (ref) => ref.watch(settingsRepositoryProvider).watchDailyCalorieGoal(),
@@ -54,6 +60,11 @@ final geminiApiKeyProvider = StreamProvider<String?>(
   (ref) => ref.watch(settingsRepositoryProvider).watchGeminiApiKey(),
 );
 
+/// Version Pro débloquée (D63), achat unique à vie.
+final isProProvider = StreamProvider<bool>(
+  (ref) => ref.watch(settingsRepositoryProvider).watchIsPro(),
+);
+
 /// Réglages de l'app, rangés en clé → valeur dans la table settings. Une
 /// clé absente = valeur par défaut.
 class SettingsRepository {
@@ -66,11 +77,13 @@ class SettingsRepository {
   static const _restVibrationKey = 'rest_vibration';
   static const _keepScreenOnKey = 'keep_screen_on';
   static const _themeKey = 'theme';
+  static const _languageKey = 'language';
   static const _dailyCalorieGoalKey = 'daily_calorie_goal';
   static const _carbsGoalKey = 'carbs_goal_g';
   static const _proteinGoalKey = 'protein_goal_g';
   static const _fatGoalKey = 'fat_goal_g';
   static const _geminiApiKeyKey = 'gemini_api_key';
+  static const _isProKey = 'is_pro';
 
   /// Temps de repos global tant qu'il n'a pas été réglé (RG-09) : 2:00.
   static const fallbackRestSeconds = 120;
@@ -123,6 +136,14 @@ class SettingsRepository {
 
   Future<void> setTheme(AppTheme theme) => _set(_themeKey, theme.name);
 
+  // ─── Langue (D64) ───────────────────────────────────────────────────────
+
+  Stream<AppLanguage> watchLanguage() => _watch(_languageKey)
+      .map((value) => AppLanguage.values.asNameMap()[value] ?? AppLanguage.fr);
+
+  Future<void> setLanguage(AppLanguage language) =>
+      _set(_languageKey, language.name);
+
   // ─── Objectif calorique quotidien (ST-05, NU-05) ───────────────────────────
 
   Stream<int> watchDailyCalorieGoal() => _watch(_dailyCalorieGoalKey)
@@ -162,6 +183,23 @@ class SettingsRepository {
     final value = await _query(_geminiApiKeyKey).getSingleOrNull();
     return (value?.isEmpty ?? true) ? null : value;
   }
+
+  // ─── Version Pro (D63), achat unique à vie ─────────────────────────────────
+
+  Stream<bool> watchIsPro() => _watchBool(_isProKey, orElse: false);
+
+  /// Lecture ponctuelle, au moment de vérifier un verrou (D63) : pas besoin
+  /// de s'abonner au flux juste pour ça.
+  Future<bool> readIsPro() => _readBool(_isProKey, orElse: false);
+
+  /// Simule l'achat tant qu'il n'y a pas de compte Google Play Console pour
+  /// un vrai achat intégré (D63) : à remplacer par un appel à Google Play
+  /// Billing, sans changer ce qui lit [isProProvider] ailleurs dans l'app.
+  Future<void> unlockPro() => setIsPro(true);
+
+  /// Pour les tests : vérifier le comportement sans la version Pro (D63),
+  /// ou la débloquer directement sans passer par [unlockPro].
+  Future<void> setIsPro(bool isPro) => _setBool(_isProKey, isPro);
 
   // ─── Lecture et écriture d'une clé ─────────────────────────────────────────
 

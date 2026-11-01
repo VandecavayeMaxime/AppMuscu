@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/duration_format.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/pro_lock.dart';
 import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/undo_snack_bar.dart';
+import '../../settings/data/settings_repository.dart';
 import '../../workout/data/workout_repository.dart';
 import '../domain/weekly_sessions.dart';
 import 'session_colors.dart';
@@ -27,9 +29,14 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
   /// Lundi de la semaine touchée ; `null` = la semaine en cours.
   DateTime? _selected;
 
+  /// Au-delà de ces semaines, l'historique est réservé à la version Pro
+  /// (D63) : seules les plus récentes restent visibles sans elle.
+  static const _freeHistoryWeeks = 8;
+
   @override
   Widget build(BuildContext context) {
     final templates = ref.watch(templatesByColorProvider).value ?? const [];
+    final isPro = ref.watch(isProProvider).value ?? false;
 
     return ref
         .watch(finishedSessionsProvider)
@@ -47,12 +54,27 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
               templates,
               others: Theme.of(context).colorScheme.outline,
             );
-            final weeks = groupByWeek(sessions, clock.now());
+            final allWeeks = groupByWeek(sessions, clock.now());
+            final cut = allWeeks.length - _freeHistoryWeeks;
+            final weeks = isPro || cut <= 0 ? allWeeks : allWeeks.sublist(cut);
+            // Pas la peine de proposer Pro si les semaines cachées sont
+            // vides (toujours au moins 12 semaines, même sans séance).
+            final hasMoreHistory =
+                !isPro &&
+                cut > 0 &&
+                allWeeks.sublist(0, cut).any((w) => w.sessions.isNotEmpty);
             final week = weeks.firstWhere(
               (w) => w.monday == _selected,
               orElse: () => weeks.last,
             );
-            return _content(context, colors, weeks, week, sessions);
+            return _content(
+              context,
+              colors,
+              weeks,
+              week,
+              sessions,
+              hasMoreHistory,
+            );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => EmptyState(
@@ -99,6 +121,7 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
     List<WeekSessions> weeks,
     WeekSessions week,
     List<SessionEntry> sessions,
+    bool hasMoreHistory,
   ) {
     final theme = Theme.of(context);
 
@@ -112,6 +135,16 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
             style: theme.textTheme.titleMedium,
           ),
         ),
+        if (hasMoreHistory)
+          ListTile(
+            leading: Icon(Icons.lock_outline, color: theme.colorScheme.outline),
+            title: const Text('Historique limité aux 8 dernières semaines'),
+            subtitle: const Text('Débloque la version Pro pour tout voir'),
+            trailing: FilledButton(
+              onPressed: () => ref.read(settingsRepositoryProvider).unlockPro(),
+              child: const Text('Débloquer ($proPrice)'),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.only(right: 12),
           child: WeeklyBarChart(

@@ -93,6 +93,11 @@ class Exercises extends Table with UuidPrimaryKey, Timestamps {
 
   /// `false` pour les exercices livrés avec l'app.
   BoolColumn get isCustom => boolean().withDefault(const Constant(false))();
+
+  /// Photo prise par l'utilisateur pour un exercice perso (EX-04, EX-05),
+  /// à la place de l'image générique. Chemin d'un fichier sur l'appareil,
+  /// `null` si aucune photo. *Ajoutée en v17.*
+  TextColumn get photoPath => text().nullable()();
 }
 
 // ─── Modèles ─────────────────────────────────────────────────────────────────

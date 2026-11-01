@@ -1,0 +1,47 @@
+{
+  "@@locale": "fr",
+
+  "workoutTab": "Séance",
+  "@workoutTab": {"description": "Titre de l'onglet Séance"},
+
+  "templatesTitle": "Modèles",
+  "newTemplate": "Nouveau",
+  "noTemplatesTitle": "Aucun modèle",
+  "noTemplatesMessage": "Un modèle retient tes exercices et tes séries pour démarrer une séance en deux gestes.",
+  "reorderTemplatesHint": "Glisse les modèles pour changer leur ordre",
+  "neverUsed": "Jamais utilisé",
+  "templateOptionsTooltip": "Options du modèle",
+
+  "editAction": "Modifier",
+  "duplicateAction": "Dupliquer",
+  "reorderAction": "Réorganiser",
+  "deleteAction": "Supprimer",
+  "cancelAction": "Annuler",
+
+  "startWorkoutButton": "Démarrer la séance",
+
+  "workoutAlreadyActiveTitle": "Une séance est déjà en cours",
+  "workoutAlreadyActiveMessage": "« {name} » n'est pas terminée.",
+  "@workoutAlreadyActiveMessage": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "discardAndStart": "L'abandonner et démarrer",
+  "resumeActiveWorkout": "Reprendre la séance en cours",
+
+  "deleteTemplateTitle": "Supprimer « {name} » ?",
+  "@deleteTemplateTitle": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "deleteTemplateMessage": "Les séances déjà faites avec ce modèle sont conservées.",
+
+  "templateLimitMessage": "Tu as déjà {limit} modèles : débloque la version Pro pour en créer autant que tu veux.",
+  "@templateLimitMessage": {
+    "placeholders": {"limit": {"type": "int"}}
+  },
+
+  "proFeatureTitle": "Fonctionnalité Pro",
+  "unlockProButton": "Débloquer ({price})",
+  "@unlockProButton": {
+    "placeholders": {"price": {"type": "String"}}
+  }
+}

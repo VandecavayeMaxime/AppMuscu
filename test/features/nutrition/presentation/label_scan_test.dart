@@ -1,3 +1,6 @@
+@Skip('Nutrition retirée de l’app pour le moment (D62)')
+library;
+
 import 'package:app_muscu/core/platform/gemini_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

@@ -80,6 +80,13 @@ final exerciseProvider = StreamProvider.autoDispose.family<Exercise?, String>(
   (ref, id) => ref.watch(exerciseRepositoryProvider).watchExercise(id),
 );
 
+/// Nombre de fois fait, par exercice (EX-02, WO-04), affiché à droite dans
+/// la bibliothèque et le sélecteur.
+final exerciseUsageCountsProvider =
+    StreamProvider.autoDispose<Map<String, int>>(
+      (ref) => ref.watch(workoutRepositoryProvider).watchExerciseUsageCounts(),
+    );
+
 /// Historique d'un exercice (onglet Historique de la fiche).
 final exerciseHistoryProvider = StreamProvider.autoDispose
     .family<List<ExerciseSession>, String>(

@@ -7,8 +7,11 @@ import '../../../core/database/app_database.dart';
 import '../../../core/utils/relative_date_format.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/pro_lock.dart';
 import '../../../core/widgets/reorder_list.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../rest_timer/presentation/rest_timer_providers.dart';
+import '../../settings/data/settings_repository.dart';
 import '../../workout/data/workout_repository.dart';
 import '../../workout/presentation/workout_providers.dart';
 import '../data/template_repository.dart';
@@ -32,10 +35,11 @@ class _TemplateListState extends ConsumerState<TemplateList> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final templates = ref.watch(templateListProvider).value;
     final order = _order;
     if (order != null && templates != null) {
-      return _reorderList(templates, order);
+      return _reorderList(context, templates, order);
     }
 
     return ListView(
@@ -45,27 +49,25 @@ class _TemplateListState extends ConsumerState<TemplateList> {
           children: [
             Expanded(
               child: Text(
-                'Modèles',
+                l10n.templatesTitle,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
             TextButton.icon(
               icon: const Icon(Icons.add),
-              label: const Text('Nouveau'),
-              onPressed: () => context.push('/seance/modeles/nouveau'),
+              label: Text(l10n.newTemplate),
+              onPressed: () => _createTemplate(context, templates ?? const []),
             ),
           ],
         ),
         const SizedBox(height: 8),
         ...switch (templates) {
           null => const <Widget>[], // chargement
-          [] => const [
+          [] => [
             EmptyState(
               icon: Icons.list_alt,
-              title: 'Aucun modèle',
-              message:
-                  'Un modèle retient tes exercices et tes séries pour '
-                  'démarrer une séance en deux gestes.',
+              title: l10n.noTemplatesTitle,
+              message: l10n.noTemplatesMessage,
             ),
           ],
           final templates => [
@@ -87,14 +89,18 @@ class _TemplateListState extends ConsumerState<TemplateList> {
     );
   }
 
-  Widget _reorderList(List<TemplateDetails> templates, List<String> order) {
+  Widget _reorderList(
+    BuildContext context,
+    List<TemplateDetails> templates,
+    List<String> order,
+  ) {
     final byId = {for (final item in templates) item.template.id: item};
     final ids = [
       for (final id in order)
         if (byId.containsKey(id)) id,
     ];
     return ReorderList(
-      hint: 'Glisse les modèles pour changer leur ordre',
+      hint: AppLocalizations.of(context)!.reorderTemplatesHint,
       items: [
         for (final id in ids)
           (key: ValueKey(id), name: byId[id]!.template.name),
@@ -107,13 +113,38 @@ class _TemplateListState extends ConsumerState<TemplateList> {
       onDone: () => setState(() => _order = null),
     );
   }
+
+  /// Au-delà de 3 modèles perso, la version Pro est nécessaire (D63).
+  static const _freeTemplateLimit = 3;
+
+  Future<void> _createTemplate(
+    BuildContext context,
+    List<TemplateDetails> templates,
+  ) async {
+    final isPro = await ref.read(settingsRepositoryProvider).readIsPro();
+    if (!isPro && templates.length >= _freeTemplateLimit) {
+      if (!context.mounted) return;
+      final unlocked = await showProUpsell(
+        context,
+        ref,
+        message: AppLocalizations.of(context)!
+            .templateLimitMessage(_freeTemplateLimit),
+      );
+      if (!unlocked || !context.mounted) return;
+    }
+    if (context.mounted) context.push('/seance/modeles/nouveau');
+  }
 }
 
 /// « Jamais utilisé », « Hier », « Il y a 3 jours »…
-String _lastUsedLabel(TemplateDetails details) {
+///
+/// Le jour relatif (« Hier »…) reste en français pour l'instant
+/// (`formatRelativeDay`, fonction pure sans accès au contexte) : seul
+/// « Jamais utilisé », défini ici, est déjà traduit (D64).
+String _lastUsedLabel(BuildContext context, TemplateDetails details) {
   final lastUsed = details.lastUsedAt;
   return lastUsed == null
-      ? 'Jamais utilisé'
+      ? AppLocalizations.of(context)!.neverUsed
       : formatRelativeDay(lastUsed, clock.now());
 }
 
@@ -134,6 +165,7 @@ class _TemplateCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final secondaryColor = theme.colorScheme.onSurfaceVariant;
+    final l10n = AppLocalizations.of(context)!;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -155,26 +187,26 @@ class _TemplateCard extends ConsumerWidget {
                     ),
                   ),
                   PopupMenuButton<_TemplateAction>(
-                    tooltip: 'Options du modèle',
+                    tooltip: l10n.templateOptionsTooltip,
                     icon: const Icon(Icons.more_horiz),
                     onSelected: (action) => _onAction(context, ref, action),
                     itemBuilder: (context) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: _TemplateAction.edit,
-                        child: Text('Modifier'),
+                        child: Text(l10n.editAction),
                       ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: _TemplateAction.duplicate,
-                        child: Text('Dupliquer'),
+                        child: Text(l10n.duplicateAction),
                       ),
                       if (onReorder != null)
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: _TemplateAction.reorder,
-                          child: Text('Réorganiser'),
+                          child: Text(l10n.reorderAction),
                         ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: _TemplateAction.delete,
-                        child: Text('Supprimer'),
+                        child: Text(l10n.deleteAction),
                       ),
                     ],
                   ),
@@ -193,7 +225,7 @@ class _TemplateCard extends ConsumerWidget {
                 ),
               const SizedBox(height: 4),
               Text(
-                _lastUsedLabel(details),
+                _lastUsedLabel(context, details),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: secondaryColor,
                 ),
@@ -234,11 +266,12 @@ class _TemplateCard extends ConsumerWidget {
       case _TemplateAction.reorder:
         onReorder?.call();
       case _TemplateAction.delete:
+        final l10n = AppLocalizations.of(context)!;
         final confirmed = await showConfirmDialog(
           context,
-          title: 'Supprimer « ${template.name} » ?',
-          message: 'Les séances déjà faites avec ce modèle sont conservées.',
-          confirm: 'Supprimer',
+          title: l10n.deleteTemplateTitle(template.name),
+          message: l10n.deleteTemplateMessage,
+          confirm: l10n.deleteAction,
         );
         if (confirmed) await repository.deleteTemplate(template.id);
     }
@@ -265,7 +298,7 @@ class _TemplatePreview extends StatelessWidget {
           children: [
             Text(details.template.name, style: theme.textTheme.headlineSmall),
             Text(
-              _lastUsedLabel(details),
+              _lastUsedLabel(context, details),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -297,7 +330,7 @@ class _TemplatePreview extends StatelessWidget {
             const SizedBox(height: 24),
             FilledButton.icon(
               icon: const Icon(Icons.play_arrow),
-              label: const Text('Démarrer la séance'),
+              label: Text(AppLocalizations.of(context)!.startWorkoutButton),
               onPressed: () => Navigator.pop(context, true),
             ),
           ],
@@ -320,25 +353,26 @@ Future<void> _startWorkout(
   final active = ref.read(activeWorkoutProvider).value;
 
   if (active != null) {
+    final l10n = AppLocalizations.of(context)!;
     final choice = await showDialog<_ActiveWorkoutChoice>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Une séance est déjà en cours'),
-        content: Text("« ${active.name} » n'est pas terminée."),
+        title: Text(l10n.workoutAlreadyActiveTitle),
+        content: Text(l10n.workoutAlreadyActiveMessage(active.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: Text(l10n.cancelAction),
           ),
           TextButton(
             onPressed: () =>
                 Navigator.pop(context, _ActiveWorkoutChoice.discard),
-            child: const Text("L'abandonner et démarrer"),
+            child: Text(l10n.discardAndStart),
           ),
           TextButton(
             onPressed: () =>
                 Navigator.pop(context, _ActiveWorkoutChoice.resume),
-            child: const Text('Reprendre la séance en cours'),
+            child: Text(l10n.resumeActiveWorkout),
           ),
         ],
       ),

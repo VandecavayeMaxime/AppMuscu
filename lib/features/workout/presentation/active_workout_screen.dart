@@ -395,7 +395,7 @@ void _leave(BuildContext context) {
   context.canPop() ? context.pop() : context.go('/seance');
 }
 
-enum _ExerciseAction { note, reorder, remove }
+enum _ExerciseAction { note, replace, reorder, remove }
 
 /// Un exercice de la séance : titre et menu, note, tableau des séries,
 /// « + Ajouter une série ».
@@ -477,6 +477,10 @@ class _ExerciseSectionState extends ConsumerState<_ExerciseSection> {
                   value: _ExerciseAction.note,
                   child: Text(exerciseNoteAction(exercise)),
                 ),
+                const PopupMenuItem(
+                  value: _ExerciseAction.replace,
+                  child: Text("Remplacer l'exercice"),
+                ),
                 if (widget.onReorder != null)
                   const PopupMenuItem(
                     value: _ExerciseAction.reorder,
@@ -554,6 +558,14 @@ class _ExerciseSectionState extends ConsumerState<_ExerciseSection> {
     switch (action) {
       case _ExerciseAction.note:
         await editExerciseNote(context, ref, item.exercise);
+      case _ExerciseAction.replace:
+        final exerciseIds = await context.push<List<String>>(
+          '/seance-en-cours/ajouter',
+        );
+        if (exerciseIds == null || exerciseIds.isEmpty) return;
+        // Si plusieurs exercices sont choisis, ils prennent tous la place de
+        // celui-ci (WO-21).
+        await repository.replaceExercise(item.entry.id, exerciseIds);
       case _ExerciseAction.reorder:
         widget.onReorder?.call();
       case _ExerciseAction.remove:

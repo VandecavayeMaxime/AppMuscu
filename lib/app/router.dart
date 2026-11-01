@@ -1,17 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/platform/barcode_scanner.dart';
 import '../features/body/presentation/new_measurement_screen.dart';
 import '../features/exercises/presentation/exercise_detail_screen.dart';
 import '../features/exercises/presentation/exercise_form_screen.dart';
 import '../features/exercises/presentation/exercises_screen.dart';
-import '../features/nutrition/domain/meal_label.dart';
-import '../features/nutrition/presentation/add_food_entry_screen.dart';
-import '../features/nutrition/presentation/food_form_screen.dart';
-import '../features/nutrition/presentation/food_library_screen.dart';
-import '../features/nutrition/presentation/meal_detail_screen.dart';
-import '../features/nutrition/presentation/nutrition_tab.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/stats/presentation/stats_screen.dart';
 import '../features/templates/presentation/template_editor_screen.dart';
@@ -44,11 +37,6 @@ GoRouter _createRouter() => GoRouter(
       path: '/resume/:workoutId',
       builder: (context, state) =>
           WorkoutSummaryScreen(workoutId: state.pathParameters['workoutId']!),
-    ),
-    // Scanner un code-barre (NU-07), en plein écran lui aussi.
-    GoRoute(
-      path: '/scanner-code-barre',
-      builder: (context, state) => const BarcodeScannerScreen(),
     ),
     // Réglages : pas un onglet (D32), une icône en haut des 3 autres y mène,
     // donc hors des branches, comme les autres écrans plein écran ci-dessus.
@@ -139,54 +127,9 @@ GoRouter _createRouter() => GoRouter(
             ),
           ],
         ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/nutrition',
-              builder: (context, state) => const NutritionTab(),
-              routes: [
-                // + Repas (NU-03) : le jour concerné vient de l'onglet.
-                GoRoute(
-                  path: 'journal/ajouter',
-                  builder: (context, state) {
-                    final args =
-                        state.extra! as ({DateTime day, MealLabel? mealLabel});
-                    return AddFoodEntryScreen(
-                      day: args.day,
-                      mealLabel: args.mealLabel,
-                    );
-                  },
-                ),
-                // Page d'un repas (D55) : son résumé, et ses aliments.
-                GoRoute(
-                  path: 'journal/repas',
-                  builder: (context, state) {
-                    final args =
-                        state.extra! as ({DateTime day, MealLabel? mealLabel});
-                    return MealDetailScreen(
-                      day: args.day,
-                      mealLabel: args.mealLabel,
-                    );
-                  },
-                ),
-                // Bibliothèque d'aliments (NU-02).
-                GoRoute(
-                  path: 'aliments',
-                  builder: (context, state) => const FoodLibraryScreen(),
-                ),
-                GoRoute(
-                  path: 'aliments/nouveau',
-                  builder: (context, state) => const FoodFormScreen(),
-                ),
-                GoRoute(
-                  path: 'aliments/:id/modifier',
-                  builder: (context, state) =>
-                      FoodFormScreen(foodId: state.pathParameters['id']!),
-                ),
-              ],
-            ),
-          ],
-        ),
+        // Nutrition (D46) retirée pour le moment (D62), avec son onglet et
+        // ses routes : son code reste (lib/features/nutrition/), voir
+        // docs/SPEC.md §9 pour la remettre.
       ],
     ),
   ],

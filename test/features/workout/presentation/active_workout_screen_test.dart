@@ -377,6 +377,60 @@ void main() {
       expect(find.text('Pull-Up'), findsOneWidget);
     });
 
+    testWorkout(
+      'remplace un exercice par un autre, ses séries sont gardées (WO-21)',
+      (tester) async {
+        await startWorkout(tester);
+        await addExercises(tester, ['Squat (Barbell)']);
+        await tester.enterText(field(0), '100');
+        await tester.enterText(field(1), '5');
+        await tester.pump();
+
+        await tester.tap(find.byTooltip("Options de l'exercice").first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text("Remplacer l'exercice"));
+        await tester.pumpAndSettle();
+        await checkExercise(tester, 'Bench Press (Barbell)');
+        await tester.tap(find.textContaining('Ajouter ('));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Squat (Barbell)'), findsNothing);
+        expect(find.text('Bench Press (Barbell)'), findsOneWidget);
+        expect(field(0), findsOneWidget);
+        expect(tester.widget<TextField>(field(0)).controller!.text, '100');
+      },
+    );
+
+    testWorkout(
+      'en choisir deux pour remplacer : ils prennent tous les deux sa place '
+      '(WO-21)',
+      (tester) async {
+        await startWorkout(tester);
+        await addExercises(tester, ['Squat (Barbell)', 'Arnold Press']);
+
+        await tester.tap(find.byTooltip("Options de l'exercice").first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text("Remplacer l'exercice"));
+        await tester.pumpAndSettle();
+        await checkExercise(tester, 'Bench Press (Barbell)');
+        await checkExercise(tester, 'Pull-Up');
+        await tester.tap(find.textContaining('Ajouter ('));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Squat (Barbell)'), findsNothing);
+        // Les deux choisis, dans l'ordre, là où était Squat : avant Arnold
+        // Press (déjà dans la séance), pas après.
+        expect(
+          tester.getTopLeft(find.text('Bench Press (Barbell)')).dy,
+          lessThan(tester.getTopLeft(find.text('Pull-Up')).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text('Pull-Up')).dy,
+          lessThan(tester.getTopLeft(find.text('Arnold Press')).dy),
+        );
+      },
+    );
+
     testWorkout('toucher le nom de la séance permet de la renommer', (
       tester,
     ) async {
@@ -522,7 +576,7 @@ void main() {
     await tester.pumpAndSettle();
     await checkExercise(tester, 'Pull-Up');
 
-    await tapExercise(tester, 'Squat (Barbell)');
+    await openExerciseFiche(tester, 'Squat (Barbell)');
     expect(find.widgetWithText(AppBar, 'Squat (Barbell)'), findsOneWidget);
     expect(find.text('À propos'), findsOneWidget);
 

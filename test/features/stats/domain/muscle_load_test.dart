@@ -82,4 +82,62 @@ void main() {
       expect(ranked.map((e) => e.key), [BodyPart.chest, BodyPart.triceps]);
     });
   });
+
+  group('weeklySetCounts (SA-04)', () {
+    final now = DateTime(2026, 9, 26, 18); // un samedi
+
+    WeeklyCountedSet set(
+      DateTime workoutStartedAt,
+      BodyPart main, [
+      List<BodyPart> secondary = const [],
+    ]) =>
+        (workoutStartedAt: workoutStartedAt, main: main, secondary: secondary);
+
+    test('au moins 12 semaines, sans trou, la semaine en cours en dernier', () {
+      final points = weeklySetCounts(const [], now);
+      expect(points, hasLength(12));
+      expect(points.last.date, DateTime(2026, 9, 21));
+      expect(points.map((p) => p.value), everyElement(0));
+    });
+
+    test('sans muscle précisé : toutes les séries comptent 1, quel que soit '
+        'le muscle', () {
+      final points = weeklySetCounts([
+        set(DateTime(2026, 9, 22), BodyPart.chest, [BodyPart.triceps]),
+        set(DateTime(2026, 9, 23), BodyPart.lats),
+      ], now);
+      expect(points.last.value, 2);
+    });
+
+    test('avec un muscle précisé : 1 pour le principal, ½ pour un '
+        'secondaire, les autres ignorées', () {
+      final points = weeklySetCounts(
+        [
+          set(DateTime(2026, 9, 22), BodyPart.chest),
+          set(DateTime(2026, 9, 22), BodyPart.lats, [BodyPart.chest]),
+          set(DateTime(2026, 9, 22), BodyPart.quads),
+        ],
+        now,
+        part: BodyPart.chest,
+      );
+      expect(points.last.value, 1.5);
+    });
+
+    test('chaque série dans sa semaine', () {
+      final points = weeklySetCounts([
+        set(DateTime(2026, 9, 25), BodyPart.chest), // semaine en cours
+        set(DateTime(2026, 9, 14), BodyPart.chest), // semaine précédente
+      ], now);
+      expect(points.last.value, 1);
+      expect(points[points.length - 2].value, 1);
+    });
+
+    test('remonte jusqu’à la première série si elle est plus ancienne', () {
+      final points = weeklySetCounts([
+        set(DateTime(2026, 1, 7), BodyPart.chest),
+      ], now);
+      expect(points.first.date, DateTime(2026, 1, 5));
+      expect(points.first.value, 1);
+    });
+  });
 }

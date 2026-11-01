@@ -380,5 +380,23 @@ void main() {
       expect(updates.current!.defaultRestSeconds, 90);
       await updates.cancel();
     });
+
+    test('photo d’un exercice perso (EX-04, EX-05), retirable, pas pour un '
+        'exercice intégré', () async {
+      final exercise = await createTestExercise();
+
+      await repository.setPhotoPath(exercise.id, '/tmp/photo.jpg');
+      expect(
+        (await repository.findById(exercise.id))!.photoPath,
+        '/tmp/photo.jpg',
+      );
+
+      await repository.setPhotoPath(exercise.id, null);
+      expect((await repository.findById(exercise.id))!.photoPath, isNull);
+
+      // Un exercice intégré n'a pas de photo perso modifiable.
+      await repository.setPhotoPath(benchPressId, '/tmp/other.jpg');
+      expect((await repository.findById(benchPressId))!.photoPath, isNull);
+    });
   });
 }

@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../core/platform/screen_awake.dart';
 import '../features/rest_timer/data/rest_notifications.dart';
 import '../features/settings/data/settings_repository.dart';
+import '../features/settings/domain/app_language.dart';
 import '../features/settings/domain/app_theme.dart';
 import '../features/workout/data/workout_repository.dart';
 import '../features/workout/presentation/workout_providers.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -67,6 +69,7 @@ class _AppMuscuState extends ConsumerState<AppMuscu> {
   @override
   Widget build(BuildContext context) {
     final theme = ref.watch(appThemeProvider).value ?? AppTheme.system;
+    final language = ref.watch(appLanguageProvider).value ?? AppLanguage.fr;
 
     return MaterialApp.router(
       title: 'AppMuscu',
@@ -79,10 +82,19 @@ class _AppMuscuState extends ConsumerState<AppMuscu> {
         AppTheme.light => ThemeMode.light,
         AppTheme.dark => ThemeMode.dark,
       },
-      // Textes intégrés de Flutter (boutons de dialogue, sélecteurs…) en français
-      locale: const Locale('fr'),
-      supportedLocales: const [Locale('fr')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // Langue choisie dans les réglages (D64) : nos propres textes
+      // (AppLocalizations) et ceux intégrés à Flutter (boutons de
+      // dialogue, sélecteurs…).
+      locale: Locale(language.code),
+      supportedLocales: AppLocalizations.supportedLocales,
+      // `AppLocalizations.delegate` seul (pas `.localizationsDelegates`,
+      // qui embarque les délégués Material/Widgets de `flutter_localizations`
+      // — incompatibles avec material_ui, D64) : les délégués Material
+      // viennent uniquement de material_ui ci-dessous.
+      localizationsDelegates: [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
       routerConfig: ref.watch(routerProvider),
       // Toucher en dehors d'un champ referme le clavier (D34), en plus de
       // glisser sur une liste (`keyboardDismissBehavior`, posé où il y a des

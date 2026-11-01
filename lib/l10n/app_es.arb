@@ -1,0 +1,34 @@
+{
+  "@@locale": "es",
+
+  "workoutTab": "Entreno",
+
+  "templatesTitle": "Plantillas",
+  "newTemplate": "Nueva",
+  "noTemplatesTitle": "Ninguna plantilla",
+  "noTemplatesMessage": "Una plantilla guarda tus ejercicios y series para empezar un entreno en dos toques.",
+  "reorderTemplatesHint": "Arrastra las plantillas para reordenarlas",
+  "neverUsed": "Nunca usada",
+  "templateOptionsTooltip": "Opciones de la plantilla",
+
+  "editAction": "Editar",
+  "duplicateAction": "Duplicar",
+  "reorderAction": "Reordenar",
+  "deleteAction": "Eliminar",
+  "cancelAction": "Cancelar",
+
+  "startWorkoutButton": "Empezar entreno",
+
+  "workoutAlreadyActiveTitle": "Ya hay un entreno en curso",
+  "workoutAlreadyActiveMessage": "«{name}» no ha terminado.",
+  "discardAndStart": "Descartarlo y empezar",
+  "resumeActiveWorkout": "Reanudar el entreno en curso",
+
+  "deleteTemplateTitle": "¿Eliminar «{name}»?",
+  "deleteTemplateMessage": "Los entrenos ya hechos con esta plantilla se conservan.",
+
+  "templateLimitMessage": "Ya tienes {limit} plantillas: desbloquea la versión Pro para crear tantas como quieras.",
+
+  "proFeatureTitle": "Función Pro",
+  "unlockProButton": "Desbloquear ({price})"
+}

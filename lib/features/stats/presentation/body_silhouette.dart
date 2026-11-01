@@ -134,9 +134,12 @@ const highColor = Color(0xFFF97316);
 Color muscleColor(BuildContext context, BodyPart part, double sets) {
   final neutral = Theme.of(context).colorScheme.surfaceContainerHighest;
   final t = muscleZoneProgress(part, sets);
+  // Un repère atteint (t == 1 ou t == 2) fait déjà basculer dans la zone
+  // suivante (RG-23) : à 8 séries de dorsaux (repère bas), le muscle est
+  // assez travaillé (vert), pas encore insuffisant (bleu).
   if (t <= 0) return neutral;
-  if (t <= 1) return lowColor;
-  if (t <= 2) return optimalColor;
+  if (t < 1) return lowColor;
+  if (t < 2) return optimalColor;
   return highColor;
 }
 

@@ -157,6 +157,52 @@ void main() {
         );
       },
     );
+    testApp(
+      'remplace un exercice sans avoir démarré de séance ; en choisir deux, '
+      'ils prennent tous les deux sa place (WO-21)',
+      setUp: (db) => addTemplate(db),
+      (tester) async {
+        await openMenu(tester, 'Modifier');
+
+        await tapAndSettle(
+          tester,
+          find.byTooltip("Options de l'exercice").first,
+        );
+        await tapAndSettle(tester, find.text("Remplacer l'exercice"));
+        await checkExercise(tester, 'Pull-Up');
+        await checkExercise(tester, 'Squat (Barbell)');
+        await tapAndSettle(tester, find.textContaining('Ajouter ('));
+
+        expect(find.text('Bench Press (Barbell)'), findsNothing);
+        expect(text(tester, 0), 'Push'); // le nom du modèle, pas touché
+        // Pull-Up ne suit que les reps : la série gardée n'affiche plus que
+        // ce champ, avec sa valeur d'origine (8).
+        expect(text(tester, 1), '8');
+
+        await tapAndSettle(tester, find.text('Enregistrer'));
+
+        expect(find.text('1 × Pull-Up'), findsOneWidget);
+        expect(find.text('1 × Squat (Barbell)'), findsOneWidget);
+      },
+    );
+
+    testApp(
+      'au-delà de 3 modèles perso, la version Pro est proposée (D63)',
+      setUp: (db) async {
+        await addTemplate(db, name: 'Push');
+        await addTemplate(db, name: 'Pull');
+        await addTemplate(db, name: 'Jambes', exerciseId: squatId);
+        await lockPro(db);
+      },
+      (tester) async {
+        await tapAndSettle(tester, find.text('Nouveau'));
+        expect(find.text('Nouveau modèle'), findsNothing);
+        expect(find.text('Fonctionnalité Pro'), findsOneWidget);
+
+        await tapAndSettle(tester, find.textContaining('Débloquer'));
+        expect(find.text('Nouveau modèle'), findsOneWidget);
+      },
+    );
   });
 
   testApp(

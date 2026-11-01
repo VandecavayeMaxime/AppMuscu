@@ -18,6 +18,15 @@ Future<void> setGeminiApiKey(AppDatabase db, String key) => db
       SettingsCompanion.insert(key: 'gemini_api_key', value: key),
     );
 
+/// Repasse en version gratuite (D63) : `testApp` débloque Pro par défaut
+/// (la plupart des tests exercent des fonctionnalités, pas les verrous),
+/// les tests des verrous appellent ceci dans leur propre `setUp`.
+Future<void> lockPro(AppDatabase db) => db
+    .into(db.settings)
+    .insertOnConflictUpdate(
+      SettingsCompanion.insert(key: 'is_pro', value: '0'),
+    );
+
 /// Identifiants fixes de trois exercices de base (voir built_in_exercises.dart).
 const benchPressId = '509d3ccf-bf4e-411b-a5db-2d2e491f586c';
 const squatId = 'c152f391-b038-44f6-b8df-cfef1d1a789d';

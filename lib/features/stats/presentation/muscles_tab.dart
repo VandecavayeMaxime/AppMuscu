@@ -5,12 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/weight_format.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/pro_lock.dart';
 import '../../../core/widgets/section_title.dart';
 import '../../exercises/domain/exercise_enums.dart';
+import '../../settings/data/settings_repository.dart';
 import '../data/stats_repository.dart';
 import '../domain/muscle_load.dart';
 import '../domain/weekly_sessions.dart';
 import 'body_silhouette.dart';
+import 'line_chart.dart';
 import 'stats_providers.dart';
 
 /// Sous-onglet « Muscles » (SA-04, SA-05) : deux silhouettes colorées selon
@@ -32,6 +35,15 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
   /// Muscle mis en avant par un toucher, sur la silhouette ou la liste.
   BodyPart? _highlighted;
 
+  /// Vue affichée sous la silhouette, choisie par les boutons ou en
+  /// balayant : 0 = « Par muscle » (la liste, par défaut), 1 = « Fréquence »
+  /// (le graphique).
+  int _seriesView = 0;
+
+  /// Point touché sur le graphique (vue 1) ; `null` = le dernier (la
+  /// semaine en cours).
+  int? _weekChartSelected;
+
   /// Décalage horizontal (en pixels) de la silhouette pendant un glissement
   /// (SA-04) : suit le doigt dès le premier geste, puis s'anime jusqu'à 0
   /// (on reste sur la semaine) ou ± la largeur (on change de semaine).
@@ -50,6 +62,19 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
 
   void _toggleHighlight(BodyPart part) =>
       setState(() => _highlighted = _highlighted == part ? null : part);
+
+  /// Glisser sur la partie « Par muscle »/« Fréquence » change de vue,
+  /// comme les boutons au-dessus : juste un seuil de vitesse, pas besoin de
+  /// suivre le doigt comme pour la silhouette (deux vues seulement, pas une
+  /// par semaine).
+  void _onSeriesSwipe(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity < -200 && _seriesView == 0) {
+      setState(() => _seriesView = 1);
+    } else if (velocity > 200 && _seriesView == 1) {
+      setState(() => _seriesView = 0);
+    }
+  }
 
   bool get _isCurrentWeek => _weekStart == startOfWeek(clock.now());
 
@@ -106,6 +131,15 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
 
   @override
   Widget build(BuildContext context) {
+    final isPro = ref.watch(isProProvider).value ?? false;
+    if (!isPro) {
+      return const ProLockedState(
+        title: 'Carte musculaire — Pro',
+        message:
+            'Vois quels muscles tu travailles assez, semaine après '
+            'semaine, et leur fréquence dans le temps.',
+      );
+    }
     return ref
         .watch(muscleUsageProvider)
         .when(
@@ -234,14 +268,98 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
         ),
         const SizedBox(height: 8),
         const _Legend(),
-        SectionTitle('Séries de la semaine'),
-        for (final entry in ranked)
-          _MuscleRow(
-            part: entry.key,
-            value: entry.value,
-            highlighted: _highlighted == entry.key,
-            onTap: () => _toggleHighlight(entry.key),
+        const SizedBox(height: 8),
+        // Les deux vues se choisissent aussi bien par ces boutons que par un
+        // balayage de la partie juste en dessous (_onSeriesSwipe).
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Par muscle')),
+              ButtonSegment(value: 1, label: Text('Fréquence')),
+            ],
+            selected: {_seriesView},
+            onSelectionChanged: (selection) =>
+                setState(() => _seriesView = selection.single),
           ),
+        ),
+        const SizedBox(height: 8),
+        GestureDetector(
+          onHorizontalDragEnd: _onSeriesSwipe,
+          child: _seriesView == 0
+              ? _weekSeriesList(ranked)
+              : _weekSeriesChart(usage),
+        ),
+      ],
+    );
+  }
+
+  Widget _weekSeriesList(List<MapEntry<BodyPart, double>> ranked) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const SectionTitle('Séries par muscle'),
+      for (final entry in ranked)
+        _MuscleRow(
+          part: entry.key,
+          value: entry.value,
+          highlighted: _highlighted == entry.key,
+          onTap: () => _toggleHighlight(entry.key),
+        ),
+    ],
+  );
+
+  /// Deuxième vue (balayage) : un point par semaine, le nombre de séries du
+  /// muscle mis en avant (½ pour un muscle secondaire, comme la liste), ou
+  /// le total de toutes les séries si aucun muscle n'est mis en avant.
+  Widget _weekSeriesChart(List<MuscleUsage> usage) {
+    final theme = Theme.of(context);
+    final highlighted = _highlighted;
+    final points = weeklySetCounts(usage, clock.now(), part: highlighted);
+    final selected = switch (_weekChartSelected) {
+      final index? when index < points.length => index,
+      _ => points.length - 1,
+    };
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionTitle(
+          highlighted == null
+              ? 'Fréquence des séries'
+              : '${highlighted.label}, fréquence',
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            '${formatNumber(points[selected].value)} séries · '
+            '${formatWeekOf(points[selected].date)}',
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: LineChart(
+            points: points,
+            axisLabel: formatNumber,
+            selectedIndex: selected,
+            onSelect: (index) => setState(() => _weekChartSelected = index),
+            // Pas de repère pour le total de tous les muscles (RG-23) :
+            // chacun a le sien.
+            zones: highlighted == null
+                ? null
+                : (
+                    low: landmarkFor(highlighted).low.toDouble(),
+                    high: landmarkFor(highlighted).high.toDouble(),
+                    lowColor: lowColor,
+                    optimalColor: optimalColor,
+                    highColor: highColor,
+                  ),
+          ),
+        ),
       ],
     );
   }

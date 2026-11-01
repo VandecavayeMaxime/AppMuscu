@@ -24,6 +24,8 @@ void main() {
   Future<void> openStats(WidgetTester tester) async {
     await tester.tap(tab('Stats'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Séances'));
+    await tester.pumpAndSettle();
   }
 
   testApp('sans séance terminée : un message', (tester) async {
@@ -150,6 +152,48 @@ void main() {
       await tester.tap(find.text('Historique'));
       await tester.pumpAndSettle();
       expect(find.text("Pas encore d'historique"), findsOneWidget);
+    },
+  );
+
+  testApp(
+    'sans la version Pro, l’historique est limité aux 8 dernières semaines '
+    '(D63)',
+    setUp: (db) async {
+      await addWorkout(
+        db,
+        name: 'Ancienne',
+        day: thisMonday.subtract(const Duration(days: 7 * 10)),
+        sets: [TestSet(80, 8)],
+      );
+      await addWorkout(
+        db,
+        name: 'Récente',
+        day: thisMonday.add(const Duration(hours: 7)),
+        sets: [TestSet(80, 8)],
+      );
+      await lockPro(db);
+    },
+    (tester) async {
+      final oldMonday = startOfWeek(
+        thisMonday.subtract(const Duration(days: 7 * 10)),
+      );
+
+      await openStats(tester);
+      expect(
+        find.text('Historique limité aux 8 dernières semaines'),
+        findsOneWidget,
+      );
+      expect(find.byKey(ValueKey(oldMonday)), findsNothing);
+
+      await tester.tap(find.textContaining('Débloquer'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Historique limité aux 8 dernières semaines'),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(ValueKey(oldMonday)));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'Ancienne'), findsOneWidget);
     },
   );
 }

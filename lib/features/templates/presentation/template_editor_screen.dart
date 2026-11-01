@@ -189,6 +189,14 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                             },
                       onRemove: () =>
                           _edit(() => draft.exercises.removeAt(index)),
+                      // Juste après celui-ci : tous les exercices choisis
+                      // pour le remplacer prennent sa place (WO-21).
+                      onAddExtra: (exercises) => _edit(() {
+                        draft.exercises.insertAll(
+                          index + 1,
+                          exercises.map(DraftExercise.new),
+                        );
+                      }),
                     ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
@@ -246,7 +254,7 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
   }
 }
 
-enum _ExerciseAction { note, reorder, remove }
+enum _ExerciseAction { note, replace, reorder, remove }
 
 /// Un exercice du modèle : titre et menu, tableau des séries prévues avec
 /// leur temps de repos, « + Ajouter une série ».
@@ -259,6 +267,7 @@ class _DraftExerciseSection extends ConsumerWidget {
     required this.onEdit,
     required this.onReorder,
     required this.onRemove,
+    required this.onAddExtra,
   });
 
   final DraftExercise item;
@@ -269,6 +278,10 @@ class _DraftExerciseSection extends ConsumerWidget {
   /// Passe en mode « réorganiser » ; `null` s'il n'y a qu'un exercice.
   final VoidCallback? onReorder;
   final VoidCallback onRemove;
+
+  /// En remplaçant l'exercice (WO-21), les exercices choisis en plus du
+  /// premier s'ajoutent à la suite du modèle.
+  final void Function(List<Exercise> exercises) onAddExtra;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -308,21 +321,45 @@ class _DraftExerciseSection extends ConsumerWidget {
             PopupMenuButton<_ExerciseAction>(
               tooltip: "Options de l'exercice",
               icon: const Icon(Icons.more_horiz),
-              onSelected: (action) => switch (action) {
-                // La note appartient à l'exercice : enregistrée tout de
-                // suite, sans attendre « Enregistrer » (EX-11).
-                _ExerciseAction.note => editExerciseNote(
-                  context,
-                  ref,
-                  exercise,
-                ),
-                _ExerciseAction.reorder => onReorder?.call(),
-                _ExerciseAction.remove => onRemove(),
+              onSelected: (action) async {
+                switch (action) {
+                  // La note appartient à l'exercice : enregistrée tout de
+                  // suite, sans attendre « Enregistrer » (EX-11).
+                  case _ExerciseAction.note:
+                    await editExerciseNote(context, ref, exercise);
+                  case _ExerciseAction.replace:
+                    final exerciseIds = await context.push<List<String>>(
+                      '$path/ajouter',
+                    );
+                    if (exerciseIds == null || exerciseIds.isEmpty) return;
+                    final repository = ref.read(exerciseRepositoryProvider);
+                    final newExercise = await repository.findById(
+                      exerciseIds.first,
+                    );
+                    if (newExercise == null) return;
+                    // Si plusieurs exercices sont choisis, le premier
+                    // remplace celui-ci, les autres s'ajoutent à la suite du
+                    // modèle (WO-21).
+                    final added = [
+                      for (final id in exerciseIds.skip(1))
+                        await repository.findById(id),
+                    ];
+                    onEdit(() => item.exercise = newExercise);
+                    if (added.isNotEmpty) onAddExtra(added.nonNulls.toList());
+                  case _ExerciseAction.reorder:
+                    onReorder?.call();
+                  case _ExerciseAction.remove:
+                    onRemove();
+                }
               },
               itemBuilder: (context) => [
                 PopupMenuItem(
                   value: _ExerciseAction.note,
                   child: Text(exerciseNoteAction(exercise)),
+                ),
+                const PopupMenuItem(
+                  value: _ExerciseAction.replace,
+                  child: Text("Remplacer l'exercice"),
                 ),
                 if (onReorder != null)
                   const PopupMenuItem(

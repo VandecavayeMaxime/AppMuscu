@@ -3,6 +3,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/utils/date_format.dart';
+
 /// Notification de fin de repos (RT-05). Les tests la remplacent par une
 /// fausse implémentation qui se contente de noter les appels.
 final restNotificationsProvider = Provider<RestNotifications>(
@@ -45,25 +47,48 @@ class LocalRestNotifications implements RestNotifications {
   static const _restEndId = 1;
 
   /// Android fige le son et la vibration d'un « canal » de notifications à
-  /// sa création : il faut donc un canal par combinaison (ST-02).
+  /// sa création : il faut donc un canal par combinaison (ST-02). Noms et
+  /// description dans la langue choisie (D64) : ce code tourne hors de
+  /// l'arbre Flutter (pas de `BuildContext`), d'où `currentLanguageCode`
+  /// plutôt que `AppLocalizations.of(context)`.
   static NotificationDetails _details({
     required bool sound,
     required bool vibration,
   }) {
-    final (channelId, channelName) = switch ((sound, vibration)) {
-      (true, true) => ('rest_timer', 'Fin du repos'),
-      (true, false) => ('rest_timer_sound', 'Fin du repos (son seul)'),
-      (false, true) => (
-        'rest_timer_vibration',
-        'Fin du repos (vibration seule)',
+    final names = switch (currentLanguageCode) {
+      'en' => (
+        both: 'Rest finished',
+        sound: 'Rest finished (sound only)',
+        vibration: 'Rest finished (vibration only)',
+        silent: 'Rest finished (silent)',
+        description: 'Notifies when the rest time is over',
       ),
-      (false, false) => ('rest_timer_silent', 'Fin du repos (silencieuse)'),
+      'es' => (
+        both: 'Fin del descanso',
+        sound: 'Fin del descanso (solo sonido)',
+        vibration: 'Fin del descanso (solo vibración)',
+        silent: 'Fin del descanso (silencioso)',
+        description: 'Avisa cuando se acaba el tiempo de descanso',
+      ),
+      _ => (
+        both: 'Fin du repos',
+        sound: 'Fin du repos (son seul)',
+        vibration: 'Fin du repos (vibration seule)',
+        silent: 'Fin du repos (silencieuse)',
+        description: 'Prévient quand le temps de repos est écoulé',
+      ),
+    };
+    final (channelId, channelName) = switch ((sound, vibration)) {
+      (true, true) => ('rest_timer', names.both),
+      (true, false) => ('rest_timer_sound', names.sound),
+      (false, true) => ('rest_timer_vibration', names.vibration),
+      (false, false) => ('rest_timer_silent', names.silent),
     };
     return NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
         channelName,
-        channelDescription: 'Prévient quand le temps de repos est écoulé',
+        channelDescription: names.description,
         importance: Importance.max,
         priority: Priority.high,
         icon: 'ic_stat_rest',
@@ -114,8 +139,16 @@ class LocalRestNotifications implements RestNotifications {
         androidScheduleMode: exact
             ? AndroidScheduleMode.exactAllowWhileIdle
             : AndroidScheduleMode.inexactAllowWhileIdle,
-        title: 'Repos terminé',
-        body: 'Prochaine série : $nextExercise',
+        title: switch (currentLanguageCode) {
+          'en' => 'Rest finished',
+          'es' => 'Descanso terminado',
+          _ => 'Repos terminé',
+        },
+        body: switch (currentLanguageCode) {
+          'en' => 'Next exercise: $nextExercise',
+          'es' => 'Siguiente ejercicio: $nextExercise',
+          _ => 'Prochaine série : $nextExercise',
+        },
       );
     } catch (error) {
       // Le minuteur reste visible dans l'app même sans notification.

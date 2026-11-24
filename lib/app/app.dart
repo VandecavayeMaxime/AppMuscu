@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/platform/screen_awake.dart';
+import '../core/utils/date_format.dart';
 import '../features/rest_timer/data/rest_notifications.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/settings/domain/app_language.dart';
@@ -70,9 +71,12 @@ class _AppMuscuState extends ConsumerState<AppMuscu> {
   Widget build(BuildContext context) {
     final theme = ref.watch(appThemeProvider).value ?? AppTheme.system;
     final language = ref.watch(appLanguageProvider).value ?? AppLanguage.fr;
+    // Tenu à jour pour `core/utils/date_format.dart` (D64) : ces fonctions
+    // sont pures, sans accès à `AppLocalizations.of(context)`.
+    currentLanguageCode = language.code;
 
     return MaterialApp.router(
-      title: 'AppMuscu',
+      title: 'Balt',
       debugShowCheckedModeBanner: false,
       theme: lightTheme,
       darkTheme: darkTheme,

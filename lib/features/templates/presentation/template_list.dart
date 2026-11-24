@@ -7,11 +7,9 @@ import '../../../core/database/app_database.dart';
 import '../../../core/utils/relative_date_format.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/pro_lock.dart';
 import '../../../core/widgets/reorder_list.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../rest_timer/presentation/rest_timer_providers.dart';
-import '../../settings/data/settings_repository.dart';
 import '../../workout/data/workout_repository.dart';
 import '../../workout/presentation/workout_providers.dart';
 import '../data/template_repository.dart';
@@ -56,7 +54,7 @@ class _TemplateListState extends ConsumerState<TemplateList> {
             TextButton.icon(
               icon: const Icon(Icons.add),
               label: Text(l10n.newTemplate),
-              onPressed: () => _createTemplate(context, templates ?? const []),
+              onPressed: () => context.push('/seance/modeles/nouveau'),
             ),
           ],
         ),
@@ -112,27 +110,6 @@ class _TemplateListState extends ConsumerState<TemplateList> {
       },
       onDone: () => setState(() => _order = null),
     );
-  }
-
-  /// Au-delà de 3 modèles perso, la version Pro est nécessaire (D63).
-  static const _freeTemplateLimit = 3;
-
-  Future<void> _createTemplate(
-    BuildContext context,
-    List<TemplateDetails> templates,
-  ) async {
-    final isPro = await ref.read(settingsRepositoryProvider).readIsPro();
-    if (!isPro && templates.length >= _freeTemplateLimit) {
-      if (!context.mounted) return;
-      final unlocked = await showProUpsell(
-        context,
-        ref,
-        message: AppLocalizations.of(context)!
-            .templateLimitMessage(_freeTemplateLimit),
-      );
-      if (!unlocked || !context.mounted) return;
-    }
-    if (context.mounted) context.push('/seance/modeles/nouveau');
   }
 }
 

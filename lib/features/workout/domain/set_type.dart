@@ -2,14 +2,12 @@
 ///
 /// ⚠️ Le nom Dart de chaque valeur est enregistré en base : ne pas le renommer.
 enum SetType {
-  normal('Normale', null),
-  warmup('Échauffement', 'W'),
-  dropset('Drop set', 'D'),
-  failure('Échec', 'F');
+  normal(null),
+  warmup('W'),
+  dropset('D'),
+  failure('F');
 
-  const SetType(this.label, this.letter);
-
-  final String label;
+  const SetType(this.letter);
 
   /// Lettre affichée à la place du numéro ; `null` pour une série normale (numérotée).
   final String? letter;

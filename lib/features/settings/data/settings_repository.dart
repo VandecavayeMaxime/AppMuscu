@@ -60,11 +60,6 @@ final geminiApiKeyProvider = StreamProvider<String?>(
   (ref) => ref.watch(settingsRepositoryProvider).watchGeminiApiKey(),
 );
 
-/// Version Pro débloquée (D63), achat unique à vie.
-final isProProvider = StreamProvider<bool>(
-  (ref) => ref.watch(settingsRepositoryProvider).watchIsPro(),
-);
-
 /// Réglages de l'app, rangés en clé → valeur dans la table settings. Une
 /// clé absente = valeur par défaut.
 class SettingsRepository {
@@ -83,7 +78,6 @@ class SettingsRepository {
   static const _proteinGoalKey = 'protein_goal_g';
   static const _fatGoalKey = 'fat_goal_g';
   static const _geminiApiKeyKey = 'gemini_api_key';
-  static const _isProKey = 'is_pro';
 
   /// Temps de repos global tant qu'il n'a pas été réglé (RG-09) : 2:00.
   static const fallbackRestSeconds = 120;
@@ -183,23 +177,6 @@ class SettingsRepository {
     final value = await _query(_geminiApiKeyKey).getSingleOrNull();
     return (value?.isEmpty ?? true) ? null : value;
   }
-
-  // ─── Version Pro (D63), achat unique à vie ─────────────────────────────────
-
-  Stream<bool> watchIsPro() => _watchBool(_isProKey, orElse: false);
-
-  /// Lecture ponctuelle, au moment de vérifier un verrou (D63) : pas besoin
-  /// de s'abonner au flux juste pour ça.
-  Future<bool> readIsPro() => _readBool(_isProKey, orElse: false);
-
-  /// Simule l'achat tant qu'il n'y a pas de compte Google Play Console pour
-  /// un vrai achat intégré (D63) : à remplacer par un appel à Google Play
-  /// Billing, sans changer ce qui lit [isProProvider] ailleurs dans l'app.
-  Future<void> unlockPro() => setIsPro(true);
-
-  /// Pour les tests : vérifier le comportement sans la version Pro (D63),
-  /// ou la débloquer directement sans passer par [unlockPro].
-  Future<void> setIsPro(bool isPro) => _setBool(_isProKey, isPro);
 
   // ─── Lecture et écriture d'une clé ─────────────────────────────────────────
 

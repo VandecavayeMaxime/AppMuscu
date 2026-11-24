@@ -1,4 +1,4 @@
-package com.maxime.app_muscu
+package com.maxime.balt
 
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity

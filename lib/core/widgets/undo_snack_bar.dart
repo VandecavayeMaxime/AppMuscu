@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 /// Durée d'affichage d'un message « Annuler », avant qu'il ne disparaisse
 /// tout seul.
 const undoSnackBarDuration = Duration(seconds: 3);
@@ -91,7 +93,7 @@ class _UndoContentState extends State<_UndoContent>
                   ScaffoldMessenger.of(context).hideCurrentSnackBar();
                   widget.onUndo();
                 },
-                child: const Text('Annuler'),
+                child: Text(AppLocalizations.of(context)!.undoAction),
               ),
             ],
           ),

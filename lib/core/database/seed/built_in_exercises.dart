@@ -350,7 +350,7 @@ const _builtIns = <_BuiltIn>[
   (
     id: '301363f4-72bb-444e-8d4f-d8b88d6335b5',
     name: 'Chest-Supported Row (Machine)',
-    secondaryMuscles: [BodyPart.biceps],
+    secondaryMuscles: [BodyPart.biceps, BodyPart.trapeziusLower],
     equipment: Equipment.machine,
     bodyPart: BodyPart.lats,
     trackingType: TrackingType.weightReps,
@@ -6936,6 +6936,13 @@ const builtInTrapeziusLowerInV12 = <String>{
 /// Idem, mais en muscle secondaire (Rear Delt Fly), pas en groupe principal.
 const builtInTrapeziusLowerSecondaryInV12 = <String>{
   'b9a7bb05-91e6-4d93-a091-8ed7f960ef2b', // Rear Delt Fly (Dumbbell)
+};
+
+/// Muscles secondaires corrigés (migration v17 → v18, D67) : la base reçoit
+/// ceux de la liste des exercices intégrés (`builtInSecondaryMuscles`).
+const builtInSecondaryMusclesFixedInV18 = <String>{
+  // Chest-Supported Row (Machine) : + trapèze milieu/bas (omoplates serrées).
+  '301363f4-72bb-444e-8d4f-d8b88d6335b5',
 };
 
 /// Nouveaux exercices intégrés (migration v12 → v13, D30) : bibliothèque

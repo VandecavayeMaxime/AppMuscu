@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Modèle 3D acheté (licence : ne pas redistribuer) et rendus de travail
+/tools/illustrations/model/
+/tools/illustrations/out/

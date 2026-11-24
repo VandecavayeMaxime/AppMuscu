@@ -7,12 +7,15 @@ import '../../../core/database/app_database.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/weight_format.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../stats/domain/chart_point.dart';
 import '../../stats/domain/stats_period.dart';
+import '../../stats/presentation/exercise_stats_labels.dart';
 import '../../stats/presentation/line_chart.dart';
 import '../domain/body_measurement_field.dart';
 import '../domain/body_measurement_stats.dart';
 import 'annotated_silhouette.dart';
+import 'body_enum_labels.dart';
 import 'body_providers.dart';
 
 /// Périodes de la courbe du poids (SA-07).
@@ -56,13 +59,14 @@ class _BodyTabState extends ConsumerState<BodyTab> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => EmptyState(
             icon: Icons.error_outline,
-            title: 'Impossible de charger les mesures',
+            title: AppLocalizations.of(context)!.measurementsLoadErrorTitle,
             message: '$error',
           ),
         );
   }
 
   Widget _content(List<BodyMeasurement> rows) {
+    final l10n = AppLocalizations.of(context)!;
     final weightPoints = pointsOf(rows, BodyMeasurementField.weight);
     final fatPoints = pointsOf(rows, BodyMeasurementField.bodyFat);
     final muscleMassPoints = pointsOf(rows, BodyMeasurementField.muscleMass);
@@ -131,7 +135,7 @@ class _BodyTabState extends ConsumerState<BodyTab> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Text(
-              'Ajoute ton poids ou tes tours pour suivre leur évolution.',
+              l10n.addMeasurementHint,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -143,7 +147,7 @@ class _BodyTabState extends ConsumerState<BodyTab> {
           child: Center(
             child: FilledButton.icon(
               icon: const Icon(Icons.add),
-              label: const Text('Mesure'),
+              label: Text(l10n.measureButton),
               onPressed: () => context.push('/stats/mesure/nouvelle'),
             ),
           ),
@@ -187,6 +191,7 @@ class _BodyTabState extends ConsumerState<BodyTab> {
   /// période. Pas tapotable (D40) : il n'y a plus de page séparée à ouvrir
   /// (D45).
   Widget _fieldSection(List<BodyMeasurement> rows, BodyMeasurementField field) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final points = pointsOf(rows, field);
     final isCircumference = BodyMeasurementField.circumferences.contains(field);
@@ -217,7 +222,7 @@ class _BodyTabState extends ConsumerState<BodyTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(field.label, style: theme.textTheme.titleMedium),
+              Text(field.label(context), style: theme.textTheme.titleMedium),
               Text(
                 '${formatNumber(points.last.value)} ${field.unit}',
                 style: theme.textTheme.titleMedium,
@@ -230,9 +235,9 @@ class _BodyTabState extends ConsumerState<BodyTab> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Lissé (7 j)')),
-                  ButtonSegment(value: false, label: Text('Brut')),
+                segments: [
+                  ButtonSegment(value: true, label: Text(l10n.smoothedLabel)),
+                  ButtonSegment(value: false, label: Text(l10n.rawLabel)),
                 ],
                 selected: {_smoothWeight},
                 onSelectionChanged: (selection) =>
@@ -247,7 +252,7 @@ class _BodyTabState extends ConsumerState<BodyTab> {
             children: [
               for (final period in _periods)
                 ChoiceChip(
-                  label: Text(period.label),
+                  label: Text(period.label(context)),
                   selected: period == _period,
                   showCheckmark: false,
                   onSelected: (_) => setState(() => _period = period),
@@ -284,7 +289,7 @@ class _SummaryRow extends StatelessWidget {
     );
     return ListTile(
       onTap: () => onTap(field),
-      title: Text(field.label),
+      title: Text(field.label(context)),
       trailing: ConstrainedBox(
         // Sans cette borne, une référence longue (« depuis le 1 sept. »,
         // D42) peut forcer `Column` à prendre toute la largeur de la
@@ -320,9 +325,10 @@ class _DeltaText extends StatelessWidget {
       MeasurementTrend.down => '▼',
       MeasurementTrend.equal => '=',
     };
+    final l10n = AppLocalizations.of(context)!;
     final reference = delta.referenceIsThirtyDaysAgo
-        ? 'en 30 jours'
-        : 'depuis le ${formatDayMonth(delta.referenceDate)}';
+        ? l10n.deltaInThirtyDays
+        : l10n.deltaSinceDate(formatDayMonth(delta.referenceDate));
     return Text(
       '$arrow ${formatNumber(delta.value.abs())} $unit $reference',
       maxLines: 1,

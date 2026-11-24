@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 /// Boîte de dialogue avec un champ texte. Renvoie le texte saisi, ou `null`
 /// si elle est annulée.
 Future<String?> showTextInputDialog(
@@ -63,11 +65,11 @@ class _TextInputDialogState extends State<_TextInputDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
+          child: Text(AppLocalizations.of(context)!.cancelAction),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, _controller.text),
-          child: const Text('Enregistrer'),
+          child: Text(AppLocalizations.of(context)!.saveAction),
         ),
       ],
     );

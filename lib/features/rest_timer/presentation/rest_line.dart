@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/clock_tick.dart';
 import '../../../core/utils/duration_format.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../exercises/data/exercise_repository.dart';
 import '../../settings/data/settings_repository.dart';
 import '../../workout/data/workout_repository.dart';
@@ -56,7 +57,9 @@ class RestLine extends ConsumerWidget {
                 remainingSeconds: timer.remainingSeconds(now),
               )
             : PlainRestLine(
-                label: seconds == 0 ? 'Sans repos' : formatDuration(seconds),
+                label: seconds == 0
+                    ? AppLocalizations.of(context)!.noRestLabel
+                    : formatDuration(seconds),
                 done: done,
                 color: done
                     ? theme.colorScheme.onPrimaryContainer
@@ -234,11 +237,12 @@ class _RestPickerState extends State<_RestPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final defaultSeconds = widget.defaultSeconds;
     final forSet = defaultSeconds != null;
     String label(int? seconds) => switch (seconds) {
-      null => 'Par défaut (${formatDuration(defaultSeconds ?? 0)})',
-      0 => 'Sans repos',
+      null => l10n.defaultRestChoiceLabel(formatDuration(defaultSeconds ?? 0)),
+      0 => l10n.noRestLabel,
       _ => formatDuration(seconds),
     };
 
@@ -249,19 +253,19 @@ class _RestPickerState extends State<_RestPicker> {
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             child: Text(
-              'Temps de repos',
+              l10n.restTimeSheetTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
           if (forSet) ...[
             CheckboxListTile(
               value: _allSets,
-              title: const Text("Appliquer à toutes les séries de l'exercice"),
+              title: Text(l10n.applyToAllSetsLabel),
               onChanged: (value) => setState(() => _allSets = value ?? false),
             ),
             CheckboxListTile(
               value: _saveAsDefault,
-              title: const Text("Enregistrer comme défaut de l'exercice"),
+              title: Text(l10n.saveAsExerciseDefaultLabel),
               onChanged: (value) =>
                   setState(() => _saveAsDefault = value ?? false),
             ),

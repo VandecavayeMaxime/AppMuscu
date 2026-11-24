@@ -9,6 +9,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/reorder_list.dart';
 import '../../../core/widgets/swipe_delete_background.dart';
 import '../../../core/widgets/text_input_dialog.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../exercises/presentation/exercise_note.dart';
 import '../../rest_timer/presentation/rest_countdown.dart';
 import '../../rest_timer/presentation/rest_line.dart';
@@ -50,13 +51,14 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final workout = ref.watch(activeWorkoutProvider).value;
     if (workout == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const EmptyState(
+        body: EmptyState(
           icon: Icons.fitness_center,
-          title: 'Aucune séance en cours',
+          title: l10n.noActiveWorkoutTitle,
         ),
       );
     }
@@ -80,7 +82,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Réduire',
+          tooltip: l10n.reduceTooltip,
           icon: const Icon(Icons.keyboard_arrow_down),
           onPressed: () => _leave(context),
         ),
@@ -111,7 +113,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
               onPressed: details == null
                   ? null
                   : () => _finish(context, ref, details),
-              child: const Text('Terminer'),
+              child: Text(l10n.finishAction),
             ),
           ),
         ],
@@ -152,7 +154,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                       child: FilledButton.tonalIcon(
                         icon: const Icon(Icons.add),
-                        label: const Text('Ajouter des exercices'),
+                        label: Text(l10n.addExercisesTitle),
                         onPressed: () =>
                             _addExercises(context, ref, workout.id),
                       ),
@@ -163,7 +165,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                           foregroundColor: theme.colorScheme.error,
                         ),
                         onPressed: () => _discard(context, ref, workout.id),
-                        child: const Text('Annuler la séance'),
+                        child: Text(l10n.discardWorkoutAction),
                       ),
                     ),
                   ],
@@ -242,7 +244,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
   ) async {
     final name = await showTextInputDialog(
       context,
-      title: 'Nom de la séance',
+      title: AppLocalizations.of(context)!.renameWorkoutTitle,
       initialValue: workout.name,
     );
     if (name == null || name.trim().isEmpty) return;
@@ -269,6 +271,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     WidgetRef ref,
     WorkoutDetails details,
   ) async {
+    final l10n = AppLocalizations.of(context)!;
     final repository = ref.read(workoutRepositoryProvider);
     final workoutId = details.workout.id;
 
@@ -288,12 +291,10 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     if (completed == 0 && ready == 0) {
       final abandon = await showConfirmDialog(
         context,
-        title: 'Aucune série validée',
-        message:
-            'Valide au moins une série pour terminer la séance, '
-            'ou abandonne-la.',
-        cancel: 'Continuer la séance',
-        confirm: 'Abandonner',
+        title: l10n.noValidatedSetTitle,
+        message: l10n.noValidatedSetMessage,
+        cancel: l10n.continueWorkoutAction,
+        confirm: l10n.abandonAction,
       );
       if (!abandon || !context.mounted) return;
       await ref.read(restTimerControllerProvider).stop();
@@ -307,16 +308,16 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       final choice = await showDialog<_ReadySetsChoice>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Séries inachevées'),
+          title: Text(l10n.unfinishedSetsTitle),
           content: Text(
             ready == 1
-                ? '1 série est remplie mais pas validée.'
-                : '$ready séries sont remplies mais pas validées.',
+                ? l10n.unfinishedSetsMessageOne
+                : l10n.unfinishedSetsMessageMany(ready),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Annuler'),
+              child: Text(l10n.cancelAction),
             ),
             // Jeter les séries remplies mais pas validées n'a de sens que
             // s'il reste des séries déjà validées (RG-08) ; sinon il n'y
@@ -326,18 +327,18 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
               TextButton(
                 onPressed: () =>
                     Navigator.pop(context, _ReadySetsChoice.discard),
-                child: const Text('Jeter'),
+                child: Text(l10n.discardSetsAction),
               )
             else
               TextButton(
                 onPressed: () =>
                     Navigator.pop(context, _ReadySetsChoice.abandon),
-                child: const Text('Abandonner'),
+                child: Text(l10n.abandonAction),
               ),
             TextButton(
               onPressed: () =>
                   Navigator.pop(context, _ReadySetsChoice.complete),
-              child: const Text('Compléter'),
+              child: Text(l10n.completeSetsAction),
             ),
           ],
         ),
@@ -353,9 +354,9 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     } else {
       final confirmed = await showConfirmDialog(
         context,
-        title: 'Terminer la séance ?',
-        cancel: 'Continuer',
-        confirm: 'Terminer',
+        title: l10n.finishWorkoutTitle,
+        cancel: l10n.continueAction,
+        confirm: l10n.finishAction,
       );
       if (!confirmed) return;
       validateReadySets = false;
@@ -375,12 +376,13 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     WidgetRef ref,
     String workoutId,
   ) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Annuler la séance ?',
-      message: 'La séance et toutes ses séries seront supprimées.',
-      cancel: 'Continuer la séance',
-      confirm: 'Supprimer',
+      title: l10n.discardWorkoutTitle,
+      message: l10n.discardWorkoutMessage,
+      cancel: l10n.continueWorkoutAction,
+      confirm: l10n.deleteAction,
     );
     if (!confirmed || !context.mounted) return;
 
@@ -431,6 +433,7 @@ class _ExerciseSectionState extends ConsumerState<_ExerciseSection> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final exercise = item.exercise;
     final sets = [
@@ -469,26 +472,26 @@ class _ExerciseSectionState extends ConsumerState<_ExerciseSection> {
               ),
             ),
             PopupMenuButton<_ExerciseAction>(
-              tooltip: "Options de l'exercice",
+              tooltip: l10n.exerciseOptionsTooltip,
               icon: const Icon(Icons.more_horiz),
               onSelected: _onAction,
               itemBuilder: (context) => [
                 PopupMenuItem(
                   value: _ExerciseAction.note,
-                  child: Text(exerciseNoteAction(exercise)),
+                  child: Text(exerciseNoteAction(context, exercise)),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _ExerciseAction.replace,
-                  child: Text("Remplacer l'exercice"),
+                  child: Text(l10n.replaceExerciseAction),
                 ),
                 if (widget.onReorder != null)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: _ExerciseAction.reorder,
-                    child: Text('Réorganiser'),
+                    child: Text(l10n.reorderAction),
                   ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _ExerciseAction.remove,
-                  child: Text('Retirer de la séance'),
+                  child: Text(l10n.removeFromWorkoutAction),
                 ),
               ],
             ),
@@ -497,14 +500,14 @@ class _ExerciseSectionState extends ConsumerState<_ExerciseSection> {
         // Note de l'exercice, la même partout (EX-11).
         ExerciseNoteText(exercise),
         SetColumns(
-          label: Text('Série', style: headerStyle),
+          label: Text(l10n.setColumnHeader, style: headerStyle),
           previous: Text(
-            'Précédent',
+            l10n.previousColumnHeader,
             style: headerStyle,
             textAlign: TextAlign.center,
           ),
           inputs: [
-            for (final title in inputTitles(exercise))
+            for (final title in inputTitles(context, exercise))
               Text(title, style: headerStyle, textAlign: TextAlign.center),
           ],
           check: Icon(Icons.check, size: 18, color: headerStyle?.color),
@@ -544,7 +547,7 @@ class _ExerciseSectionState extends ConsumerState<_ExerciseSection> {
         Center(
           child: TextButton.icon(
             icon: const Icon(Icons.add),
-            label: const Text('Ajouter une série'),
+            label: Text(l10n.addSetAction),
             onPressed: () =>
                 ref.read(workoutRepositoryProvider).addSet(item.entry.id),
           ),
@@ -569,12 +572,12 @@ class _ExerciseSectionState extends ConsumerState<_ExerciseSection> {
       case _ExerciseAction.reorder:
         widget.onReorder?.call();
       case _ExerciseAction.remove:
+        final l10n = AppLocalizations.of(context)!;
         final confirmed = await showConfirmDialog(
           context,
-          title: 'Retirer « ${item.exercise.name} » ?',
-          message: 'Ses séries seront supprimées de la séance.',
-          cancel: 'Annuler',
-          confirm: 'Retirer',
+          title: l10n.removeExerciseTitle(item.exercise.name),
+          message: l10n.removeExerciseMessage,
+          confirm: l10n.removeAction,
         );
         if (!confirmed) return;
         await ref

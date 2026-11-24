@@ -1,0 +1,362 @@
+"""Rend un exercice du pack, en image fixe ou en séquence (D66).
+
+Usage : blender -b model/Anatomy_Skeletal_Exercises.blend --python render_pack.py -- '<json>'
+json : {"clip": "Barbell_Bench_Press", "frame": 45 | "frames": [1, 3, …],
+        "angle": 130, "elev": 30, "out": "…/f_#.png",
+        "primary": ["Chest"], "secondary": ["Shoulders", "Triceps"]}
+Les réglages de style par défaut viennent de ../style.json ; toute clé du
+JSON passé en argument les remplace. Groupes possibles : noms des fichiers de
+model/masks/ (voir extract_masks.py).
+"""
+import bpy, json, math, os, sys
+from mathutils import Matrix, Vector
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "style.json"), encoding="utf8") as f:
+    cfg = {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+cfg.update(json.loads(sys.argv[sys.argv.index("--") + 1]))
+sc = bpy.context.scene
+rig = sc.objects["CTRL_Anatomy_Rig"]
+body = sc.objects["Basemesh"]
+FRAME_HOOKS = []  # réglages à refaire à chaque image (machine du pack de matériel)
+def goto(f):
+    """Va à l'image f et applique les réglages qui dépendent de l'image."""
+    sc.frame_set(f)
+    for hook in FRAME_HOOKS:
+        hook(f)
+    if FRAME_HOOKS:
+        bpy.context.view_layer.update()
+
+# --- choisir l'exercice (même logique que l'extension du pack)
+action = bpy.data.actions[cfg["clip"]]
+rig.animation_data_create(); rig.animation_data.action = None
+for bone in rig.pose.bones:
+    bone.matrix_basis = Matrix.Identity(4)
+    if "IK_FK" in bone: bone["IK_FK"] = 1.0
+    if "pole_vector" in bone: bone["pole_vector"] = False
+rig.animation_data.action = action
+group = cfg.get("group", action.get("highlight_group", "Original"))
+node = body.data.materials[0].node_tree.nodes["Highlight Base Color"]
+node.image = bpy.data.images.get("Highlight_" + group) or bpy.data.images["Highlight_Original"]
+for c in bpy.data.collections["Exercise Equipment"].children:
+    hidden = c.get("exercise_name") != action.name
+    c.hide_viewport = hidden; c.hide_render = hidden
+
+# --- corrections d'une animation du pack (pack_exercises.json → "fix")
+# "move" : décale un objet de matériel ({"Station": [dx, dy, dz]}, en mètres)
+# "ik_legs" : repose une jambe en mode cible (IK) — pied fixe à "target" (cheville,
+#   en mètres), tourné de "pitch" degrés autour de l'axe gauche-droite (156 :
+#   dessus du pied posé derrière soi, orteils vers l'arrière)
+fix = cfg.get("fix", {})
+for suffix, (dx, dy, dz) in fix.get("move", {}).items():
+    o = bpy.data.objects[f"{action.name} · {suffix}"]
+    o.location = (o.location.x + dx, o.location.y + dy, o.location.z + dz)
+def action_fcurves(act):
+    """Courbes d'une action (format Blender 4.4+ en calques, ou ancien format)."""
+    if getattr(act, "layers", None):
+        return [fc for layer in act.layers for strip in layer.strips for cb in strip.channelbags for fc in cb.fcurves]
+    return list(act.fcurves)
+# Doigts figés (toujours, choix de l'utilisateur) : leur animation dans le pack
+# est un mouvement parasite. On les garde dans leur pose du milieu du mouvement
+# (celle de l'image fixe) pour que la prise sur la barre ou l'haltère reste juste.
+FINGERS = ("f_index", "f_middle", "f_ring", "f_pinky", "thumb", "palm")
+_mid = (action.frame_range[0] + action.frame_range[1]) / 2
+for fc in action_fcurves(action):
+    bone = fc.data_path.split('"')[1] if fc.data_path.startswith("pose.bones[") else ""
+    if bone.startswith(FINGERS):
+        v = fc.evaluate(_mid)
+        for kp in fc.keyframe_points:
+            kp.co.y = kp.handle_left.y = kp.handle_right.y = v
+        fc.update()
+# "amplify" : multiplie l'amplitude de rotation d'os animés ({"chest": 1.8}) quand
+#   le mouvement du pack est trop timide (crunch…) ; quaternions : on agrandit la
+#   partie axe (x, y, z), Blender renormalise, ce qui agrandit l'angle
+for bone, k in fix.get("amplify", {}).items():
+    for fc in action_fcurves(action):
+        if fc.data_path == f'pose.bones["{bone}"].rotation_quaternion' and fc.array_index > 0 \
+                or fc.data_path == f'pose.bones["{bone}"].rotation_euler':
+            for kp in fc.keyframe_points:
+                kp.co.y *= k; kp.handle_left.y *= k; kp.handle_right.y *= k
+            fc.update()
+for side, leg in fix.get("ik_legs", {}).items():
+    # l'animation force le mode FK de cette jambe : on coupe ses courbes (en mémoire seulement)
+    for fc in action_fcurves(action):
+        if f'"thigh_parent.{side}"' in fc.data_path or f'"thigh_fk.{side}"' in fc.data_path \
+                or f'"shin_fk.{side}"' in fc.data_path or f'"foot_fk.{side}"' in fc.data_path:
+            fc.mute = True
+    rig.pose.bones[f"thigh_parent.{side}"]["IK_FK"] = 0.0
+    # pied et genou rattachés au tronc (qui bouge) : on les détache pour qu'ils restent fixes
+    for mch in (f"MCH-foot_ik.parent.{side}", f"MCH-thigh_ik_target.parent.{side}"):
+        for c in rig.pose.bones[mch].constraints:
+            c.mute = True
+    if "knee" in leg:
+        # point vers lequel le genou plie (en mètres)
+        rig.pose.bones[f"thigh_parent.{side}"]["pole_vector"] = True
+        pole = rig.pose.bones[f"thigh_ik_target.{side}"]
+        pole.matrix = Matrix.Translation(rig.matrix_world.inverted() @ Vector(leg["knee"]))
+    pb = rig.pose.bones[f"foot_ik.{side}"]
+    rest = pb.bone.matrix_local
+    rot = Matrix.Rotation(math.radians(leg.get("pitch", 0)), 4, "X") @ rest.to_quaternion().to_matrix().to_4x4()
+    pb.matrix = Matrix.Translation(rig.matrix_world.inverted() @ Vector(leg["target"])) @ rot
+
+# --- notre style : corps gris clair, muscles principaux rouges, secondaires orange
+MODEL = os.path.dirname(bpy.data.filepath)
+def height_image():
+    im = bpy.data.images.load(os.path.join(MODEL, "masks", "Height.png"), check_existing=True)
+    im.colorspace_settings.name = "Non-Color"; return im
+def build_material(primary, secondary):
+    m = bpy.data.materials.new("AppMuscu_Style"); m.use_nodes = True
+    nt = m.node_tree; N = nt.nodes.new; L = nt.links.new
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = cfg.get("rough", 0.55)
+    orig = N("ShaderNodeTexImage")
+    orig.image = bpy.data.images.load(os.path.join(MODEL, "textures", "Textures", "Anatomy_Original_4K.jpg"), check_existing=True)
+    lum = N("ShaderNodeRGBToBW"); L(orig.outputs[0], lum.inputs[0])
+    lv = N("ShaderNodeMapRange"); L(lum.outputs[0], lv.inputs["Value"])
+    lv.inputs["From Min"].default_value, lv.inputs["From Max"].default_value = cfg.get("lum_in", (0.02, 0.35))
+    def ramp(stops):
+        r = N("ShaderNodeValToRGB"); e = r.color_ramp.elements
+        e[0].position, e[0].color = stops[0][0], (*stops[0][1], 1)
+        e[1].position, e[1].color = stops[-1][0], (*stops[-1][1], 1)
+        for pos, col in stops[1:-1]:
+            x = e.new(pos); x.color = (*col, 1)
+        L(lv.outputs[0], r.inputs[0]); return r
+    grey = ramp(cfg.get("grey", [(0, (0.10, 0.10, 0.11)), (0.5, (0.42, 0.42, 0.43)), (1, (0.85, 0.85, 0.86))]))
+    red = ramp(cfg.get("red", [(0, (0.12, 0.005, 0.0)), (0.5, (0.60, 0.04, 0.005)), (1, (1.0, 0.25, 0.05))]))
+    orange = ramp(cfg.get("orange", [(0, (0.18, 0.05, 0.0)), (0.5, (0.85, 0.30, 0.05)), (1, (1.0, 0.65, 0.30))]))
+    def mask(groups):
+        out = None
+        for g in groups:
+            t = N("ShaderNodeTexImage")
+            base = "Trapezius" if g.startswith("Trapezius_") else g
+            t.image = bpy.data.images.load(os.path.join(MODEL, "masks", base + ".png"), check_existing=True)
+            t.image.colorspace_settings.name = "Non-Color"
+            sock = t.outputs[0]
+            if base != g:
+                # trapèze haut / milieu-bas : masque du pack × zone au-dessus / en dessous des épaules
+                at = N("ShaderNodeAttribute"); at.attribute_type = "GEOMETRY"; at.attribute_name = "trap_upper"
+                fac = at.outputs["Fac"]
+                if g == "Trapezius_Lower":
+                    inv = N("ShaderNodeMath"); inv.operation = "SUBTRACT"; inv.inputs[0].default_value = 1.0
+                    L(fac, inv.inputs[1]); fac = inv.outputs[0]
+                mul = N("ShaderNodeMath"); mul.operation = "MULTIPLY"; L(sock, mul.inputs[0]); L(fac, mul.inputs[1]); sock = mul.outputs[0]
+            if out is None: out = sock
+            else:
+                mx = N("ShaderNodeMath"); mx.operation = "MAXIMUM"; L(out, mx.inputs[0]); L(sock, mx.inputs[1]); out = mx.outputs[0]
+        return out
+    col = grey.outputs[0]
+    for groups, colour in ((secondary, orange), (primary, red)):
+        mk = mask(groups)
+        if mk is None: continue
+        mix = N("ShaderNodeMix"); mix.data_type = "RGBA"
+        L(mk, mix.inputs["Factor"]); L(col, mix.inputs[6]); L(colour.outputs[0], mix.inputs[7]); col = mix.outputs[2]
+    L(col, bsdf.inputs["Base Color"])
+    if cfg.get("bump"):
+        ht = N("ShaderNodeTexImage"); ht.image = height_image()
+        bump = N("ShaderNodeBump"); bump.inputs["Strength"].default_value = cfg["bump"]
+        bump.inputs["Distance"].default_value = cfg.get("bump_dist", 0.01)
+        L(ht.outputs[0], bump.inputs["Height"]); L(bump.outputs[0], bsdf.inputs["Normal"])
+    return m
+skel = sc.objects["DEF_Game_Skeleton"]
+def trap_upper_attribute():
+    """Poids 1 au-dessus de la ligne des épaules (au repos), 0 en dessous."""
+    z_sh = (skel.matrix_world @ skel.data.bones["LeftUpperArm"].head_local).z
+    at = body.data.attributes.get("trap_upper") or body.data.attributes.new("trap_upper", "FLOAT", "POINT")
+    mw = body.matrix_world
+    for v in body.data.vertices:
+        t = min(max(((mw @ v.co).z - (z_sh - 0.02)) / 0.04, 0.0), 1.0)
+        at.data[v.index].value = t * t * (3 - 2 * t)
+if "primary" in cfg:
+    if any(g.startswith("Trapezius_") for g in cfg["primary"] + cfg.get("secondary", [])):
+        trap_upper_attribute()
+    body.data.materials[0] = build_material(cfg["primary"], cfg.get("secondary", []))
+    for name, rgb, metal, rough in (("Gym · Graphite frame", (0.70, 0.71, 0.72), 0.3, 0.4), ("Gym · Brushed steel", (0.80, 0.80, 0.82), 1.0, 0.3),
+                                    ("Gym · Rubber", (0.04, 0.04, 0.04), 0.0, 0.7), ("Gym · Upholstery", (0.06, 0.06, 0.065), 0.0, 0.6),
+                                    ("Gym · Collars", (0.15, 0.15, 0.16), 0.5, 0.4)):
+        gm = bpy.data.materials.get(name)
+        if gm and gm.use_nodes:
+            b = next((n for n in gm.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled"), None)
+            if b:
+                for l in list(b.inputs["Base Color"].links): gm.node_tree.links.remove(l)
+                b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Metallic"].default_value = metal; b.inputs["Roughness"].default_value = rough
+# --- volume musculaire : formes alternatives fournies par le pack
+# (Muscle_Bulk, Flex_<Groupe>_L/R…), valeurs pouvant dépasser 1
+for name, value in cfg.get("keys", {}).items():
+    for kb in body.data.shape_keys.key_blocks:
+        if kb.name == name or (name.endswith("*") and kb.name.startswith(name[:-1])):
+            kb.slider_max = max(kb.slider_max, value); kb.value = value
+if cfg.get("subdiv"):
+    sub = body.modifiers.new("Smooth", "SUBSURF"); sub.levels = sub.render_levels = cfg["subdiv"]
+if cfg.get("displace"):
+    # relief réel : les muscles bombent, les séparations se creusent
+    t = bpy.data.textures.new("MuscleHeight", "IMAGE"); t.image = height_image()
+    dsp = body.modifiers.new("MuscleRelief", "DISPLACE")
+    dsp.texture = t; dsp.texture_coords = "UV"; dsp.strength = cfg["displace"]
+    dsp.mid_level = cfg.get("mid_level", 0.6)
+    # pas de relief sur la tête, les mains et les pieds (visage déformé sinon)
+    EXCLUDE = ("Head", "NeckUpper", "Hand", "Index", "Thumb", "Palm", "Middle", "Ring", "Little", "Foot", "Toes")
+    excl = [g.index for g in body.vertex_groups if any(k in g.name for k in EXCLUDE)]
+    vg = body.vertex_groups.new(name="MuscleReliefWeight")
+    for v in body.data.vertices:
+        w = sum(g.weight for g in v.groups if g.group in excl)
+        vg.add([v.index], max(0.0, 1.0 - min(1.0, 1.5 * w)), "REPLACE")
+    dsp.vertex_group = vg.name
+# --- machine du pack de matériel à la place de la machine simplifiée (machine.py) — après le
+# volume musculaire et la subdivision : le corps est calé tel qu'il sera rendu
+if cfg.get("machine"):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.setup(cfg, action, rig, sc.objects["DEF_Game_Skeleton"]))
+
+if cfg.get("hide_body"):  # diagnostic : la machine seule
+    body.hide_render = True
+    for o in sc.objects:
+        if o.name.startswith("Eyes"):
+            o.hide_render = True
+start, end = int(action.frame_range[0]), int(action.frame_range[1])
+if cfg.get("frames") == "all":
+    # tout le mouvement, une image sur deux ; la dernière (= la première) est omise pour boucler sans à-coup
+    cfg["frames"] = list(range(start, end, 2))
+if not cfg.get("frames") and "frame" not in cfg:
+    cfg["frame"] = (start + end) // 2  # image fixe : milieu du mouvement
+goto(cfg.get("frame", 1))
+bpy.context.view_layer.update()
+if cfg.get("debug_joints"):
+    for f in (1, 23, 45, 67):
+        goto(f)
+        sk = sc.objects["DEF_Game_Skeleton"]
+        print("JOINTS", f, {n: tuple(round(x, 2) for x in sk.matrix_world @ sk.pose.bones[n].head)
+                            for n in ("RightUpperLeg", "RightLowerLeg", "RightFoot", "Hips")})
+    goto(cfg.get("frame", 1))
+
+# --- cadrage sur le corps déformé + le matériel visible
+frames = cfg.get("frames") or [cfg.get("frame", 1)]
+pts = []
+for f in range(int(action.frame_range[0]), int(action.frame_range[1]) + 1, 10):
+    goto(f)
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    pts += [ev.matrix_world @ v.co for i, v in enumerate(ev.data.vertices) if i % 7 == 0]
+    # le matériel tenu ou déplacé (barres, haltères…) suit le mouvement : on le cadre aussi ;
+    # la structure fixe des machines (« Station ») peut sortir du cadre
+    for c in bpy.data.collections["Exercise Equipment"].children:
+        if not c.hide_render:
+            for o in c.all_objects:
+                if "Station" not in o.name:
+                    pts += [o.matrix_world @ Vector(b) for b in o.bound_box]
+    if cfg.get("machine") and cfg["machine"].get("frame_machine", True):
+        # nouvelle machine : cadrée elle aussi (pièces mobiles comprises)
+        for o in bpy.data.collections[cfg["machine"]["collection"]].all_objects:
+            if o.type == "MESH" and not o.hide_render:
+                pts += [o.matrix_world @ Vector(b) for b in o.bound_box]
+goto(frames[0])
+lo = Vector([min(p[i] for p in pts) for i in range(3)])
+hi = Vector([max(p[i] for p in pts) for i in range(3)])
+ctr = (lo + hi) / 2 + Vector((0, 0, cfg.get("dz", 0)))
+size = max((hi - lo).length, 0.5)
+print("BBOX", lo, hi)
+
+for o in [o for o in sc.objects if o.type in ("CAMERA", "LIGHT")]:
+    o.hide_render = True
+cam = bpy.data.objects.new("cam_render", bpy.data.cameras.new("cam_render"))
+sc.collection.objects.link(cam)
+cam.data.lens = 70
+d = size * 3  # provisoire : la distance exacte est calculée après l'orientation
+# Muscles vus de dos : la caméra passe derrière le personnage.
+BACK_GROUPS = {"Lats", "Lower_Back", "Trapezius_Lower", "Glutes", "Hamstrings", "Calves", "Triceps"}
+if "angle" in cfg:
+    # angle manuel autour de l'axe vertical (0 = face au personnage au repos, qui regarde -Y)
+    ang = math.radians(cfg["angle"]); elev = math.radians(cfg.get("elev", 8))
+    view = Vector((math.sin(ang) * math.cos(elev), -math.cos(ang) * math.cos(elev), math.sin(elev)))
+else:
+    # angle automatique : trois-quarts face (ou dos) du personnage tel qu'il est posé
+    goto(cfg.get("frame") or frames[len(frames) // 2])
+    pose = {b.name: skel.matrix_world @ b.head for b in skel.pose.bones}
+    left = (pose["LeftUpperArm"] - pose["RightUpperArm"]).normalized()
+    up = (pose["UpperChest"] - pose["Hips"]).normalized()
+    front = left.cross(up).normalized()
+    side = cfg.get("side") or ("back" if (cfg.get("primary") or [""])[0] in BACK_GROUPS else "front")
+    # corps face au sol ou au plafond (allongé, penché) : vue de côté plutôt que de dessus
+    lying = abs(front.z) > 0.6
+    PRESETS = {
+        # développés allongés et exercices du même genre : de côté, plongeant,
+        # un peu depuis les pieds (choix de l'utilisateur, D66)
+        "bench": {"azimuth": -75, "elev": 35, "head": -0.35},
+        # profil à hauteur des hanches (hip thrust)
+        "profile": {"azimuth": 90, "elev": 3, "head": 0, "min_elev": -5},
+    }
+    defaults = {"azimuth": 70, "elev": 20} if lying else {"azimuth": 35, "elev": 15}
+    defaults.update(PRESETS.get(cfg.get("preset"), {}))
+    for k, v in defaults.items():
+        cfg.setdefault(k, v)
+    az = math.radians(cfg["azimuth"]); el = math.radians(cfg["elev"])
+    view = (front * (1 if side == "front" else -1)) * math.cos(az) - left * math.sin(az)
+    # "head" > 0 : décale la vue vers la tête (utile quand une barre cache le buste)
+    view = view.normalized() + up * cfg.get("head", 0)
+    view = (view.normalized() * math.cos(el) + Vector((0, 0, math.sin(el)))).normalized()
+    min_el = math.sin(math.radians(cfg.get("min_elev", 12)))
+    if view.z < min_el:  # pas par en dessous (sauf réglage contraire)
+        view.z = min_el; view.normalize()
+    print("VIEW", side, tuple(round(x, 2) for x in view))
+    goto(frames[0])
+cam.location = ctr + view * d
+cam_azimuth = math.degrees(math.atan2(view.x, -view.y))
+direction = ctr - cam.location
+cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+sc.camera = cam
+sc.render.resolution_x = sc.render.resolution_y = cfg.get("size", 800)
+# distance exacte : Blender place la caméra (dans cette orientation) pour que tous
+# les points tiennent dans l'image, puis on recule un peu pour laisser une marge
+bpy.context.view_layer.update()
+flat = [c for p in pts for c in p]
+fit_loc, _ = cam.camera_fit_coords(bpy.context.evaluated_depsgraph_get(), flat)
+cam.location = fit_loc
+if cfg.get("fit_aspect"):
+    # format adapté au mouvement (vidéos) : largeur fixe, hauteur selon la place
+    # prise à l'écran, entre le carré (debout) et le 16:9 (allongé)
+    from bpy_extras.object_utils import world_to_camera_view
+    bpy.context.view_layer.update()
+    uv = [world_to_camera_view(sc, cam, p) for p in pts]
+    w = max(p.x for p in uv) - min(p.x for p in uv)
+    h = max(p.y for p in uv) - min(p.y for p in uv)
+    aspect = min(max(w / max(h, 1e-6), cfg.get("min_aspect", 1.0)), cfg.get("max_aspect", 16 / 9))
+    sc.render.resolution_y = int(round(cfg.get("size", 800) / aspect / 2)) * 2
+    bpy.context.view_layer.update()
+    cam.location = cam.camera_fit_coords(bpy.context.evaluated_depsgraph_get(), flat)[0]
+    print("ASPECT", round(aspect, 2), sc.render.resolution_x, sc.render.resolution_y)
+cam.location = cam.location - direction.normalized() * ((cam.location - ctr).length * (cfg.get("margin", 1.12) - 1))
+if cfg.get("ortho"):
+    # diagnostic (side_grid.py) : profil sans perspective, vu depuis +X,
+    # +Y vers la droite, +Z vers le haut ; ortho = [y_min, z_min, largeur]
+    y_min, z_min, width = cfg["ortho"]
+    cam.data.type = "ORTHO"; cam.data.ortho_scale = width
+    sc.render.resolution_x = sc.render.resolution_y = cfg.get("size", 800)
+    cam.location = (5, y_min + width / 2, z_min + width / 2)
+    cam.rotation_euler = (math.radians(90), 0, math.radians(90))
+    direction = Vector((-1, 0, 0)); cam_azimuth = 90
+
+if not cfg.get("keep_lights"):
+    def light(name, rot, e, s):
+        l = bpy.data.objects.new(name, bpy.data.lights.new(name, "SUN"))
+        l.data.energy = e; l.data.angle = math.radians(s)
+        # les lumières suivent la caméra (réglées pour une caméra à 25° de la face)
+        l.rotation_euler = [math.radians(rot[0]), math.radians(rot[1]), math.radians(rot[2] + cam_azimuth - 25)]
+        sc.collection.objects.link(l)
+    for i, (rot, e, size) in enumerate(cfg.get("lights", [[(50, 0, -40), 3.0, 6], [(70, 0, 60), 1.0, 30], [(100, 0, 170), 2.0, 6]])):
+        light(f"l{i}", rot, e, size)
+    w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
+    bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = cfg.get("world", 0.4)
+
+sc.render.engine = "BLENDER_EEVEE"
+sc.render.film_transparent = True
+sc.render.resolution_percentage = 100
+sc.eevee.taa_render_samples = cfg.get("samples", 64)  # lissage des contours (moins = plus rapide)
+sc.view_settings.view_transform = cfg.get("view", "AgX")
+if cfg.get("frames"):
+    for f in frames:
+        goto(f)
+        sc.render.filepath = cfg["out"].replace("#", f"{f:03d}")
+        bpy.ops.render.render(write_still=True)
+    print("SAVED", len(frames), "frames")
+else:
+    sc.render.filepath = cfg["out"]
+    bpy.ops.render.render(write_still=True)
+    print("SAVED", cfg["out"])

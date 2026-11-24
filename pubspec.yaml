@@ -5,7 +5,7 @@ description: "Suivi de musculation inspiré de Strong"
 publish_to: 'none' # Projet privé : ne jamais publier sur pub.dev
 
 # version (visible par l'utilisateur) + numéro de build (versionCode Android, à incrémenter à chaque APK)
-version: 1.0.0+1
+version: 1.0.0+5
 
 environment:
   sdk: ^3.13.4
@@ -47,9 +47,24 @@ dev_dependencies:
   flutter_lints: ^6.0.0   # règles de bonnes pratiques, activées dans analysis_options.yaml
   drift_dev: ^2.35.0
   build_runner: ^2.16.1
+  flutter_launcher_icons: ^0.14.3  # génère les icônes Android à partir de assets/icon/icon.png
 
 flutter:
   uses-material-design: true  # embarque la police des icônes Material (Icons.xxx)
   generate: true  # traductions (lib/l10n/*.arb -> AppLocalizations, voir l10n.yaml)
   assets:
     - assets/exercises/images/
+    - assets/exercises/3d/
+    - assets/icon/icon.png
+    - assets/icon/icon_foreground.png
+
+# Icône de l'app (logo Balt) : `dart run flutter_launcher_icons` régénère
+# android/app/src/main/res/mipmap-*/ic_launcher.png (icône classique) et
+# mipmap-anydpi-v26/ (icône adaptative, Android 8+ : le système recadre le
+# premier plan dans sa propre forme — cercle, carré arrondi… — d'où un
+# premier plan séparé, avec de la marge, plutôt que le logo plein cadre).
+flutter_launcher_icons:
+  android: true
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"

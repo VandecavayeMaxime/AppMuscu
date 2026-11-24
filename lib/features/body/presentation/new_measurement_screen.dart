@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/input_parsing.dart';
 import '../../../core/utils/weight_format.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../data/body_repository.dart';
 import '../domain/body_measurement_field.dart';
+import 'body_enum_labels.dart';
 
 /// « + Mesure » (SA-06) : un formulaire daté du jour (modifiable), tous les
 /// champs facultatifs mais il en faut au moins un (RG-22). Chaque champ
@@ -55,6 +57,7 @@ class _NewMeasurementScreenState extends ConsumerState<NewMeasurementScreen> {
   }
 
   Future<void> _save() async {
+    final l10n = AppLocalizations.of(context)!;
     final values = <BodyMeasurementField, double>{};
     for (final MapEntry(key: field, value: controller)
         in _controllers.entries) {
@@ -63,9 +66,12 @@ class _NewMeasurementScreenState extends ConsumerState<NewMeasurementScreen> {
       final value = parseDecimal(text);
       if (value == null || !field.accepts(value)) {
         setState(
-          () => _error =
-              '${field.label} : entre ${formatNumber(field.min)} et '
-              '${formatNumber(field.max)} ${field.unit}.',
+          () => _error = l10n.fieldRangeError(
+            field.label(context),
+            formatNumber(field.min),
+            formatNumber(field.max),
+            field.unit,
+          ),
         );
         return;
       }
@@ -73,7 +79,7 @@ class _NewMeasurementScreenState extends ConsumerState<NewMeasurementScreen> {
     }
 
     if (values.isEmpty) {
-      setState(() => _error = 'Saisis au moins une valeur.');
+      setState(() => _error = l10n.atLeastOneValueError);
       return;
     }
 
@@ -87,15 +93,16 @@ class _NewMeasurementScreenState extends ConsumerState<NewMeasurementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final latest = ref.watch(_latestValuesProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Nouvelle mesure'),
+        title: Text(l10n.newMeasurementTitle),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
-            child: const Text('Enregistrer'),
+            child: Text(l10n.saveAction),
           ),
         ],
       ),
@@ -104,7 +111,7 @@ class _NewMeasurementScreenState extends ConsumerState<NewMeasurementScreen> {
         children: [
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Date'),
+            title: Text(l10n.dateLabel),
             trailing: Text(formatDayMonthYear(_date)),
             onTap: _pickDate,
           ),
@@ -120,13 +127,15 @@ class _NewMeasurementScreenState extends ConsumerState<NewMeasurementScreen> {
           _field(BodyMeasurementField.bodyFat, latest),
           _field(BodyMeasurementField.muscleMass, latest),
           const SizedBox(height: 16),
-          Text('Tours (cm)', style: Theme.of(context).textTheme.titleSmall),
+          Text(
+            l10n.circumferencesLabel,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           for (final field in BodyMeasurementField.circumferences)
             _field(field, latest),
           const SizedBox(height: 16),
           Text(
-            'Valeurs grisées = dernière mesure ; seuls les champs remplis '
-            'comptent.',
+            l10n.greyedValuesHint,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -147,7 +156,7 @@ class _NewMeasurementScreenState extends ConsumerState<NewMeasurementScreen> {
         controller: _controllers[field],
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
-          labelText: '${field.label} (${field.unit})',
+          labelText: '${field.label(context)} (${field.unit})',
           hintText: hintValue == null ? null : formatNumber(hintValue),
         ),
       ),

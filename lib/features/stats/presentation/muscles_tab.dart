@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/weight_format.dart';
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/pro_lock.dart';
 import '../../../core/widgets/section_title.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../exercises/domain/exercise_enums.dart';
-import '../../settings/data/settings_repository.dart';
+import '../../exercises/presentation/exercise_enum_labels.dart';
 import '../data/stats_repository.dart';
 import '../domain/muscle_load.dart';
 import '../domain/weekly_sessions.dart';
@@ -131,15 +131,7 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
 
   @override
   Widget build(BuildContext context) {
-    final isPro = ref.watch(isProProvider).value ?? false;
-    if (!isPro) {
-      return const ProLockedState(
-        title: 'Carte musculaire — Pro',
-        message:
-            'Vois quels muscles tu travailles assez, semaine après '
-            'semaine, et leur fréquence dans le temps.',
-      );
-    }
+    final l10n = AppLocalizations.of(context)!;
     return ref
         .watch(muscleUsageProvider)
         .when(
@@ -148,7 +140,7 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => EmptyState(
             icon: Icons.error_outline,
-            title: 'Impossible de charger les statistiques',
+            title: l10n.statsLoadErrorTitle,
             message: '$error',
           ),
         );
@@ -170,7 +162,7 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
     children: [
       Expanded(
         child: _SilhouetteColumn(
-          label: 'Face',
+          label: AppLocalizations.of(context)!.frontViewLabel,
           view: BodyView.front,
           load: load,
           highlighted: _highlighted,
@@ -179,7 +171,7 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
       ),
       Expanded(
         child: _SilhouetteColumn(
-          label: 'Dos',
+          label: AppLocalizations.of(context)!.backViewLabel,
           view: BodyView.back,
           load: load,
           highlighted: _highlighted,
@@ -275,9 +267,15 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SegmentedButton<int>(
             showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: 0, label: Text('Par muscle')),
-              ButtonSegment(value: 1, label: Text('Fréquence')),
+            segments: [
+              ButtonSegment(
+                value: 0,
+                label: Text(AppLocalizations.of(context)!.byMuscleButton),
+              ),
+              ButtonSegment(
+                value: 1,
+                label: Text(AppLocalizations.of(context)!.frequencyButton),
+              ),
             ],
             selected: {_seriesView},
             onSelectionChanged: (selection) =>
@@ -299,7 +297,7 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const SectionTitle('Séries par muscle'),
+      SectionTitle(AppLocalizations.of(context)!.muscleSeriesListTitle),
       for (final entry in ranked)
         _MuscleRow(
           part: entry.key,
@@ -315,6 +313,7 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
   /// le total de toutes les séries si aucun muscle n'est mis en avant.
   Widget _weekSeriesChart(List<MuscleUsage> usage) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final highlighted = _highlighted;
     final points = weeklySetCounts(usage, clock.now(), part: highlighted);
     final selected = switch (_weekChartSelected) {
@@ -328,14 +327,16 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
       children: [
         SectionTitle(
           highlighted == null
-              ? 'Fréquence des séries'
-              : '${highlighted.label}, fréquence',
+              ? l10n.frequencyOfSeriesTitle
+              : l10n.muscleFrequencyTitle(highlighted.label(context)),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            '${formatNumber(points[selected].value)} séries · '
-            '${formatWeekOf(points[selected].date)}',
+            l10n.seriesCountAtWeek(
+              formatNumber(points[selected].value),
+              formatWeekOf(points[selected].date),
+            ),
             style: theme.textTheme.titleMedium,
           ),
         ),
@@ -393,7 +394,7 @@ class _WeekHeader extends StatelessWidget {
         if (showThisWeekButton)
           TextButton(
             onPressed: onThisWeek,
-            child: const Text('Revenir à cette semaine'),
+            child: Text(AppLocalizations.of(context)!.backToThisWeek),
           ),
       ],
     );
@@ -407,6 +408,7 @@ class _Legend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     Widget item(Color color, String label) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -427,9 +429,9 @@ class _Legend extends StatelessWidget {
         spacing: 16,
         runSpacing: 4,
         children: [
-          item(lowColor, 'Bas'),
-          item(optimalColor, 'Optimal'),
-          item(highColor, 'Élevé'),
+          item(lowColor, l10n.lowLabel),
+          item(optimalColor, l10n.optimalLabel),
+          item(highColor, l10n.highLabel),
         ],
       ),
     );
@@ -513,7 +515,7 @@ class _MuscleRow extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Expanded(flex: 3, child: Text(part.label)),
+                  Expanded(flex: 3, child: Text(part.label(context))),
                   // Pas de largeur fixe (essayé puis abandonné) : une valeur
                   // à 2 chiffres avant la virgule (ex. « 10,5 ») y passait
                   // en deux lignes plutôt que de rester sur une seule.

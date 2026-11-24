@@ -1,10 +1,3 @@
-/// Thème de l'app (ST-03).
-enum AppTheme {
-  system('Système'),
-  light('Clair'),
-  dark('Sombre');
-
-  const AppTheme(this.label);
-
-  final String label;
-}
+/// Thème de l'app (ST-03). Libellé traduit (D64) : voir `.label(context)`,
+/// l'extension de `presentation/settings_enum_labels.dart`.
+enum AppTheme { system, light, dark }

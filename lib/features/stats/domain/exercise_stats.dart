@@ -30,19 +30,17 @@ Iterable<ExerciseSession> _chronological(List<ExerciseSession> sessions) =>
 
 // ─── Courbe d'évolution (EX-12) ──────────────────────────────────────────────
 
-/// Valeur suivie par la courbe, selon le type de suivi.
+/// Valeur suivie par la courbe, selon le type de suivi. Libellé traduit
+/// (D64) : voir `.label(context)`, l'extension de
+/// `presentation/exercise_stats_labels.dart`.
 enum ExerciseMetric {
-  oneRepMax('1RM estimé'),
-  maxWeight('Poids max'),
-  volume('Volume'),
-  maxReps('Reps max'),
-  totalReps('Reps totales'),
-  maxDuration('Durée max'),
-  totalDuration('Durée totale');
-
-  const ExerciseMetric(this.label);
-
-  final String label;
+  oneRepMax,
+  maxWeight,
+  volume,
+  maxReps,
+  totalReps,
+  maxDuration,
+  totalDuration;
 
   /// Valeurs proposées pour un type de suivi, la première par défaut.
   static List<ExerciseMetric> of(TrackingType trackingType) =>
@@ -91,19 +89,17 @@ List<ChartPoint> metricHistory(
 
 // ─── Records (EX-13) ─────────────────────────────────────────────────────────
 
+/// Libellé traduit (D64) : voir `.label(context)`, l'extension de
+/// `presentation/exercise_stats_labels.dart`.
 enum RecordKind {
-  oneRepMax('1RM estimé'),
-  maxWeight('Poids max'),
-  bestSetVolume('Meilleure série'),
-  sessionVolume('Meilleur volume'),
-  maxReps('Reps max en une série'),
-  sessionReps('Reps max en une séance'),
-  maxDuration("Durée max d'une série"),
-  sessionDuration('Durée max en une séance');
-
-  const RecordKind(this.label);
-
-  final String label;
+  oneRepMax,
+  maxWeight,
+  bestSetVolume,
+  sessionVolume,
+  maxReps,
+  sessionReps,
+  maxDuration,
+  sessionDuration,
 }
 
 /// Un record : sa valeur (kg, reps ou secondes), sa date et, s'il vient

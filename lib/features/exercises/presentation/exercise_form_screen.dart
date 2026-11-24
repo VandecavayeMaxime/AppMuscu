@@ -8,11 +8,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/platform/label_photo_capture.dart';
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/pro_lock.dart';
-import '../../settings/data/settings_repository.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../data/exercise_photo_storage.dart';
 import '../data/exercise_repository.dart';
 import '../domain/exercise_enums.dart';
+import 'exercise_enum_labels.dart';
 import 'exercise_providers.dart';
 
 /// Création ([exerciseId] `null`) ou modification de la définition d'un
@@ -26,6 +26,7 @@ class ExerciseFormScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final id = exerciseId;
     if (id == null) return const _ExerciseForm();
+    final l10n = AppLocalizations.of(context)!;
 
     return ref
         .watch(exerciseProvider(id))
@@ -35,9 +36,9 @@ class ExerciseFormScreen extends ConsumerWidget {
               ? _ExerciseForm(initial: exercise)
               : Scaffold(
                   appBar: AppBar(),
-                  body: const EmptyState(
+                  body: EmptyState(
                     icon: Icons.error_outline,
-                    title: 'Exercice introuvable',
+                    title: l10n.exerciseNotFoundTitle,
                   ),
                 ),
           loading: () =>
@@ -46,7 +47,7 @@ class ExerciseFormScreen extends ConsumerWidget {
             appBar: AppBar(),
             body: EmptyState(
               icon: Icons.error_outline,
-              title: 'Erreur',
+              title: l10n.genericErrorTitle,
               message: '$error',
             ),
           ),
@@ -98,13 +99,16 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? "Modifier l'exercice" : 'Nouvel exercice'),
+        title: Text(
+          _isEditing ? l10n.editExerciseTitle : l10n.newExerciseTitle,
+        ),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
-            child: const Text('Enregistrer'),
+            child: Text(l10n.saveAction),
           ),
         ],
       ),
@@ -118,11 +122,11 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
               autofocus: !_isEditing,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                labelText: 'Nom',
+                labelText: l10n.nameFieldLabel,
                 errorText: _nameError,
               ),
               validator: (value) => (value == null || value.trim().isEmpty)
-                  ? 'Le nom est obligatoire'
+                  ? l10n.nameRequired
                   : null,
               onChanged: (_) {
                 if (_nameError != null) setState(() => _nameError = null);
@@ -133,22 +137,24 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
             const SizedBox(height: 16),
             DropdownButtonFormField<BodyPart>(
               initialValue: _bodyPart,
-              decoration: const InputDecoration(labelText: 'Groupe musculaire'),
+              decoration: InputDecoration(labelText: l10n.bodyPartFieldLabel),
               items: [
                 for (final value in BodyPart.values)
-                  DropdownMenuItem(value: value, child: Text(value.label)),
+                  DropdownMenuItem(
+                    value: value,
+                    child: Text(value.label(context)),
+                  ),
               ],
               onChanged: (value) => setState(() {
                 _bodyPart = value;
                 // Le groupe principal ne peut pas être aussi secondaire.
                 _secondaryMuscles.remove(value);
               }),
-              validator: (value) =>
-                  value == null ? 'Choisis un groupe musculaire' : null,
+              validator: (value) => value == null ? l10n.chooseBodyPart : null,
             ),
             const SizedBox(height: 16),
             Text(
-              'Muscles secondaires (facultatif)',
+              l10n.secondaryMusclesOptionalLabel,
               style: Theme.of(context).textTheme.labelLarge,
             ),
             const SizedBox(height: 8),
@@ -159,7 +165,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
                 for (final muscle in muscleMapBodyParts)
                   if (muscle != _bodyPart)
                     FilterChip(
-                      label: Text(muscle.label),
+                      label: Text(muscle.label(context)),
                       selected: _secondaryMuscles.contains(muscle),
                       onSelected: (selected) => setState(() {
                         if (selected) {
@@ -174,18 +180,20 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
             const SizedBox(height: 16),
             DropdownButtonFormField<Equipment>(
               initialValue: _equipment,
-              decoration: const InputDecoration(labelText: 'Catégorie'),
+              decoration: InputDecoration(labelText: l10n.equipmentFieldLabel),
               items: [
                 for (final value in Equipment.values)
-                  DropdownMenuItem(value: value, child: Text(value.label)),
+                  DropdownMenuItem(
+                    value: value,
+                    child: Text(value.label(context)),
+                  ),
               ],
               onChanged: (value) => _equipment = value,
-              validator: (value) =>
-                  value == null ? 'Choisis une catégorie' : null,
+              validator: (value) => value == null ? l10n.chooseEquipment : null,
             ),
             const SizedBox(height: 24),
             Text(
-              'Type de suivi',
+              l10n.trackingTypeFieldLabel,
               style: Theme.of(context).textTheme.labelLarge,
             ),
             const SizedBox(height: 8),
@@ -193,7 +201,10 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
               showSelectedIcon: false,
               segments: [
                 for (final value in TrackingType.values)
-                  ButtonSegment(value: value, label: Text(value.label)),
+                  ButtonSegment(
+                    value: value,
+                    label: Text(value.label(context)),
+                  ),
               ],
               selected: {_trackingType},
               onSelectionChanged: (selection) =>
@@ -205,8 +216,8 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
               minLines: 3,
               maxLines: 8,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Instructions (facultatif)',
+              decoration: InputDecoration(
+                labelText: l10n.instructionsOptionalLabel,
                 alignLabelWithHint: true,
               ),
             ),
@@ -246,8 +257,8 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
             onPressed: _takePhoto,
             child: Text(
               pending != null || path != null
-                  ? 'Changer la photo'
-                  : 'Prendre une photo',
+                  ? AppLocalizations.of(context)!.changePhotoAction
+                  : AppLocalizations.of(context)!.takePhotoAction,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -255,7 +266,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
         ),
         if (pending != null || path != null)
           IconButton(
-            tooltip: 'Retirer la photo',
+            tooltip: AppLocalizations.of(context)!.removePhotoTooltip,
             icon: const Icon(Icons.delete_outline),
             onPressed: () => setState(() {
               _pendingPhoto = null;
@@ -267,18 +278,6 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
   }
 
   Future<void> _takePhoto() async {
-    final isPro = await ref.read(settingsRepositoryProvider).readIsPro();
-    if (!isPro) {
-      if (!mounted) return;
-      final unlocked = await showProUpsell(
-        context,
-        ref,
-        message:
-            "Remplace l'image générique par une photo prise avec ton "
-            'téléphone en débloquant la version Pro.',
-      );
-      if (!unlocked || !mounted) return;
-    }
     final bytes = await ref.read(labelPhotoCaptureProvider).capture();
     if (bytes != null && mounted) {
       setState(() {
@@ -343,7 +342,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
       }
     } on DuplicateExerciseNameException {
       setState(() {
-        _nameError = 'Un exercice porte déjà ce nom';
+        _nameError = AppLocalizations.of(context)!.duplicateNameError;
         _saving = false;
       });
     }

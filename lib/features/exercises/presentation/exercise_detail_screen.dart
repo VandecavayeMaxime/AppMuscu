@@ -7,6 +7,7 @@ import '../../../core/database/seed/exercise_media.dart';
 import '../../../core/utils/duration_format.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/section_title.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../stats/presentation/exercise_stats_tab.dart';
 import '../../workout/data/workout_repository.dart';
 import '../../workout/domain/best_set.dart';
@@ -14,6 +15,7 @@ import '../../workout/domain/set_numbering.dart';
 import '../../workout/presentation/set_format.dart';
 import '../data/exercise_repository.dart';
 import '../domain/exercise_enums.dart';
+import 'exercise_enum_labels.dart';
 import 'exercise_media_view.dart';
 import 'exercise_providers.dart';
 import 'exercise_note.dart';
@@ -38,6 +40,7 @@ class ExerciseDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     return ref
         .watch(exerciseProvider(exerciseId))
         .when(
@@ -45,9 +48,9 @@ class ExerciseDetailScreen extends ConsumerWidget {
           data: (exercise) => exercise == null
               ? Scaffold(
                   appBar: AppBar(),
-                  body: const EmptyState(
+                  body: EmptyState(
                     icon: Icons.error_outline,
-                    title: 'Exercice introuvable',
+                    title: l10n.exerciseNotFoundTitle,
                   ),
                 )
               : _ExerciseDetail(exercise, allowEditing: allowEditing),
@@ -57,7 +60,7 @@ class ExerciseDetailScreen extends ConsumerWidget {
             appBar: AppBar(),
             body: EmptyState(
               icon: Icons.error_outline,
-              title: 'Erreur',
+              title: l10n.genericErrorTitle,
               message: '$error',
             ),
           ),
@@ -75,6 +78,7 @@ class _ExerciseDetail extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -84,7 +88,7 @@ class _ExerciseDetail extends ConsumerWidget {
             // Modifier / supprimer : exercices perso uniquement (EX-05).
             if (exercise.isCustom && allowEditing)
               PopupMenuButton<_MenuAction>(
-                tooltip: "Plus d'options",
+                tooltip: l10n.moreOptionsTooltip,
                 onSelected: (action) {
                   switch (action) {
                     case _MenuAction.edit:
@@ -93,23 +97,23 @@ class _ExerciseDetail extends ConsumerWidget {
                       _confirmDelete(context, ref);
                   }
                 },
-                itemBuilder: (context) => const [
+                itemBuilder: (context) => [
                   PopupMenuItem(
                     value: _MenuAction.edit,
-                    child: Text('Modifier'),
+                    child: Text(l10n.editAction),
                   ),
                   PopupMenuItem(
                     value: _MenuAction.delete,
-                    child: Text('Supprimer'),
+                    child: Text(l10n.deleteAction),
                   ),
                 ],
               ),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             tabs: [
-              Tab(text: 'À propos'),
-              Tab(text: 'Historique'),
-              Tab(text: 'Statistiques'),
+              Tab(text: l10n.aboutTab),
+              Tab(text: l10n.historyTab),
+              Tab(text: l10n.statsTab),
             ],
           ),
         ),
@@ -125,22 +129,20 @@ class _ExerciseDetail extends ConsumerWidget {
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Supprimer « ${exercise.name} » ?'),
-        content: const Text(
-          'Il disparaîtra de la bibliothèque, mais restera visible dans '
-          "les séances et les modèles qui l'utilisent.",
-        ),
+        title: Text(l10n.deleteExerciseTitle(exercise.name)),
+        content: Text(l10n.deleteExerciseMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annuler'),
+            child: Text(l10n.cancelAction),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Supprimer'),
+            child: Text(l10n.deleteAction),
           ),
         ],
       ),
@@ -162,6 +164,7 @@ class _AboutTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final instructions = exercise.instructions ?? '';
 
     return ListView(
@@ -170,32 +173,32 @@ class _AboutTab extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: ExerciseMediaView(
-            builtInExerciseMedia[exercise.id],
+            exerciseMediaFor(exercise.id),
             photoPath: exercise.photoPath,
           ),
         ),
         const SizedBox(height: 8),
         ListTile(
-          title: const Text('Groupe musculaire'),
-          trailing: Text(exercise.bodyPart.label),
+          title: Text(l10n.bodyPartFieldLabel),
+          trailing: Text(exercise.bodyPart.label(context)),
         ),
         if (exercise.secondaryMuscles.isNotEmpty)
           ListTile(
-            title: const Text('Muscles secondaires'),
+            title: Text(l10n.secondaryMusclesLabel),
             trailing: Text(
-              exercise.secondaryMuscles.map((m) => m.label).join(', '),
+              exercise.secondaryMuscles.map((m) => m.label(context)).join(', '),
             ),
           ),
         ListTile(
-          title: const Text('Catégorie'),
-          trailing: Text(exercise.equipment.label),
+          title: Text(l10n.equipmentFieldLabel),
+          trailing: Text(exercise.equipment.label(context)),
         ),
         // Note personnelle, modifiable même pour un exercice intégré, et
         // même depuis une séance (EX-11).
-        const SectionTitle('Note'),
+        SectionTitle(l10n.noteSectionTitle),
         ListTile(
           title: Text(
-            exercise.note ?? 'Aucune note',
+            exercise.note ?? l10n.noNote,
             style: exercise.note == null
                 ? theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
@@ -205,18 +208,18 @@ class _AboutTab extends ConsumerWidget {
           trailing: const Icon(Icons.edit_outlined),
           onTap: () => editExerciseNote(context, ref, exercise),
         ),
-        const SectionTitle('Instructions'),
+        SectionTitle(l10n.instructionsSectionTitle),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            instructions.isEmpty ? 'Aucune instruction.' : instructions,
+            instructions.isEmpty ? l10n.noInstructions : instructions,
             style: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
           ),
         ),
-        const SectionTitle('Préférences'),
+        SectionTitle(l10n.preferencesSectionTitle),
         if (exercise.trackingType == TrackingType.weightReps)
           ListTile(
-            title: const Text('Unité'),
+            title: Text(l10n.unitLabel),
             trailing: SegmentedButton<WeightUnit>(
               showSelectedIcon: false,
               segments: [
@@ -232,8 +235,8 @@ class _AboutTab extends ConsumerWidget {
             ),
           ),
         ListTile(
-          title: const Text('Minuteur de repos'),
-          trailing: Text(_restLabel(exercise.defaultRestSeconds)),
+          title: Text(l10n.restTimerLabel),
+          trailing: Text(_restLabel(context, exercise.defaultRestSeconds)),
           onTap: () => _chooseRest(context, ref),
         ),
       ],
@@ -266,7 +269,7 @@ class _AboutTab extends ConsumerWidget {
           children: [
             for (final seconds in <int?>[null, ..._restChoices])
               ListTile(
-                title: Text(_restLabel(seconds)),
+                title: Text(_restLabel(context, seconds)),
                 trailing: seconds == exercise.defaultRestSeconds
                     ? const Icon(Icons.check)
                     : null,
@@ -285,9 +288,9 @@ class _AboutTab extends ConsumerWidget {
   }
 }
 
-String _restLabel(int? seconds) => switch (seconds) {
-  null => 'Réglage global',
-  0 => 'Désactivé',
+String _restLabel(BuildContext context, int? seconds) => switch (seconds) {
+  null => AppLocalizations.of(context)!.globalSetting,
+  0 => AppLocalizations.of(context)!.disabledLabel,
   _ => formatDuration(seconds),
 };
 
@@ -300,15 +303,16 @@ class _HistoryTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     return ref
         .watch(exerciseHistoryProvider(exercise.id))
         .when(
           skipLoadingOnReload: true,
           data: (sessions) => sessions.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.history,
-                  title: "Pas encore d'historique",
-                  message: 'Tes séances avec cet exercice apparaîtront ici.',
+                  title: l10n.noHistoryTitle,
+                  message: l10n.noHistoryMessage,
                 )
               : ListView.separated(
                   padding: const EdgeInsets.all(16),
@@ -323,7 +327,7 @@ class _HistoryTab extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => EmptyState(
             icon: Icons.error_outline,
-            title: "Impossible de charger l'historique",
+            title: l10n.historyLoadErrorTitle,
             message: '$error',
           ),
         );
@@ -374,6 +378,7 @@ class _SessionCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         formatSetValue(
+                          context,
                           set,
                           exercise.trackingType,
                           exercise.weightUnit,
@@ -385,7 +390,8 @@ class _SessionCard extends StatelessWidget {
                         Icons.star,
                         size: 18,
                         color: theme.colorScheme.primary,
-                        semanticLabel: 'Meilleure série',
+                        semanticLabel: AppLocalizations.of(context)!
+                            .bestSetSemanticLabel,
                       ),
                   ],
                 ),

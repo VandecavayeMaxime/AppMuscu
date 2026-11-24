@@ -5,23 +5,24 @@ import '../../../core/database/app_database.dart';
 /// Un champ d'une mesure : poids, masse grasse, masse musculaire, ou un des
 /// 9 tours. Chaque champ a son propre historique et son propre écart
 /// (RG-21) : on les traite un par un plutôt que la mesure entière.
+/// Libellé traduit (D64) : voir `.label(context)`, l'extension de
+/// `presentation/body_enum_labels.dart`.
 enum BodyMeasurementField {
-  weight('Poids', 'kg', 1, 500),
-  bodyFat('Masse grasse', '%', 1, 100),
-  muscleMass('Masse musculaire', 'kg', 1, 500),
-  neck('Cou', 'cm', 1, 300),
-  chest('Poitrine', 'cm', 1, 300),
-  arm('Bras', 'cm', 1, 300),
-  forearm('Avant-bras', 'cm', 1, 300),
-  waist('Taille', 'cm', 1, 300),
-  hips('Hanches', 'cm', 1, 300),
-  glutes('Fesses', 'cm', 1, 300),
-  thigh('Cuisse', 'cm', 1, 300),
-  calf('Mollet', 'cm', 1, 300);
+  weight('kg', 1, 500),
+  bodyFat('%', 1, 100),
+  muscleMass('kg', 1, 500),
+  neck('cm', 1, 300),
+  chest('cm', 1, 300),
+  arm('cm', 1, 300),
+  forearm('cm', 1, 300),
+  waist('cm', 1, 300),
+  hips('cm', 1, 300),
+  glutes('cm', 1, 300),
+  thigh('cm', 1, 300),
+  calf('cm', 1, 300);
 
-  const BodyMeasurementField(this.label, this.unit, this.min, this.max);
+  const BodyMeasurementField(this.unit, this.min, this.max);
 
-  final String label;
   final String unit;
 
   /// Bornes acceptées (RG-22), au centième près.

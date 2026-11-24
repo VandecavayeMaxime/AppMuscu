@@ -1,0 +1,281 @@
+// GÉNÉRÉ par tools/illustrations/scripts/export_app.py — ne pas modifier à la main.
+// Illustrations 3D (D66) : rendues avec Blender à partir d'un modèle acheté
+// (licence Royalty Free : seules les images rendues sont distribuées).
+
+import 'exercise_media.dart';
+
+/// Illustrations 3D des exercices intégrés, par identifiant : image fixe
+/// (vignette) et mini-vidéo en boucle (onglet « À propos »). Prioritaires
+/// sur les dessins RepDB (`builtInExerciseMedia`) : voir `exerciseMediaFor`.
+const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
+  // Ab Wheel Rollout
+  '00b3ba27-4c08-4434-9872-5c417020fc47': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Ab_Wheel_Rollout.webp',
+    animationAsset: 'assets/exercises/3d/Ab_Wheel_Rollout_anim.webp',
+    animationAspectRatio: 1.778,
+  ),
+  // Barbell Row
+  '8087a454-a438-4c79-be98-f6670785da3e': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Barbell_Bent_Over_Row.webp',
+    animationAsset: 'assets/exercises/3d/Barbell_Bent_Over_Row_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Bench Press (Barbell)
+  '509d3ccf-bf4e-411b-a5db-2d2e491f586c': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Barbell_Bench_Press.webp',
+    animationAsset: 'assets/exercises/3d/Barbell_Bench_Press_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Bench Press (Dumbbell)
+  '38ddc93c-6f92-455b-b95e-5691c1795135': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Dumbbell_Chest_Press.webp',
+    animationAsset: 'assets/exercises/3d/Dumbbell_Chest_Press_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Bicep Curl (Barbell)
+  '958cebc1-cc66-46a3-8953-e5165f3aab3b': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Barbell_Biceps_Curl.webp',
+    animationAsset: 'assets/exercises/3d/Barbell_Biceps_Curl_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Bicep Curl (Dumbbell)
+  'eba26f67-c29f-44b6-99c6-0de4a0f8538c': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Dumbbell_Biceps_Curl.webp',
+    animationAsset: 'assets/exercises/3d/Dumbbell_Biceps_Curl_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Bodyweight Squat
+  '3bd501b2-e32f-4d78-93a5-b6db62e066c0': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Bodyweight_Squat.webp',
+    animationAsset: 'assets/exercises/3d/Bodyweight_Squat_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Bulgarian Split Squat
+  '1c1f27ab-1bc0-4cca-a2bb-efcbdb90210c': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Bulgarian_Split_Squat.webp',
+    animationAsset: 'assets/exercises/3d/Bulgarian_Split_Squat_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Chest-Supported Row (Machine)
+  '301363f4-72bb-444e-8d4f-d8b88d6335b5': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Machine_Row.webp',
+    animationAsset: 'assets/exercises/3d/Machine_Row_anim.webp',
+    animationAspectRatio: 1.148,
+  ),
+  // Close Grip Lat Pulldown
+  '7323de34-2cd7-4f0f-b736-b638276ae075': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Neutral_Grip_Lat_Pulldown.webp',
+    animationAsset: 'assets/exercises/3d/Neutral_Grip_Lat_Pulldown_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Crunch
+  'dacaab3c-a348-42ac-a10d-3af05c04217e': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Abdominal_Crunch.webp',
+    animationAsset: 'assets/exercises/3d/Abdominal_Crunch_anim.webp',
+    animationAspectRatio: 1.778,
+  ),
+  // Deadlift (Barbell)
+  '7c098dc4-7640-4b19-9dda-14dd6f4cb30a': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Barbell_Deadlift.webp',
+    animationAsset: 'assets/exercises/3d/Barbell_Deadlift_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Front Raise (Dumbbell)
+  '180bde98-3580-4f1b-9590-6d3da06a3545': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Dumbbell_Front_Raise.webp',
+    animationAsset: 'assets/exercises/3d/Dumbbell_Front_Raise_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Hack Squat
+  'b2fc25d3-6822-440c-bb4a-27ee6451b09f': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Hack_Squat.webp',
+    animationAsset: 'assets/exercises/3d/Hack_Squat_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Hip Thrust (Barbell)
+  '403f7bb2-9e0c-473c-aa45-520def47f63f': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Hip_Thrust.webp',
+    animationAsset: 'assets/exercises/3d/Hip_Thrust_anim.webp',
+    animationAspectRatio: 1.356,
+  ),
+  // Incline Bench Press (Barbell)
+  '73749ee2-e236-4518-9b61-cb40ec2a43de': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Incline_Barbell_Press.webp',
+    animationAsset: 'assets/exercises/3d/Incline_Barbell_Press_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Incline Dumbbell Curl
+  'cf82f953-384a-445e-9a8f-1f7817f299e2': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Incline_Dumbbell_Curl.webp',
+    animationAsset: 'assets/exercises/3d/Incline_Dumbbell_Curl_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Lateral Raise (Dumbbell)
+  '9a930805-d3a8-4ec7-8bd7-e56d102526f6': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Dumbbell_Lateral_Raise.webp',
+    animationAsset: 'assets/exercises/3d/Dumbbell_Lateral_Raise_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Leg Extension
+  'faa9e60c-fb50-4a03-9f6c-2b23a39e4c93': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Leg_Extension.webp',
+    animationAsset: 'assets/exercises/3d/Leg_Extension_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Leg Press
+  '5bc61b55-5623-4618-a35e-f8dc3469c2ab': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Leg_Press.webp',
+    animationAsset: 'assets/exercises/3d/Leg_Press_anim.webp',
+    animationAspectRatio: 1.327,
+  ),
+  // Leg Press Calf Raise
+  'a010d43c-a711-4554-8adc-3e1b35e10da2': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Leg_Press_Calf_Raise.webp',
+    animationAsset: 'assets/exercises/3d/Leg_Press_Calf_Raise_anim.webp',
+    animationAspectRatio: 1.404,
+  ),
+  // Lunge
+  '093b8c50-6ee0-4f57-b455-e916bfdf8d32': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Forward_Lunge.webp',
+    animationAsset: 'assets/exercises/3d/Forward_Lunge_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Lying Leg Curl
+  '15e96124-a809-4909-b4e3-fb2c35d95ee7': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Lying_Hamstring_Curl.webp',
+    animationAsset: 'assets/exercises/3d/Lying_Hamstring_Curl_anim.webp',
+    animationAspectRatio: 1.778,
+  ),
+  // Lying Leg Raise
+  'c56d936d-481b-4456-a96d-605c7eed13d7': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Lying_Leg_Raise.webp',
+    animationAsset: 'assets/exercises/3d/Lying_Leg_Raise_anim.webp',
+    animationAspectRatio: 1.436,
+  ),
+  // Machine Calf Raise
+  '2b1b79b1-6e30-4b71-b42e-af7276430cc3': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Machine_Calf_Raise.webp',
+    animationAsset: 'assets/exercises/3d/Machine_Calf_Raise_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Machine Chest Press
+  'ea18253d-b686-4136-8c0d-c6b749d47ddb': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Chest_Press_Machine.webp',
+    animationAsset: 'assets/exercises/3d/Chest_Press_Machine_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // One-Arm Dumbbell Row
+  '5179741d-05aa-4990-ad16-9665a20dbd92': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Single_Arm_Dumbbell_Row.webp',
+    animationAsset: 'assets/exercises/3d/Single_Arm_Dumbbell_Row_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Overhead Press (Barbell)
+  '3b49eab5-f756-427e-8ee6-62ab6d6114bb': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Military_Press.webp',
+    animationAsset: 'assets/exercises/3d/Military_Press_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Overhead Press (Dumbbell)
+  'f2a5e95c-2e81-412e-a09b-195be6a0187e': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Shoulder_Press.webp',
+    animationAsset: 'assets/exercises/3d/Shoulder_Press_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Overhead Tricep Extension
+  '1c3058a5-4f3c-40df-a1fc-9702b71aca3b': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension.webp',
+    animationAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Overhead Tricep Extension (Dumbbell)
+  '0eb0d8dd-a111-4723-829d-898eb7510e07': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension.webp',
+    animationAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Pec Deck (Machine)
+  '8c41cbe2-1578-43dd-86df-6564ca27b38a': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Pec_Deck.webp',
+    animationAsset: 'assets/exercises/3d/Pec_Deck_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Plank
+  'a6a15280-2533-4e58-9161-ba084762cae2': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Forearm_Plank.webp',
+    animationAsset: 'assets/exercises/3d/Forearm_Plank_anim.webp',
+    animationAspectRatio: 1.778,
+  ),
+  // Preacher Curl
+  'ffc2e8c2-dd9c-48cb-a067-70df475e20f7': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Preacher_Curl.webp',
+    animationAsset: 'assets/exercises/3d/Preacher_Curl_anim.webp',
+    animationAspectRatio: 1.071,
+  ),
+  // Preacher Curl (Barbell)
+  '623e03b7-0c53-4fc0-8a24-ca8f540d2024': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Preacher_Curl.webp',
+    animationAsset: 'assets/exercises/3d/Preacher_Curl_anim.webp',
+    animationAspectRatio: 1.071,
+  ),
+  // Push-Up
+  '6fe95f09-8d9c-4d5d-947b-45c764b20235': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Push_Up.webp',
+    animationAsset: 'assets/exercises/3d/Push_Up_anim.webp',
+    animationAspectRatio: 1.778,
+  ),
+  // Romanian Deadlift
+  '5e1c95e2-17b2-49e0-b257-273e31cba14e': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Romanian_Deadlift.webp',
+    animationAsset: 'assets/exercises/3d/Romanian_Deadlift_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Seated Cable Row
+  '79eccf4c-fc23-49ab-b784-89751a22fd73': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Seated_Cable_Row.webp',
+    animationAsset: 'assets/exercises/3d/Seated_Cable_Row_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Seated Dumbbell Shoulder Press
+  '970c33ac-e99e-403e-b52c-1a970fb3c07b': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Seated_Dumbbell_Shoulder_Press.webp',
+    animationAsset: 'assets/exercises/3d/Seated_Dumbbell_Shoulder_Press_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Skull Crusher (Barbell)
+  'dfe7d960-2a1d-46d4-b776-06753ca4742d': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Lying_French_Press.webp',
+    animationAsset: 'assets/exercises/3d/Lying_French_Press_anim.webp',
+    animationAspectRatio: 1.172,
+  ),
+  // Smith Machine Calf Raise
+  'e298b4b5-7887-419c-914d-cf3dc3617d49': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Smith_Machine_Calf_Raise.webp',
+    animationAsset: 'assets/exercises/3d/Smith_Machine_Calf_Raise_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Smith Machine Squat
+  '6da55a17-6a12-4391-9460-150c8d5f9e62': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Smith_Machine_Squat.webp',
+    animationAsset: 'assets/exercises/3d/Smith_Machine_Squat_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Standing Calf Raise
+  '439a5a42-c4ed-4326-97ec-89ac5eade633': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Machine_Calf_Raise.webp',
+    animationAsset: 'assets/exercises/3d/Machine_Calf_Raise_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Tricep Pushdown (Cable)
+  'd5702b62-5375-434d-a0bb-f2c807c0b16a': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Cable_Triceps_Pushdown.webp',
+    animationAsset: 'assets/exercises/3d/Cable_Triceps_Pushdown_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // V-Bar Lat Pulldown
+  'caaa25f3-7fec-4461-ae66-98848e9c3c9e': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Neutral_Grip_Lat_Pulldown.webp',
+    animationAsset: 'assets/exercises/3d/Neutral_Grip_Lat_Pulldown_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+};

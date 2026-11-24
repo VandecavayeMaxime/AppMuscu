@@ -10,6 +10,7 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/reorder_list.dart';
 import '../../../core/widgets/swipe_delete_background.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../exercises/data/exercise_repository.dart';
 import '../../exercises/presentation/exercise_note.dart';
 import '../../exercises/presentation/exercise_providers.dart';
@@ -103,6 +104,7 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final draft = _draft;
 
     // PopScope intercepte le retour (flèche, geste ou bouton Android) tant
@@ -113,30 +115,30 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
         if (didPop) return;
         final leave = await showConfirmDialog(
           context,
-          title: 'Abandonner les modifications ?',
-          cancel: 'Continuer',
-          confirm: 'Abandonner',
+          title: l10n.discardChangesTitle,
+          cancel: l10n.continueAction,
+          confirm: l10n.abandonAction,
         );
         if (leave && context.mounted) context.pop();
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_isNew ? 'Nouveau modèle' : 'Modifier le modèle'),
+          title: Text(_isNew ? l10n.newTemplateTitle : l10n.editTemplateTitle),
           actions: [
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilledButton(
                 onPressed: draft == null || _saving ? null : _save,
-                child: const Text('Enregistrer'),
+                child: Text(l10n.saveAction),
               ),
             ),
           ],
         ),
         body: draft == null
             ? _notFound
-                  ? const EmptyState(
+                  ? EmptyState(
                       icon: Icons.list_alt,
-                      title: 'Modèle introuvable',
+                      title: l10n.templateNotFoundTitle,
                     )
                   : const Center(child: CircularProgressIndicator())
             : _reordering
@@ -163,7 +165,7 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                       textCapitalization: TextCapitalization.sentences,
                       style: Theme.of(context).textTheme.titleLarge,
                       decoration: InputDecoration(
-                        labelText: 'Nom du modèle',
+                        labelText: l10n.templateNameFieldLabel,
                         errorText: _nameError,
                       ),
                       onChanged: (_) {
@@ -202,7 +204,7 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                     child: FilledButton.tonalIcon(
                       icon: const Icon(Icons.add),
-                      label: const Text('Ajouter des exercices'),
+                      label: Text(l10n.addExercisesTitle),
                       onPressed: _addExercises,
                     ),
                   ),
@@ -228,17 +230,18 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
   }
 
   Future<void> _save() async {
+    final l10n = AppLocalizations.of(context)!;
     final draft = _draft!;
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _nameError = 'Donne un nom au modèle');
+      setState(() => _nameError = l10n.templateNameRequiredError);
       return;
     }
     if (draft.exercises.isEmpty) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Ajoute au moins un exercice')),
+          SnackBar(content: Text(l10n.templateNeedsExerciseError)),
         );
       return;
     }
@@ -285,6 +288,7 @@ class _DraftExerciseSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     // L'exercice tel qu'en base : sa note peut changer pendant l'édition.
     final exercise =
@@ -319,7 +323,7 @@ class _DraftExerciseSection extends ConsumerWidget {
               ),
             ),
             PopupMenuButton<_ExerciseAction>(
-              tooltip: "Options de l'exercice",
+              tooltip: l10n.exerciseOptionsTooltip,
               icon: const Icon(Icons.more_horiz),
               onSelected: (action) async {
                 switch (action) {
@@ -355,20 +359,20 @@ class _DraftExerciseSection extends ConsumerWidget {
               itemBuilder: (context) => [
                 PopupMenuItem(
                   value: _ExerciseAction.note,
-                  child: Text(exerciseNoteAction(exercise)),
+                  child: Text(exerciseNoteAction(context, exercise)),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _ExerciseAction.replace,
-                  child: Text("Remplacer l'exercice"),
+                  child: Text(l10n.replaceExerciseAction),
                 ),
                 if (onReorder != null)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: _ExerciseAction.reorder,
-                    child: Text('Réorganiser'),
+                    child: Text(l10n.reorderAction),
                   ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: _ExerciseAction.remove,
-                  child: Text('Retirer du modèle'),
+                  child: Text(l10n.removeFromTemplateAction),
                 ),
               ],
             ),
@@ -376,9 +380,9 @@ class _DraftExerciseSection extends ConsumerWidget {
         ),
         ExerciseNoteText(exercise),
         SetColumns(
-          label: Text('Série', style: headerStyle),
+          label: Text(l10n.setColumnHeader, style: headerStyle),
           inputs: [
-            for (final title in inputTitles(exercise))
+            for (final title in inputTitles(context, exercise))
               Text(title, style: headerStyle, textAlign: TextAlign.center),
           ],
         ),
@@ -413,7 +417,7 @@ class _DraftExerciseSection extends ConsumerWidget {
         Center(
           child: TextButton.icon(
             icon: const Icon(Icons.add),
-            label: const Text('Ajouter une série'),
+            label: Text(l10n.addSetAction),
             onPressed: () => onEdit(item.addSet),
           ),
         ),
@@ -555,7 +559,9 @@ class _DraftRestLine extends ConsumerWidget {
         height: 32,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: PlainRestLine(
-          label: seconds == 0 ? 'Sans repos' : formatDuration(seconds),
+          label: seconds == 0
+              ? AppLocalizations.of(context)!.noRestLabel
+              : formatDuration(seconds),
           done: false,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),

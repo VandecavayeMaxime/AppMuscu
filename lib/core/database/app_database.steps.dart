@@ -4451,6 +4451,284 @@ i1.GeneratedColumn<String> _column_60(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NULL',
     );
+
+final class Schema18 extends i0.VersionedSchema {
+  Schema18({required super.database}) : super(version: 18);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    exercises,
+    templates,
+    templateExercises,
+    templateSets,
+    workouts,
+    workoutExercises,
+    workoutSets,
+    bodyMeasurements,
+    settings,
+    foods,
+    foodEntries,
+    exercisesActiveName,
+    workoutsStartedAt,
+    oneActiveWorkout,
+    workoutExercisesWorkout,
+    workoutExercisesExercise,
+    workoutSetsWorkoutExercise,
+    bodyMeasurementsDay,
+    foodsActiveBarcode,
+    foodEntriesDay,
+  ];
+  late final Shape16 exercises = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'exercises',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_11,
+        _column_35,
+        _column_36,
+        _column_12,
+        _column_60,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 templates = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'templates',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_13,
+        _column_14,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 templateExercises = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'template_exercises',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [_column_0, _column_15, _column_16, _column_17, _column_13],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 templateSets = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'template_sets',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_18,
+        _column_17,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+        _column_23,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape4 workouts = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'workouts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_13,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 workoutExercises = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'workout_exercises',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [_column_0, _column_27, _column_16, _column_17, _column_13],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 workoutSets = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'workout_sets',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_28,
+        _column_17,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+        _column_23,
+        _column_29,
+        _column_32,
+        _column_33,
+        _column_34,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 bodyMeasurements = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'body_measurements',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_37,
+        _column_20,
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+        _column_47,
+        _column_43,
+        _column_44,
+        _column_48,
+        _column_45,
+        _column_46,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 settings = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY("key")'],
+      columns: [_column_30, _column_31],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape15 foods = Shape15(
+    source: i0.VersionedTable(
+      entityName: 'foods',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_49,
+        _column_50,
+        _column_51,
+        _column_52,
+        _column_53,
+        _column_54,
+        _column_59,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 foodEntries = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'food_entries',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_55,
+        _column_56,
+        _column_57,
+        _column_58,
+        _column_1,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index exercisesActiveName = i1.Index(
+    'exercises_active_name',
+    'CREATE UNIQUE INDEX exercises_active_name ON exercises (name_normalized) WHERE deleted_at IS NULL',
+  );
+  final i1.Index workoutsStartedAt = i1.Index(
+    'workouts_started_at',
+    'CREATE INDEX workouts_started_at ON workouts (started_at)',
+  );
+  final i1.Index oneActiveWorkout = i1.Index(
+    'one_active_workout',
+    'CREATE UNIQUE INDEX one_active_workout ON workouts ((1)) WHERE ended_at IS NULL AND deleted_at IS NULL',
+  );
+  final i1.Index workoutExercisesWorkout = i1.Index(
+    'workout_exercises_workout',
+    'CREATE INDEX workout_exercises_workout ON workout_exercises (workout_id)',
+  );
+  final i1.Index workoutExercisesExercise = i1.Index(
+    'workout_exercises_exercise',
+    'CREATE INDEX workout_exercises_exercise ON workout_exercises (exercise_id)',
+  );
+  final i1.Index workoutSetsWorkoutExercise = i1.Index(
+    'workout_sets_workout_exercise',
+    'CREATE INDEX workout_sets_workout_exercise ON workout_sets (workout_exercise_id)',
+  );
+  final i1.Index bodyMeasurementsDay = i1.Index(
+    'body_measurements_day',
+    'CREATE UNIQUE INDEX body_measurements_day ON body_measurements (measured_at)',
+  );
+  final i1.Index foodsActiveBarcode = i1.Index(
+    'foods_active_barcode',
+    'CREATE UNIQUE INDEX foods_active_barcode ON foods (barcode) WHERE deleted_at IS NULL AND barcode IS NOT NULL',
+  );
+  final i1.Index foodEntriesDay = i1.Index(
+    'food_entries_day',
+    'CREATE INDEX food_entries_day ON food_entries (day)',
+  );
+}
+
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
@@ -4468,6 +4746,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema15 schema) from14To15,
   required Future<void> Function(i1.Migrator m, Schema16 schema) from15To16,
   required Future<void> Function(i1.Migrator m, Schema17 schema) from16To17,
+  required Future<void> Function(i1.Migrator m, Schema18 schema) from17To18,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -4551,6 +4830,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from16To17(migrator, schema);
         return 17;
+      case 17:
+        final schema = Schema18(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from17To18(migrator, schema);
+        return 18;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -4574,6 +4858,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema15 schema) from14To15,
   required Future<void> Function(i1.Migrator m, Schema16 schema) from15To16,
   required Future<void> Function(i1.Migrator m, Schema17 schema) from16To17,
+  required Future<void> Function(i1.Migrator m, Schema18 schema) from17To18,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -4592,5 +4877,6 @@ i1.OnUpgrade stepByStep({
     from14To15: from14To15,
     from15To16: from15To16,
     from16To17: from16To17,
+    from17To18: from17To18,
   ),
 );

@@ -1,27 +1,14 @@
 /// Périodes proposées par les statistiques. Chaque écran n'en montre que
-/// quelques-unes (fiche exercice : 3 mois, 1 an, tout).
+/// quelques-unes (fiche exercice : 3 mois, 1 an, tout). Libellé traduit
+/// (D64) : voir `.label(context)`, l'extension de
+/// `presentation/exercise_stats_labels.dart`.
 enum StatsPeriod {
-  days7('7 j'),
-  days30('30 j'),
-  month1('1 mois'),
-  months3('3 mois'),
-  year1('1 an'),
-  all('Tout');
-
-  const StatsPeriod(this.label);
-
-  /// Libellé court, pour les puces de choix (« 7 j », « 1 an »…).
-  final String label;
-
-  /// Libellé complet, pour un titre de section (« Séries sur 30 jours »).
-  String get longLabel => switch (this) {
-    days7 => '7 jours',
-    days30 => '30 jours',
-    month1 => '1 mois',
-    months3 => '3 mois',
-    year1 => '1 an',
-    all => 'toute la période',
-  };
+  days7,
+  days30,
+  month1,
+  months3,
+  year1,
+  all;
 
   /// Début de la période qui se termine aujourd'hui (à minuit), `null` pour
   /// « Tout ». « 7 j » = aujourd'hui et les 6 jours d'avant (RG-17).

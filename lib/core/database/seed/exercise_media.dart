@@ -2,12 +2,29 @@
 // pour usage commercial en app avec attribution (voir Reglages > A propos).
 // Genere par script ponctuel non versionne : voir docs/ARCHITECTURE.md paragraphe 4.
 
-/// Illustration d'un exercice integre, si RepDB en fournit une.
+import 'exercise_media_3d.dart';
+
+/// Illustration d'un exercice integre : image fixe, et pour les
+/// illustrations 3D (D66) une mini-video en boucle (WebP anime).
 class ExerciseMedia {
-  const ExerciseMedia({this.imageAsset});
+  const ExerciseMedia({
+    this.imageAsset,
+    this.animationAsset,
+    this.animationAspectRatio = 1,
+  });
 
   final String? imageAsset;
+  final String? animationAsset;
+
+  /// Largeur / hauteur de la mini-video : son format suit le mouvement, du
+  /// carre (debout) au 16:9 (allonge), pour remplir le cadre de la fiche.
+  final double animationAspectRatio;
 }
+
+/// Illustration d'un exercice integre : la 3D (D66) si elle existe, sinon le
+/// dessin RepDB, sinon rien (exercices perso, ou sans equivalent).
+ExerciseMedia? exerciseMediaFor(String exerciseId) =>
+    builtIn3dExerciseMedia[exerciseId] ?? builtInExerciseMedia[exerciseId];
 
 /// Illustrations des exercices integres (docs/SPEC.md paragraphe 5.1), par identifiant.
 /// Les exercices perso n'y figurent pas : pas d'image de substitution pour eux.

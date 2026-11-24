@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/settings_button.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../activity/presentation/activity_tab.dart';
 import '../../body/presentation/body_tab.dart';
 import 'muscles_tab.dart';
@@ -12,18 +13,19 @@ class StatsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return DefaultTabController(
       length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Stats'),
+          title: Text(l10n.statsScreenTitle),
           actions: const [SettingsButton()],
-          bottom: const TabBar(
+          bottom: TabBar(
             tabs: [
-              Tab(text: 'Muscles'),
-              Tab(text: 'Séances'),
-              Tab(text: 'Corps'),
-              Tab(text: 'Activité'),
+              Tab(text: l10n.statsMusclesTab),
+              Tab(text: l10n.statsSessionsTab),
+              Tab(text: l10n.statsBodyTab),
+              Tab(text: l10n.statsActivityTab),
             ],
           ),
         ),

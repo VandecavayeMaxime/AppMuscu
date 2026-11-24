@@ -40,7 +40,7 @@ class AppDatabase extends _$AppDatabase {
   /// 2. `dart run build_runner build` puis `dart run drift_dev make-migrations` ;
   /// 3. écrire l'étape `fromXToY` ci-dessous et compléter test/drift/.
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -241,6 +241,24 @@ class AppDatabase extends _$AppDatabase {
       // v17 : photo pour un exercice perso, à la place de l'image générique.
       from16To17: (m, schema) async {
         await m.addColumn(schema.exercises, schema.exercises.photoPath);
+      },
+      // v18 : muscles secondaires d'exercices intégrés corrigés (D67), sans
+      // rien de structurel (Chest-Supported Row : + trapèze milieu/bas).
+      from17To18: (m, schema) async {
+        for (final id in builtInSecondaryMusclesFixedInV18) {
+          await customUpdate(
+            'UPDATE exercises SET secondary_muscles = ? '
+            'WHERE id = ? AND is_custom = 0',
+            variables: [
+              Variable(
+                const BodyPartListConverter().toSql(
+                  builtInSecondaryMuscles[id]!,
+                ),
+              ),
+              Variable(id),
+            ],
+          );
+        }
       },
     ),
     // À chaque ouverture : SQLite n'applique les clés étrangères que si on le demande.

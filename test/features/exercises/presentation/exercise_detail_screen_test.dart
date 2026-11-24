@@ -13,6 +13,23 @@ void main() {
     await tapExercise(tester, name);
   }
 
+  // L'illustration en haut de l'onglet À propos peut être haute (mini-vidéo
+  // 3D carrée, D66) : les réglages en dessous ne sont construits qu'une fois
+  // la liste défilée jusqu'à eux.
+  Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+    await tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<void> openHistory(WidgetTester tester) async {
     await tester.tap(find.text('Historique'));
     await tester.pumpAndSettle();
@@ -30,7 +47,9 @@ void main() {
       );
       expect(find.text('Pectoraux'), findsOneWidget);
       expect(find.text('Barre'), findsOneWidget);
+      await scrollTo(tester, find.textContaining('Allonge-toi sur le banc'));
       expect(find.textContaining('Allonge-toi sur le banc'), findsOneWidget);
+      await scrollTo(tester, find.text('Unité'));
       expect(find.text('Unité'), findsOneWidget);
       expect(find.text('Réglage global'), findsOneWidget);
     });
@@ -65,6 +84,7 @@ void main() {
     testApp('change l’unité et le minuteur de repos', (tester) async {
       await openExercise(tester, 'Bench Press (Barbell)');
 
+      await scrollTo(tester, find.text('lb'));
       await tester.tap(find.text('lb'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Réglage global'));
@@ -154,6 +174,7 @@ void main() {
       },
       (tester) async {
         await openExercise(tester, 'Bench Press (Barbell)');
+        await scrollTo(tester, find.text('lb'));
         await tester.tap(find.text('lb'));
         await tester.pumpAndSettle();
         await openHistory(tester);

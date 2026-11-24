@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/clock_tick.dart';
 import '../../../core/utils/duration_format.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import 'rest_timer_providers.dart';
 
 /// Compteur compact du repos en cours (RT-08) : « ⏱ 1:12 », dans l'en-tête
@@ -22,7 +23,7 @@ class RestCountdown extends ConsumerWidget {
     return ActionChip(
       avatar: const Icon(Icons.timer_outlined, size: 18),
       label: Text(formatDuration(timer.remainingSeconds(now))),
-      tooltip: 'Repos en cours',
+      tooltip: AppLocalizations.of(context)!.restInProgressTooltip,
       onPressed: onTap,
     );
   }

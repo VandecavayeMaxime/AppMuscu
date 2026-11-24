@@ -6,10 +6,13 @@ import '../../../core/platform/health_data.dart';
 import '../../../core/utils/duration_format.dart';
 import '../../../core/utils/weight_format.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../stats/domain/chart_point.dart';
 import '../../stats/domain/stats_period.dart';
+import '../../stats/presentation/exercise_stats_labels.dart';
 import '../../stats/presentation/line_chart.dart';
 import '../domain/activity_summary.dart';
+import 'activity_enum_labels.dart';
 import 'activity_providers.dart';
 
 /// Périodes de la courbe (comme la fiche exercice et l'onglet Corps).
@@ -42,39 +45,40 @@ class _ActivityTabState extends ConsumerState<ActivityTab> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => EmptyState(
             icon: Icons.error_outline,
-            title: 'Impossible de vérifier les autorisations',
+            title: AppLocalizations.of(context)!.permissionCheckErrorTitle,
             message: '$error',
           ),
         );
   }
 
-  Widget _askPermission() => Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      const Expanded(
-        child: EmptyState(
-          icon: Icons.directions_walk,
-          title: 'Accès à tes données de santé',
-          message:
-              'Autorise l\'accès pour voir tes pas, ta distance, tes '
-              'calories et ton sommeil, lus depuis Health Connect ou '
-              'Apple Santé.',
+  Widget _askPermission() {
+    final l10n = AppLocalizations.of(context)!;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Expanded(
+          child: EmptyState(
+            icon: Icons.directions_walk,
+            title: l10n.healthAccessTitle,
+            message: l10n.healthAccessMessage,
+          ),
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.only(bottom: 24),
-        child: FilledButton(
-          onPressed: () async {
-            await ref.read(healthDataProvider).requestPermission();
-            ref.invalidate(activityPermissionProvider);
-          },
-          child: const Text("Autoriser l'accès"),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: FilledButton(
+            onPressed: () async {
+              await ref.read(healthDataProvider).requestPermission();
+              ref.invalidate(activityPermissionProvider);
+            },
+            child: Text(l10n.allowAccessButton),
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   Widget _content() {
+    final l10n = AppLocalizations.of(context)!;
     return ref
         .watch(activityHistoryProvider)
         .when(
@@ -83,13 +87,14 @@ class _ActivityTabState extends ConsumerState<ActivityTab> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => EmptyState(
             icon: Icons.error_outline,
-            title: 'Impossible de charger tes données',
+            title: l10n.activityLoadErrorTitle,
             message: '$error',
           ),
         );
   }
 
   Widget _chart(List<ActivitySummary> summaries) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final start = _period.start(clock.now());
     final chartPoints = [
@@ -110,7 +115,7 @@ class _ActivityTabState extends ConsumerState<ActivityTab> {
             children: [
               for (final metric in ActivityMetric.values)
                 ChoiceChip(
-                  label: Text(metric.label),
+                  label: Text(metric.label(context)),
                   selected: metric == _metric,
                   showCheckmark: false,
                   onSelected: (_) => setState(() => _metric = metric),
@@ -122,9 +127,7 @@ class _ActivityTabState extends ConsumerState<ActivityTab> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(
-            latest == null
-                ? 'Aucune donnée sur cette période.'
-                : _format(latest),
+            latest == null ? l10n.noDataForPeriod : _format(l10n, latest),
             style: theme.textTheme.titleMedium,
           ),
         ),
@@ -142,7 +145,7 @@ class _ActivityTabState extends ConsumerState<ActivityTab> {
             children: [
               for (final period in _periods)
                 ChoiceChip(
-                  label: Text(period.label),
+                  label: Text(period.label(context)),
                   selected: period == _period,
                   showCheckmark: false,
                   onSelected: (_) => setState(() => _period = period),
@@ -160,10 +163,10 @@ class _ActivityTabState extends ConsumerState<ActivityTab> {
     ActivityMetric.sleep => formatMinutes(Duration(minutes: value.round())),
   };
 
-  String _format(double value) => switch (_metric) {
-    ActivityMetric.steps => '${formatNumber(value)} pas',
-    ActivityMetric.distance => '${formatNumber(value / 1000)} km',
-    ActivityMetric.calories => '${formatNumber(value)} kcal',
+  String _format(AppLocalizations l10n, double value) => switch (_metric) {
+    ActivityMetric.steps => l10n.stepsValue(formatNumber(value)),
+    ActivityMetric.distance => l10n.distanceValueKm(formatNumber(value / 1000)),
+    ActivityMetric.calories => l10n.caloriesValueKcal(formatNumber(value)),
     ActivityMetric.sleep => formatMinutes(Duration(minutes: value.round())),
   };
 }

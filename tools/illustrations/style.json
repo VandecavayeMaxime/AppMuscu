@@ -1,0 +1,11 @@
+{
+  "_comment": "Style par défaut des illustrations d'exercices (D66, « version 2 »). Toute clé peut être remplacée dans le JSON passé à render_pack.py.",
+  "grey": [[0, [0.12, 0.12, 0.13]], [0.5, [0.55, 0.55, 0.56]], [1, [0.95, 0.95, 0.96]]],
+  "red": [[0, [0.20, 0.01, 0.0]], [0.45, [0.80, 0.06, 0.01]], [1, [1.0, 0.38, 0.12]]],
+  "keys": {"Muscle_Bulk": 3.0, "Flex_*": 2.0},
+  "subdiv": 1,
+  "lights": [[[45, 0, -70], 4.5, 3], [[70, 0, 50], 0.5, 30], [[100, 0, 160], 3.0, 3]],
+  "world": 0.25,
+  "dist": 1.5,
+  "size": 500
+}

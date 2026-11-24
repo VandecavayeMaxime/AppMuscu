@@ -2,12 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/duration_format.dart';
-import '../../../core/widgets/pro_lock.dart';
 import '../../../core/widgets/section_title.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../rest_timer/presentation/rest_line.dart';
 import '../data/settings_repository.dart';
 import '../domain/app_language.dart';
 import '../domain/app_theme.dart';
+import 'settings_enum_labels.dart';
 
 /// Onglet « Réglages » (ST-01 à ST-04). Chaque changement est enregistré
 /// tout de suite.
@@ -20,6 +21,7 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final repository = ref.read(settingsRepositoryProvider);
     final restSeconds =
         ref.watch(defaultRestSecondsProvider).value ??
@@ -29,39 +31,17 @@ class SettingsScreen extends ConsumerWidget {
     final keepScreenOn = ref.watch(keepScreenOnProvider).value ?? false;
     final theme = ref.watch(appThemeProvider).value ?? AppTheme.system;
     final language = ref.watch(appLanguageProvider).value ?? AppLanguage.fr;
-    final isPro = ref.watch(isProProvider).value ?? false;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Réglages')),
+      appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ListView(
         children: [
-          const SectionTitle('Version Pro'),
+          SectionTitle(l10n.restTimerSectionTitle),
           ListTile(
-            title: const Text('Version Pro'),
-            subtitle: Text(
-              isPro
-                  ? 'Débloquée : modèles, historique et carte musculaire '
-                        'illimités'
-                  : 'Modèles, historique et carte musculaire limités',
-            ),
-            trailing: isPro
-                ? Icon(
-                    Icons.check_circle,
-                    color: Theme.of(context).colorScheme.primary,
-                  )
-                : FilledButton(
-                    onPressed: repository.unlockPro,
-                    child: const Text('Débloquer ($proPrice)'),
-                  ),
-          ),
-          const SectionTitle('Minuteur de repos'),
-          ListTile(
-            title: const Text('Temps de repos par défaut'),
-            subtitle: const Text(
-              'Pour les exercices sans temps de repos propre',
-            ),
+            title: Text(l10n.defaultRestTimeTitle),
+            subtitle: Text(l10n.defaultRestTimeSubtitle),
             trailing: Text(
-              restSeconds == 0 ? 'Sans repos' : formatDuration(restSeconds),
+              restSeconds == 0 ? l10n.noRestLabel : formatDuration(restSeconds),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             onTap: () async {
@@ -75,40 +55,43 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           SwitchListTile(
-            title: const Text('Son'),
-            subtitle: const Text('À la fin du repos'),
+            title: Text(l10n.soundLabel),
+            subtitle: Text(l10n.atRestEndSubtitle),
             value: sound,
             onChanged: repository.setRestSound,
           ),
           SwitchListTile(
-            title: const Text('Vibration'),
-            subtitle: const Text('À la fin du repos'),
+            title: Text(l10n.vibrationLabel),
+            subtitle: Text(l10n.atRestEndSubtitle),
             value: vibration,
             onChanged: repository.setRestVibration,
           ),
-          const SectionTitle('Séance'),
+          SectionTitle(l10n.sessionSectionTitle),
           SwitchListTile(
-            title: const Text("Garder l'écran allumé"),
-            subtitle: const Text("Tant qu'une séance est en cours"),
+            title: Text(l10n.keepScreenOnLabel),
+            subtitle: Text(l10n.keepScreenOnSubtitle),
             value: keepScreenOn,
             onChanged: repository.setKeepScreenOn,
           ),
-          const SectionTitle('Apparence'),
+          SectionTitle(l10n.appearanceSectionTitle),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: SegmentedButton<AppTheme>(
               segments: [
                 for (final value in AppTheme.values)
-                  ButtonSegment(value: value, label: Text(value.label)),
+                  ButtonSegment(
+                    value: value,
+                    label: Text(value.label(context)),
+                  ),
               ],
               selected: {theme},
               onSelectionChanged: (selection) =>
                   repository.setTheme(selection.single),
             ),
           ),
-          // Langue de l'app (D64) : seul l'onglet Séance est déjà traduit
-          // (EN, ES), le reste de l'app reste en français pour l'instant.
-          const SectionTitle('Langue'),
+          // Langue de l'app (D64) : chaque nom reste dans sa propre langue
+          // (« English », « Español »), jamais traduit.
+          SectionTitle(l10n.languageSectionTitle),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: SegmentedButton<AppLanguage>(
@@ -121,10 +104,10 @@ class SettingsScreen extends ConsumerWidget {
                   repository.setLanguage(selection.single),
             ),
           ),
-          const SectionTitle('À propos'),
-          const ListTile(
-            title: Text('Illustrations des exercices'),
-            subtitle: Text('Exercise data by RepDB (repdb.co)'),
+          SectionTitle(l10n.aboutSectionTitle),
+          ListTile(
+            title: Text(l10n.exerciseIllustrationsTitle),
+            subtitle: Text(l10n.exerciseIllustrationsSubtitle),
           ),
         ],
       ),

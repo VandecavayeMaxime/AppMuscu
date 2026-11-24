@@ -1,12 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Minuteur de repos (RT-05, RT-06) : notification programmée à la seconde près.
-         USE_EXACT_ALARM est accordée d'office à partir d'Android 13 ; en dessous,
-         SCHEDULE_EXACT_ALARM (accordée d'office jusqu'à Android 12L). -->
+         USE_EXACT_ALARM retiré (politique Play Store : réservée aux apps
+         d'alarme/agenda) ; SCHEDULE_EXACT_ALARM à la place, sur toutes les
+         versions — accordée d'office jusqu'à Android 12L, à accorder à la
+         main au-delà. Le code se replie déjà sur un repos approximatif si
+         elle n'est pas accordée (rest_notifications.dart). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission
-        android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!-- Onglet Activité (D36) : lecture seule de Health Connect (pas/distance/
          calories/sommeil). ACTIVITY_RECOGNITION est requis par Health Connect
@@ -19,13 +19,17 @@
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
 
-    <!-- Nutrition (D47) : caméra pour scanner un code-barre, réseau pour
-         interroger OpenFoodFacts (seule exception au 100 % hors-ligne). -->
+    <!-- Photo d'un exercice perso (EX-04, EX-05) : facultative, l'app marche
+         très bien sans caméra (tablette, Chromebook...). Sans ce
+         `uses-feature required="false"`, la permission CAMERA exclurait par
+         défaut tous les appareils sans caméra du catalogue compatible du
+         Play Store. -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <application
-        android:label="AppMuscu"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

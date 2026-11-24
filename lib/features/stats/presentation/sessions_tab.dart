@@ -6,10 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/date_format.dart';
 import '../../../core/utils/duration_format.dart';
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/pro_lock.dart';
 import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/undo_snack_bar.dart';
-import '../../settings/data/settings_repository.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../workout/data/workout_repository.dart';
 import '../domain/weekly_sessions.dart';
 import 'session_colors.dart';
@@ -29,14 +28,10 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
   /// Lundi de la semaine touchée ; `null` = la semaine en cours.
   DateTime? _selected;
 
-  /// Au-delà de ces semaines, l'historique est réservé à la version Pro
-  /// (D63) : seules les plus récentes restent visibles sans elle.
-  static const _freeHistoryWeeks = 8;
-
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final templates = ref.watch(templatesByColorProvider).value ?? const [];
-    final isPro = ref.watch(isProProvider).value ?? false;
 
     return ref
         .watch(finishedSessionsProvider)
@@ -44,42 +39,27 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
           skipLoadingOnReload: true,
           data: (sessions) {
             if (sessions.isEmpty) {
-              return const EmptyState(
+              return EmptyState(
                 icon: Icons.bar_chart,
-                title: 'Pas encore de séance',
-                message: 'Tes séances terminées apparaîtront ici, semaine par semaine.',
+                title: l10n.noSessionsYetTitle,
+                message: l10n.noSessionsYetMessage,
               );
             }
             final colors = SessionColors(
               templates,
               others: Theme.of(context).colorScheme.outline,
             );
-            final allWeeks = groupByWeek(sessions, clock.now());
-            final cut = allWeeks.length - _freeHistoryWeeks;
-            final weeks = isPro || cut <= 0 ? allWeeks : allWeeks.sublist(cut);
-            // Pas la peine de proposer Pro si les semaines cachées sont
-            // vides (toujours au moins 12 semaines, même sans séance).
-            final hasMoreHistory =
-                !isPro &&
-                cut > 0 &&
-                allWeeks.sublist(0, cut).any((w) => w.sessions.isNotEmpty);
+            final weeks = groupByWeek(sessions, clock.now());
             final week = weeks.firstWhere(
               (w) => w.monday == _selected,
               orElse: () => weeks.last,
             );
-            return _content(
-              context,
-              colors,
-              weeks,
-              week,
-              sessions,
-              hasMoreHistory,
-            );
+            return _content(context, colors, weeks, week, sessions);
           },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => EmptyState(
             icon: Icons.error_outline,
-            title: 'Impossible de charger les séances',
+            title: l10n.sessionsLoadErrorTitle,
             message: '$error',
           ),
         );
@@ -87,6 +67,7 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
 
   /// Menu de l'appui long sur une séance, ouvert sous le doigt (WO-23).
   Future<void> _showSessionMenu(SessionEntry session, Offset position) async {
+    final l10n = AppLocalizations.of(context)!;
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
     final action = await showMenu<_SessionAction>(
@@ -95,10 +76,10 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
         position & Size.zero,
         Offset.zero & overlay.size,
       ),
-      items: const [
+      items: [
         PopupMenuItem(
           value: _SessionAction.delete,
-          child: Text('Supprimer la séance'),
+          child: Text(l10n.deleteSessionAction),
         ),
       ],
     );
@@ -110,7 +91,7 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
     if (!mounted) return;
     showUndoSnackBar(
       context,
-      message: 'Séance supprimée',
+      message: l10n.sessionDeletedMessage,
       onUndo: () => repository.restoreWorkout(session.id),
     );
   }
@@ -121,8 +102,8 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
     List<WeekSessions> weeks,
     WeekSessions week,
     List<SessionEntry> sessions,
-    bool hasMoreHistory,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
     return ListView(
@@ -131,20 +112,10 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Text(
-            'Séances par semaine',
+            l10n.sessionsPerWeekTitle,
             style: theme.textTheme.titleMedium,
           ),
         ),
-        if (hasMoreHistory)
-          ListTile(
-            leading: Icon(Icons.lock_outline, color: theme.colorScheme.outline),
-            title: const Text('Historique limité aux 8 dernières semaines'),
-            subtitle: const Text('Débloque la version Pro pour tout voir'),
-            trailing: FilledButton(
-              onPressed: () => ref.read(settingsRepositoryProvider).unlockPro(),
-              child: const Text('Débloquer ($proPrice)'),
-            ),
-          ),
         Padding(
           padding: const EdgeInsets.only(right: 12),
           child: WeeklyBarChart(
@@ -161,7 +132,10 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
             spacing: 16,
             runSpacing: 4,
             children: [
-              for (final entry in colors.legend(sessions))
+              for (final entry in colors.legend(
+                sessions,
+                l10n.otherTemplatesLabel,
+              ))
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -178,7 +152,7 @@ class _SessionsTabState extends ConsumerState<SessionsTab> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'Aucune séance cette semaine.',
+              l10n.noSessionThisWeek,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

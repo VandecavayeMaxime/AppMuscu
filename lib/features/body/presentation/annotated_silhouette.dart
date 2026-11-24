@@ -5,6 +5,7 @@ import '../../exercises/domain/exercise_enums.dart';
 import '../../stats/presentation/body_silhouette.dart';
 import '../domain/body_measurement_field.dart';
 import '../domain/body_measurement_stats.dart';
+import 'body_enum_labels.dart';
 
 /// Position (fraction de la hauteur du corps, 0 en haut) et côté de
 /// l'étiquette de chaque tour, tirés des tracés de la carte des muscles
@@ -208,7 +209,9 @@ class _CircumferenceLabel extends StatelessWidget {
     final theme = Theme.of(context);
     final value = this.value;
     final label = Text(
-      value == null ? field.label : '${field.label} ${formatNumber(value)}',
+      value == null
+          ? field.label(context)
+          : '${field.label(context)} ${formatNumber(value)}',
       style: theme.textTheme.labelMedium?.copyWith(
         color: value == null
             ? theme.colorScheme.onSurfaceVariant

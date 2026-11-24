@@ -308,26 +308,6 @@ void main() {
       },
     );
 
-    testApp(
-      'la photo d’un exercice perso est réservée à la version Pro (D63)',
-      setUp: (db) => lockPro(db),
-      (tester) async {
-        await openNewExerciseForm(tester);
-        await tester.enterText(nameField(), 'Exercice test');
-        await choose(tester, 'Groupe musculaire', 'Fessiers');
-        await choose(tester, 'Catégorie', 'Barre');
-
-        await tester.tap(find.text('Prendre une photo'));
-        await tester.pumpAndSettle();
-        expect(find.text('Fonctionnalité Pro'), findsOneWidget);
-        expect(find.text('Changer la photo'), findsNothing);
-
-        await tester.tap(find.textContaining('Débloquer'));
-        await tester.pumpAndSettle();
-        expect(find.text('Changer la photo'), findsOneWidget);
-      },
-    );
-
     testApp('prend une photo en créant un exercice perso, à la place de '
         'l’initiale (EX-04)', (tester) async {
       await openNewExerciseForm(tester);

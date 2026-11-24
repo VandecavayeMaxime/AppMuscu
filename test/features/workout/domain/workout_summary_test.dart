@@ -31,7 +31,7 @@ Exercise _exercise(TrackingType type) => Exercise(
   id: type.name,
   createdAt: _start,
   updatedAt: _start,
-  name: type.label,
+  name: type.name,
   nameNormalized: type.name,
   equipment: Equipment.barbell,
   bodyPart: BodyPart.chest,

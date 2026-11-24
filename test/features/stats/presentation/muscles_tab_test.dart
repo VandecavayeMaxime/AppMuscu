@@ -279,20 +279,4 @@ void main() {
       expect(find.text('Séries par muscle'), findsOneWidget);
     },
   );
-
-  testApp(
-    'sans la version Pro, l’onglet Muscles propose de la débloquer (D63)',
-    setUp: (db) => lockPro(db),
-    (tester) async {
-      await openMuscles(tester);
-
-      expect(find.text('Séries par muscle'), findsNothing);
-      expect(find.text('Carte musculaire — Pro'), findsOneWidget);
-
-      await tester.tap(find.textContaining('Débloquer'));
-      await tester.pumpAndSettle();
-      expect(find.text('Carte musculaire — Pro'), findsNothing);
-      expect(find.text('Pectoraux'), findsOneWidget);
-    },
-  );
 }

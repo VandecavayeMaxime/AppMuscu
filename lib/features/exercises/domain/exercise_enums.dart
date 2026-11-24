@@ -2,23 +2,20 @@
 //
 // ⚠️ Le nom Dart de chaque valeur (`barbell`, `fullBody`…) est ce qui est
 // enregistré en base : ne jamais renommer une valeur existante. Le libellé
-// français, lui, peut changer librement.
+// affiché, lui, est traduit (D64) : voir `.label(context)`, l'extension
+// dans exercise_enum_labels.dart (presentation/) — ces enums restent purs,
+// sans dépendance à Flutter.
 
 /// Matériel utilisé.
 enum Equipment {
-  barbell('Barre'),
-  dumbbell('Haltères'),
-  machine('Machine'),
-  cable('Poulie'),
-  kettlebell('Kettlebell'),
-  bodyweight('Poids du corps'),
-  band('Élastique'),
-  other('Autre');
-
-  const Equipment(this.label);
-
-  /// Libellé affiché à l'utilisateur.
-  final String label;
+  barbell,
+  dumbbell,
+  machine,
+  cable,
+  kettlebell,
+  bodyweight,
+  band,
+  other,
 }
 
 /// Groupe musculaire principal. *Découpage affiné en v6 (D20) : « Dos »,
@@ -27,29 +24,25 @@ enum Equipment {
 /// Pareil en v12 (D29) pour « Trapèzes », devenu haut et milieu/bas ; voir
 /// `from11To12`.*
 enum BodyPart {
-  chest('Pectoraux'),
-  trapeziusUpper('Trapèzes (haut)'),
-  trapeziusLower('Trapèzes (bas)'),
-  lats('Dorsaux'),
-  lowerBack('Lombaires'),
-  shoulders('Épaules'),
-  biceps('Biceps'),
-  triceps('Triceps'),
-  forearms('Avant-bras'),
-  abs('Abdos'),
-  obliques('Obliques'),
-  quads('Quadriceps'),
-  adductors('Adducteurs'),
-  hamstrings('Ischios'),
-  glutes('Fessiers'),
-  calves('Mollets'),
-  fullBody('Corps entier'),
-  cardio('Cardio'),
-  other('Autre');
-
-  const BodyPart(this.label);
-
-  final String label;
+  chest,
+  trapeziusUpper,
+  trapeziusLower,
+  lats,
+  lowerBack,
+  shoulders,
+  biceps,
+  triceps,
+  forearms,
+  abs,
+  obliques,
+  quads,
+  adductors,
+  hamstrings,
+  glutes,
+  calves,
+  fullBody,
+  cardio,
+  other,
 }
 
 /// Groupes musculaires représentés sur la carte des muscles (SA-04), colorés
@@ -97,12 +90,5 @@ enum WeightUnit {
 }
 
 /// Ce qu'on saisit pour chaque série : détermine les colonnes affichées.
-enum TrackingType {
-  weightReps('Poids + reps'),
-  reps('Reps seules'),
-  duration('Durée');
-
-  const TrackingType(this.label);
-
-  final String label;
-}
+/// Libellé affiché : voir `.label(context)` (presentation/exercise_enum_labels.dart).
+enum TrackingType { weightReps, reps, duration }

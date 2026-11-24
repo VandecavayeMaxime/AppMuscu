@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 /// Un élément de la liste de réorganisation.
 typedef ReorderItem = ({Key key, String name});
 
@@ -14,7 +16,7 @@ class ReorderList extends StatelessWidget {
     required this.items,
     required this.onMove,
     required this.onDone,
-    this.hint = 'Glisse les exercices pour changer leur ordre',
+    this.hint,
   });
 
   final List<ReorderItem> items;
@@ -24,11 +26,13 @@ class ReorderList extends StatelessWidget {
 
   final VoidCallback onDone;
 
-  /// Consigne affichée au-dessus de la liste.
-  final String hint;
+  /// Consigne affichée au-dessus de la liste ; par défaut, celle des
+  /// exercices (celle d'un modèle ou de la liste des modèles est différente).
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
     return Column(
@@ -41,13 +45,13 @@ class ReorderList extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    hint,
+                    hint ?? l10n.reorderExercisesHint,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSecondaryContainer,
                     ),
                   ),
                 ),
-                FilledButton(onPressed: onDone, child: const Text('OK')),
+                FilledButton(onPressed: onDone, child: Text(l10n.okAction)),
               ],
             ),
           ),

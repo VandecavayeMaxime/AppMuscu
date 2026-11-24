@@ -13,7 +13,6 @@ import 'package:app_muscu/core/platform/url_opener.dart';
 import 'package:app_muscu/core/utils/clock_tick.dart';
 import 'package:app_muscu/features/exercises/data/exercise_photo_storage.dart';
 import 'package:app_muscu/features/rest_timer/data/rest_notifications.dart';
-import 'package:app_muscu/features/settings/data/settings_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,10 +42,6 @@ void testApp(
     addTearDown(tester.view.reset);
 
     final db = createTestDatabase();
-    // Pro débloquée par défaut : la plupart des tests exercent des
-    // fonctionnalités, pas les verrous (D63). Ceux qui testent les verrous
-    // remettent `is_pro` à faux dans leur propre `setUp`.
-    await SettingsRepository(db).unlockPro();
     await setUp?.call(db);
     await tester.pumpWidget(
       ProviderScope(

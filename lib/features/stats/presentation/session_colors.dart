@@ -35,9 +35,12 @@ class SessionColors {
     return index == null ? others : sessionPalette[index];
   }
 
-  /// Les modèles des [sessions], dans l'ordre des couleurs, puis « Autres »
-  /// s'il y a des séances sans modèle.
-  List<LegendEntry> legend(Iterable<SessionEntry> sessions) {
+  /// Les modèles des [sessions], dans l'ordre des couleurs, puis
+  /// [otherTemplatesLabel] s'il y a des séances sans modèle.
+  List<LegendEntry> legend(
+    Iterable<SessionEntry> sessions,
+    String otherTemplatesLabel,
+  ) {
     final used = {for (final session in sessions) session.templateId};
     return [
       // Une `Map` se parcourt dans l'ordre d'insertion : celui des modèles.
@@ -45,7 +48,7 @@ class SessionColors {
         if (used.contains(id))
           (color: sessionPalette[index], label: _names[id]!),
       if (used.any((id) => !_indexes.containsKey(id)))
-        (color: others, label: 'Autres'),
+        (color: others, label: otherTemplatesLabel),
     ];
   }
 }

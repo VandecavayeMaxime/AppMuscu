@@ -19,6 +19,8 @@ import 'generated/schema_v10.dart' as v10;
 import 'generated/schema_v11.dart' as v11;
 import 'generated/schema_v12.dart' as v12;
 import 'generated/schema_v13.dart' as v13;
+import 'generated/schema_v17.dart' as v17;
+import 'generated/schema_v18.dart' as v18;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -612,6 +614,53 @@ void main() {
         expect(names, contains('Sumo Deadlift'));
         expect(names, contains('Front Squat'));
         expect(names, contains('Dead Bug'));
+      },
+    );
+  });
+
+  test('v17 → v18 : Chest-Supported Row (Machine) gagne le trapèze '
+      'milieu/bas en muscle secondaire (D67)', () async {
+    v17.ExercisesData exercise(
+      String id, {
+      required String name,
+      String secondaryMuscles = 'biceps',
+      int isCustom = 0,
+    }) => v17.ExercisesData(
+      id: id,
+      createdAt: 0,
+      updatedAt: 0,
+      name: name,
+      nameNormalized: name.toLowerCase(),
+      equipment: 'machine',
+      bodyPart: 'lats',
+      trackingType: 'weightReps',
+      weightUnit: 'kg',
+      secondaryMuscles: secondaryMuscles,
+      isCustom: isCustom,
+    );
+    const rowId = '301363f4-72bb-444e-8d4f-d8b88d6335b5';
+    const otherId = 'other-row';
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 17,
+      newVersion: 18,
+      createOld: v17.DatabaseAtV17.new,
+      createNew: v18.DatabaseAtV18.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.exercises, [
+          exercise(rowId, name: 'Chest-Supported Row (Machine)'),
+          // Un exercice perso n'est jamais modifié.
+          exercise(otherId, name: 'Mon rowing', isCustom: 1),
+        ]);
+      },
+      validateItems: (newDb) async {
+        final rows = {
+          for (final row in await newDb.select(newDb.exercises).get())
+            row.id: row,
+        };
+        expect(rows[rowId]!.secondaryMuscles, 'biceps,trapeziusLower');
+        expect(rows[otherId]!.secondaryMuscles, 'biceps');
       },
     );
   });

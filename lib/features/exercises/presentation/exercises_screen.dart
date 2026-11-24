@@ -8,7 +8,9 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/seed/exercise_media.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/settings_button.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../domain/exercise_enums.dart';
+import 'exercise_enum_labels.dart';
 import 'exercise_providers.dart';
 
 /// Onglet « Exercices » : bibliothèque, recherche et filtres (EX-02, EX-03).
@@ -54,6 +56,7 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final filter = ref.watch(exerciseFilterProvider(_mode));
     final filterNotifier = ref.read(exerciseFilterProvider(_mode).notifier);
     final exercises = ref.watch(exerciseListProvider(_mode));
@@ -64,11 +67,11 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
     return Scaffold(
       appBar: ownerPath == null
           ? AppBar(
-              title: const Text('Exercices'),
+              title: Text(l10n.exercisesTab),
               actions: const [SettingsButton()],
             )
           : AppBar(
-              title: const Text('Ajouter des exercices'),
+              title: Text(l10n.addExercisesTitle),
               actions: [
                 TextButton(
                   onPressed: _selected.isEmpty
@@ -76,14 +79,14 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
                       : () => context.pop(_selected),
                   child: Text(
                     _selected.isEmpty
-                        ? 'Ajouter'
-                        : 'Ajouter (${_selected.length})',
+                        ? l10n.addAction
+                        : l10n.addCountAction(_selected.length),
                   ),
                 ),
               ],
             ),
       floatingActionButton: FloatingActionButton(
-        tooltip: 'Nouvel exercice',
+        tooltip: l10n.newExerciseTooltip,
         onPressed: _createExercise,
         child: const Icon(Icons.add),
       ),
@@ -93,12 +96,12 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: SearchBar(
               controller: _searchController,
-              hintText: 'Rechercher un exercice',
+              hintText: l10n.searchExercisePlaceholder,
               leading: const Icon(Icons.search),
               trailing: [
                 if (filter.search.isNotEmpty)
                   IconButton(
-                    tooltip: 'Effacer la recherche',
+                    tooltip: l10n.clearSearchTooltip,
                     icon: const Icon(Icons.clear),
                     onPressed: () {
                       _searchController.clear();
@@ -123,10 +126,10 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
             child: exercises.when(
               skipLoadingOnReload: true,
               data: (list) => list.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       icon: Icons.search_off,
-                      title: 'Aucun exercice trouvé',
-                      message: 'Essaie un autre nom ou retire les filtres.',
+                      title: l10n.noExerciseFoundTitle,
+                      message: l10n.noExerciseFoundMessage,
                     )
                   // Barre verticale toujours visible : la bibliothèque est
                   // grande (83 exercices), pour voir où on en est.
@@ -144,7 +147,7 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => EmptyState(
                 icon: Icons.error_outline,
-                title: 'Impossible de charger les exercices',
+                title: l10n.exercisesLoadErrorTitle,
                 message: '$error',
               ),
             ),
@@ -169,7 +172,7 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
       );
     } else {
       final photoPath = exercise.photoPath;
-      final imageAsset = builtInExerciseMedia[exercise.id]?.imageAsset;
+      final imageAsset = exerciseMediaFor(exercise.id)?.imageAsset;
       final backgroundImage = photoPath != null
           ? FileImage(File(photoPath))
           : imageAsset != null
@@ -188,7 +191,8 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
       leading: leading,
       title: Text(exercise.name),
       subtitle: Text(
-        '${exercise.bodyPart.label} · ${exercise.equipment.label}',
+        '${exercise.bodyPart.label(context)} · '
+        '${exercise.equipment.label(context)}',
       ),
       // Nombre de fois fait (EX-02, WO-04) : dans la bibliothèque comme dans
       // le sélecteur, là où était la case à cocher. Rien n'est affiché pour
@@ -246,23 +250,24 @@ class _FilterButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final filter = ref.watch(exerciseFilterProvider(mode));
     final count = filter.bodyParts.length + filter.equipment.length;
     if (count == 0) {
       return ActionChip(
         avatar: const Icon(Icons.filter_list),
-        label: const Text('Filtres'),
+        label: Text(l10n.filtersLabel),
         onPressed: () => _openFilters(context),
       );
     }
     return InputChip(
       avatar: const Icon(Icons.filter_list),
-      label: Text('Filtres ($count)'),
+      label: Text(l10n.filtersCountLabel(count)),
       selected: true,
       onPressed: () => _openFilters(context),
       onDeleted: () =>
           ref.read(exerciseFilterProvider(mode).notifier).clearFilters(),
-      deleteButtonTooltipMessage: 'Retirer tous les filtres',
+      deleteButtonTooltipMessage: l10n.clearAllFiltersTooltip,
     );
   }
 
@@ -283,6 +288,7 @@ class _FilterSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final filter = ref.watch(exerciseFilterProvider(mode));
     final notifier = ref.read(exerciseFilterProvider(mode).notifier);
     final theme = Theme.of(context);
@@ -312,27 +318,27 @@ class _FilterSheet extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Filtres', style: theme.textTheme.titleMedium),
+              Text(l10n.filtersLabel, style: theme.textTheme.titleMedium),
               TextButton(
                 onPressed: hasFilters ? notifier.clearFilters : null,
-                child: const Text('Tout effacer'),
+                child: Text(l10n.clearAllAction),
               ),
             ],
           ),
-          section('Groupe musculaire', [
+          section(l10n.bodyPartFieldLabel, [
             for (final part in BodyPart.values)
               FilterChip(
                 visualDensity: VisualDensity.compact,
-                label: Text(part.label),
+                label: Text(part.label(context)),
                 selected: filter.bodyParts.contains(part),
                 onSelected: (_) => notifier.toggleBodyPart(part),
               ),
           ]),
-          section('Équipement', [
+          section(l10n.equipmentSectionTitle, [
             for (final value in Equipment.values)
               FilterChip(
                 visualDensity: VisualDensity.compact,
-                label: Text(value.label),
+                label: Text(value.label(context)),
                 selected: filter.equipment.contains(value),
                 onSelected: (_) => notifier.toggleEquipment(value),
               ),

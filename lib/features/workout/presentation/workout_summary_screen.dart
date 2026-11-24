@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/duration_format.dart';
 import '../../../core/utils/weight_format.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../exercises/domain/exercise_enums.dart';
 import '../../templates/data/template_repository.dart';
 import '../../templates/domain/template_changes.dart';
@@ -34,6 +35,7 @@ class WorkoutSummaryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final details = ref.watch(workoutDetailsProvider(workoutId)).value;
     if (details == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -54,7 +56,7 @@ class WorkoutSummaryScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: readOnly,
-        title: Text(readOnly ? 'Séance' : 'Séance terminée'),
+        title: Text(readOnly ? l10n.workoutTab : l10n.finishedWorkoutTitle),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -81,14 +83,20 @@ class WorkoutSummaryScreen extends ConsumerWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              _Stat('Durée', formatDuration(summary.duration.inSeconds)),
-              _Stat('Exercices', '${summary.exerciseCount}'),
+              _Stat(
+                l10n.durationLabel,
+                formatDuration(summary.duration.inSeconds),
+              ),
+              _Stat(l10n.exercisesTab, '${summary.exerciseCount}'),
             ],
           ),
           Row(
             children: [
-              _Stat('Séries', '${summary.setCount}'),
-              _Stat('Volume', '${formatVolume(summary.volumeKg)} kg'),
+              _Stat(l10n.setsLabel, '${summary.setCount}'),
+              _Stat(
+                l10n.metricVolume,
+                l10n.volumeValueKg(formatVolume(summary.volumeKg)),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -103,7 +111,7 @@ class WorkoutSummaryScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(16),
                 child: FilledButton(
                   onPressed: () => context.go('/seance'),
-                  child: const Text('OK'),
+                  child: Text(l10n.okAction),
                 ),
               ),
             ),
@@ -128,6 +136,7 @@ class _UpdateTemplateCard extends ConsumerWidget {
     if (template == null || !workoutDiffersFromTemplate(details, template)) {
       return const SizedBox.shrink();
     }
+    final l10n = AppLocalizations.of(context)!;
     final name = template.template.name;
 
     return Card(
@@ -136,7 +145,7 @@ class _UpdateTemplateCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('La séance diffère du modèle « $name ».'),
+            Text(l10n.templateDiffersMessage(name)),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
@@ -146,10 +155,10 @@ class _UpdateTemplateCard extends ConsumerWidget {
                       .updateFromWorkout(template.template.id, details);
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Modèle « $name » mis à jour')),
+                    SnackBar(content: Text(l10n.templateUpdatedMessage(name))),
                   );
                 },
-                child: const Text('Mettre à jour le modèle'),
+                child: Text(l10n.updateTemplateAction),
               ),
             ),
           ],
@@ -200,6 +209,7 @@ class _ExerciseSummaryCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final exercise = item.exercise;
     final type = exercise.trackingType;
@@ -247,13 +257,15 @@ class _ExerciseSummaryCard extends ConsumerWidget {
                         ),
                       ),
                     ),
-                    Expanded(child: Text(formatSetValue(set, type, unit))),
+                    Expanded(
+                      child: Text(formatSetValue(context, set, type, unit)),
+                    ),
                     if (index == best)
                       Icon(
                         Icons.star,
                         size: 18,
                         color: theme.colorScheme.primary,
-                        semanticLabel: 'Meilleure série',
+                        semanticLabel: l10n.bestSetSemanticLabel,
                       ),
                   ],
                 ),
@@ -262,22 +274,23 @@ class _ExerciseSummaryCard extends ConsumerWidget {
             if (previous == null)
               const SizedBox.shrink() // chargement
             else if (comparison == null)
-              Text('Première fois avec cet exercice', style: secondaryStyle)
+              Text(l10n.firstTimeWithExercise, style: secondaryStyle)
             else ...[
               _ComparisonRow(
-                label: _totalLabel(type),
-                value: _formatTotal(comparison.total, type),
+                label: _totalLabel(l10n, type),
+                value: _formatTotal(l10n, comparison.total, type),
                 trend: comparison.totalTrend,
-                delta: _formatDelta(comparison.totalDelta, type),
+                delta: _formatDelta(l10n, comparison.totalDelta, type),
               ),
               _ComparisonRow(
-                label: 'Meilleure série',
-                value: formatSetValue(comparison.best, type, unit),
+                label: l10n.bestSetSemanticLabel,
+                value: formatSetValue(context, comparison.best, type, unit),
                 trend: comparison.bestTrend,
               ),
               Text(
-                'Dernière fois : '
-                '${formatSetValue(comparison.previousBest, type, unit)}',
+                l10n.lastTimeValueLabel(
+                  formatSetValue(context, comparison.previousBest, type, unit),
+                ),
                 style: secondaryStyle,
               ),
             ],
@@ -288,23 +301,24 @@ class _ExerciseSummaryCard extends ConsumerWidget {
   }
 }
 
-String _totalLabel(TrackingType type) => switch (type) {
-  TrackingType.weightReps => 'Volume',
-  TrackingType.reps => 'Reps au total',
-  TrackingType.duration => 'Durée totale',
+String _totalLabel(AppLocalizations l10n, TrackingType type) => switch (type) {
+  TrackingType.weightReps => l10n.metricVolume,
+  TrackingType.reps => l10n.totalRepsLabel,
+  TrackingType.duration => l10n.totalDurationLabel,
 };
 
-String _formatTotal(double total, TrackingType type) => switch (type) {
-  TrackingType.weightReps => '${formatVolume(total)} kg',
-  TrackingType.reps => '${total.round()} reps',
-  TrackingType.duration => formatDuration(total.round()),
-};
+String _formatTotal(AppLocalizations l10n, double total, TrackingType type) =>
+    switch (type) {
+      TrackingType.weightReps => l10n.volumeValueKg(formatVolume(total)),
+      TrackingType.reps => l10n.repsValueShort('${total.round()}'),
+      TrackingType.duration => formatDuration(total.round()),
+    };
 
 /// Écart avec la dernière fois : « +95 kg », « −3 reps », « = ».
-String _formatDelta(double delta, TrackingType type) {
+String _formatDelta(AppLocalizations l10n, double delta, TrackingType type) {
   if (trendOf(delta, 0) == Trend.same) return '=';
   final sign = delta > 0 ? '+' : '−';
-  return '$sign${_formatTotal(delta.abs(), type)}';
+  return '$sign${_formatTotal(l10n, delta.abs(), type)}';
 }
 
 /// « Volume   1 615 kg   ▲ +95 kg »
@@ -323,18 +337,23 @@ class _ComparisonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final (icon, color, meaning) = switch (trend) {
-      Trend.up => (Icons.arrow_upward, theme.colorScheme.primary, 'En hausse'),
+      Trend.up => (
+        Icons.arrow_upward,
+        theme.colorScheme.primary,
+        l10n.trendUpLabel,
+      ),
       Trend.down => (
         Icons.arrow_downward,
         theme.colorScheme.error,
-        'En baisse',
+        l10n.trendDownLabel,
       ),
       Trend.same => (
         Icons.drag_handle,
         theme.colorScheme.onSurfaceVariant,
-        'Stable',
+        l10n.trendStableLabel,
       ),
     };
     final delta = this.delta;

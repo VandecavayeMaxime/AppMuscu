@@ -156,8 +156,7 @@ void main() {
   );
 
   testApp(
-    'sans la version Pro, l’historique est limité aux 8 dernières semaines '
-    '(D63)',
+    'tout l’historique est visible, même au-delà de 8 semaines',
     setUp: (db) async {
       await addWorkout(
         db,
@@ -171,7 +170,6 @@ void main() {
         day: thisMonday.add(const Duration(hours: 7)),
         sets: [TestSet(80, 8)],
       );
-      await lockPro(db);
     },
     (tester) async {
       final oldMonday = startOfWeek(
@@ -179,18 +177,6 @@ void main() {
       );
 
       await openStats(tester);
-      expect(
-        find.text('Historique limité aux 8 dernières semaines'),
-        findsOneWidget,
-      );
-      expect(find.byKey(ValueKey(oldMonday)), findsNothing);
-
-      await tester.tap(find.textContaining('Débloquer'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Historique limité aux 8 dernières semaines'),
-        findsNothing,
-      );
       await tester.tap(find.byKey(ValueKey(oldMonday)));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(ListTile, 'Ancienne'), findsOneWidget);

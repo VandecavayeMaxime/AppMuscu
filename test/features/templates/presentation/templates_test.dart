@@ -187,19 +187,14 @@ void main() {
     );
 
     testApp(
-      'au-delà de 3 modèles perso, la version Pro est proposée (D63)',
+      'il n’y a pas de limite au nombre de modèles perso',
       setUp: (db) async {
         await addTemplate(db, name: 'Push');
         await addTemplate(db, name: 'Pull');
         await addTemplate(db, name: 'Jambes', exerciseId: squatId);
-        await lockPro(db);
       },
       (tester) async {
         await tapAndSettle(tester, find.text('Nouveau'));
-        expect(find.text('Nouveau modèle'), findsNothing);
-        expect(find.text('Fonctionnalité Pro'), findsOneWidget);
-
-        await tapAndSettle(tester, find.textContaining('Débloquer'));
         expect(find.text('Nouveau modèle'), findsOneWidget);
       },
     );

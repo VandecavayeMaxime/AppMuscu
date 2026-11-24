@@ -9,6 +9,7 @@ import '../../../core/utils/relative_date_format.dart';
 import '../../../core/utils/weight_format.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/section_title.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../exercises/domain/exercise_enums.dart';
 import '../../exercises/presentation/exercise_providers.dart';
 import '../../workout/domain/workout_details.dart';
@@ -16,6 +17,7 @@ import '../../workout/presentation/set_format.dart';
 import '../domain/chart_point.dart';
 import '../domain/exercise_stats.dart';
 import '../domain/stats_period.dart';
+import 'exercise_stats_labels.dart';
 import 'line_chart.dart';
 
 /// Périodes de la courbe (EX-12).
@@ -43,29 +45,29 @@ class _ExerciseStatsTabState extends ConsumerState<ExerciseStatsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return ref
         .watch(exerciseHistoryProvider(widget.exercise.id))
         .when(
           skipLoadingOnReload: true,
           data: (sessions) => sessions.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.insights,
-                  title: 'Pas encore de statistiques',
-                  message:
-                      'Elles apparaîtront après ta première séance avec cet '
-                      'exercice.',
+                  title: l10n.noStatsYetTitle,
+                  message: l10n.noStatsYetMessage,
                 )
               : _content(context, sessions),
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => EmptyState(
             icon: Icons.error_outline,
-            title: 'Impossible de charger les statistiques',
+            title: l10n.exerciseStatsLoadErrorTitle,
             message: '$error',
           ),
         );
   }
 
   Widget _content(BuildContext context, List<ExerciseSession> sessions) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final exercise = widget.exercise;
     final unit = exercise.weightUnit;
@@ -73,7 +75,7 @@ class _ExerciseStatsTabState extends ConsumerState<ExerciseStatsTab> {
 
     final metrics = ExerciseMetric.of(exercise.trackingType);
     final metric = metrics.contains(_metric) ? _metric! : metrics.first;
-    final format = _MetricFormat.of(metric, unit);
+    final format = _MetricFormat.of(metric, unit, l10n);
     final start = _period.start(now);
     final points = [
       for (final point in metricHistory(sessions, metric))
@@ -94,7 +96,7 @@ class _ExerciseStatsTabState extends ConsumerState<ExerciseStatsTab> {
         _Chips(
           values: metrics,
           selected: metric,
-          label: (m) => m.label,
+          label: (m) => m.label(context),
           onSelected: (m) => setState(() {
             _metric = m;
             _selected = null;
@@ -120,7 +122,7 @@ class _ExerciseStatsTabState extends ConsumerState<ExerciseStatsTab> {
                   height: 200,
                   child: Center(
                     child: Text(
-                      'Aucune séance sur cette période.',
+                      l10n.noSessionsForPeriod,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -138,30 +140,30 @@ class _ExerciseStatsTabState extends ConsumerState<ExerciseStatsTab> {
         _Chips(
           values: _periods,
           selected: _period,
-          label: (p) => p.label,
+          label: (p) => p.label(context),
           onSelected: (p) => setState(() {
             _period = p;
             _selected = null;
           }),
         ),
-        const SectionTitle('Records'),
+        SectionTitle(l10n.recordsSectionTitle),
         for (final record in exerciseRecords(sessions, exercise.trackingType))
           _RecordTile(record, exercise),
         if (exercise.trackingType == TrackingType.weightReps) ...[
-          const SectionTitle('Records par nombre de reps'),
+          SectionTitle(l10n.recordsByRepsSectionTitle),
           _RepRecordsTable(repRecords(sessions), unit),
         ],
-        const SectionTitle('Fréquence'),
+        SectionTitle(l10n.frequencySectionTitle),
         ListTile(
-          title: const Text('Séances'),
+          title: Text(l10n.sessionsLabel),
           trailing: Text('${frequency.sessions}'),
         ),
         ListTile(
-          title: const Text('Par semaine'),
-          trailing: Text('${formatNumber(frequency.perWeek)} en moyenne'),
+          title: Text(l10n.perWeekLabel),
+          trailing: Text(l10n.perWeekAverage(formatNumber(frequency.perWeek))),
         ),
         ListTile(
-          title: const Text('Dernière fois'),
+          title: Text(l10n.lastTimeLabel),
           trailing: Text(formatRelativeDay(frequency.last, now)),
         ),
       ],
@@ -178,31 +180,33 @@ class _MetricFormat {
     required this.axis,
   });
 
-  factory _MetricFormat.of(ExerciseMetric metric, WeightUnit unit) =>
-      switch (metric) {
-        ExerciseMetric.oneRepMax || ExerciseMetric.maxWeight => _MetricFormat(
-          toDisplay: unit.fromKg,
-          value: (v) => '${formatNumber(v)} ${unit.label}',
-          axis: formatNumber,
-        ),
-        // Le volume reste en kg, quelle que soit l'unité (RG-01).
-        ExerciseMetric.volume => _MetricFormat(
-          toDisplay: (kg) => kg,
-          value: (v) => '${formatVolume(v)} kg',
-          axis: formatVolume,
-        ),
-        ExerciseMetric.maxReps || ExerciseMetric.totalReps => _MetricFormat(
-          toDisplay: (reps) => reps,
-          value: (v) => '${v.round()} reps',
-          axis: formatNumber,
-        ),
-        ExerciseMetric.maxDuration ||
-        ExerciseMetric.totalDuration => _MetricFormat(
-          toDisplay: (seconds) => seconds,
-          value: (v) => formatDuration(v.round()),
-          axis: (v) => formatDuration(v.round()),
-        ),
-      };
+  factory _MetricFormat.of(
+    ExerciseMetric metric,
+    WeightUnit unit,
+    AppLocalizations l10n,
+  ) => switch (metric) {
+    ExerciseMetric.oneRepMax || ExerciseMetric.maxWeight => _MetricFormat(
+      toDisplay: unit.fromKg,
+      value: (v) => '${formatNumber(v)} ${unit.label}',
+      axis: formatNumber,
+    ),
+    // Le volume reste en kg, quelle que soit l'unité (RG-01).
+    ExerciseMetric.volume => _MetricFormat(
+      toDisplay: (kg) => kg,
+      value: (v) => l10n.volumeValueKg(formatVolume(v)),
+      axis: formatVolume,
+    ),
+    ExerciseMetric.maxReps || ExerciseMetric.totalReps => _MetricFormat(
+      toDisplay: (reps) => reps,
+      value: (v) => l10n.repsValueShort('${v.round()}'),
+      axis: formatNumber,
+    ),
+    ExerciseMetric.maxDuration || ExerciseMetric.totalDuration => _MetricFormat(
+      toDisplay: (seconds) => seconds,
+      value: (v) => formatDuration(v.round()),
+      axis: (v) => formatDuration(v.round()),
+    ),
+  };
 
   final double Function(double) toDisplay;
   final String Function(double) value;
@@ -253,18 +257,21 @@ class _RecordTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final unit = exercise.weightUnit;
     final set = record.set;
     String weight(double kg) => '${formatWeight(kg, unit)} ${unit.label}';
     String setValue(WorkoutSet set) =>
-        formatSetValue(set, exercise.trackingType, unit);
+        formatSetValue(context, set, exercise.trackingType, unit);
 
     final value = switch (record.kind) {
       RecordKind.oneRepMax || RecordKind.maxWeight => weight(record.value),
       RecordKind.bestSetVolume => setValue(set!),
-      RecordKind.sessionVolume => '${formatVolume(record.value)} kg',
+      RecordKind.sessionVolume => l10n.volumeValueKg(
+        formatVolume(record.value),
+      ),
       RecordKind.maxReps ||
-      RecordKind.sessionReps => '${record.value.round()} reps',
+      RecordKind.sessionReps => l10n.repsValueShort('${record.value.round()}'),
       RecordKind.maxDuration ||
       RecordKind.sessionDuration => formatDuration(record.value.round()),
     };
@@ -276,7 +283,7 @@ class _RecordTile extends StatelessWidget {
     };
 
     return ListTile(
-      title: Text(record.kind.label),
+      title: Text(record.kind.label(context)),
       subtitle: Text(detail),
       trailing: Text(value, style: Theme.of(context).textTheme.titleMedium),
     );
@@ -292,6 +299,7 @@ class _RepRecordsTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final header = theme.textTheme.labelMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -312,9 +320,9 @@ class _RepRecordsTable extends StatelessWidget {
         children: [
           TableRow(
             children: [
-              cell('Reps', header),
-              cell('Poids', header),
-              cell('Date', header),
+              cell(l10n.repsColumnHeader, header),
+              cell(l10n.weightColumnHeader, header),
+              cell(l10n.dateColumnHeader, header),
             ],
           ),
           for (final record in records)

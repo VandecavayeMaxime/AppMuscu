@@ -4,15 +4,13 @@
 
 /// Les 4 mesures suivies, chacune avec son historique et son propre
 /// graphique (comme `BodyMeasurementField` pour les mesures du corps).
+/// Libellé traduit (D64) : voir `.label(context)`, l'extension de
+/// `presentation/activity_enum_labels.dart`.
 enum ActivityMetric {
-  steps('Pas'),
-  distance('Distance'),
-  calories('Calories'),
-  sleep('Sommeil');
-
-  const ActivityMetric(this.label);
-
-  final String label;
+  steps,
+  distance,
+  calories,
+  sleep;
 
   /// La valeur de ce champ dans [summary] (pas, mètres, kcal ou minutes), ou
   /// `null` si absente ce jour-là.

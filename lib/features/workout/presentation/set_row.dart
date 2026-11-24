@@ -7,6 +7,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/utils/duration_format.dart';
 import '../../../core/utils/input_parsing.dart';
 import '../../../core/utils/weight_format.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../../exercises/domain/exercise_enums.dart';
 import '../../rest_timer/domain/rest_timer.dart';
 import '../../rest_timer/presentation/rest_timer_providers.dart';
@@ -82,14 +83,17 @@ List<SetField> setFieldsOf(TrackingType type) => switch (type) {
 };
 
 /// Titres des colonnes de saisie selon le type de suivi.
-List<String> inputTitles(Exercise exercise) => [
-  for (final field in setFieldsOf(exercise.trackingType))
-    switch (field) {
-      SetField.weight => exercise.weightUnit.label,
-      SetField.reps => 'Reps',
-      SetField.duration => 'Durée',
-    },
-];
+List<String> inputTitles(BuildContext context, Exercise exercise) {
+  final l10n = AppLocalizations.of(context)!;
+  return [
+    for (final field in setFieldsOf(exercise.trackingType))
+      switch (field) {
+        SetField.weight => exercise.weightUnit.label,
+        SetField.reps => l10n.repsUnit,
+        SetField.duration => l10n.durationColumnHeader,
+      },
+  ];
+}
 
 /// Champ de saisie d'une valeur de série, avec un placeholder grisé
 /// ([hint]). Partagé par la séance et l'éditeur de modèle.
@@ -229,6 +233,7 @@ class _SetRowState extends ConsumerState<SetRow> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final completed = widget.set.completedAt != null;
     final previous = widget.previous;
@@ -297,7 +302,9 @@ class _SetRowState extends ConsumerState<SetRow> {
             },
         ],
         check: IconButton(
-          tooltip: completed ? 'Annuler la validation' : 'Valider la série',
+          tooltip: completed
+              ? l10n.cancelCompletionTooltip
+              : l10n.completeSetTooltip,
           onPressed: _toggleCompleted,
           style: IconButton.styleFrom(
             backgroundColor: completed
@@ -353,12 +360,13 @@ class _SetRowState extends ConsumerState<SetRow> {
     final duration =
         parseDuration(_duration.text) ?? placeholders.durationSeconds;
 
+    final l10n = AppLocalizations.of(context)!;
     final trackingType = widget.exercise.trackingType;
     final missing = switch (trackingType) {
       TrackingType.weightReps when weightKg == null || reps == null =>
-        'Saisis le poids et les reps',
-      TrackingType.reps when reps == null => 'Saisis les reps',
-      TrackingType.duration when duration == null => 'Saisis la durée',
+        l10n.missingWeightAndRepsError,
+      TrackingType.reps when reps == null => l10n.missingRepsError,
+      TrackingType.duration when duration == null => l10n.missingDurationError,
       _ => null,
     };
     if (missing != null) {

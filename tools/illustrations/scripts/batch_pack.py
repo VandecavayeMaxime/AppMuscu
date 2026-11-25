@@ -72,6 +72,12 @@ def main():
         job.update({k: v for k, v in entry.items() if k != "exercises"})
         if mode == "check":
             job.update(out=str(OUT / "unused.png"), check=True)
+            res0 = subprocess.run([BLENDER, "-b", str(BLEND), "--python", str(ROOT / "scripts" / "render_pack.py"),
+                                   "--", json.dumps(dict(job, check=False, check_motion=True))],
+                                  capture_output=True, text=True, encoding="utf8", errors="replace")
+            for line in res0.stdout.splitlines():
+                if line.startswith("MOTION"):
+                    print(line)
             res = subprocess.run([BLENDER, "-b", str(BLEND), "--python", str(ROOT / "scripts" / "render_pack.py"),
                                   "--", json.dumps(job)], capture_output=True, text=True, encoding="utf8", errors="replace")
             for line in (res.stdout + res.stderr).splitlines():

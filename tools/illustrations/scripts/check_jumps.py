@@ -19,7 +19,10 @@ for seq in sorted((ROOT / "out" / "pack").glob("*_seq")):
         continue
     ims = [np.asarray(Image.open(f).convert("RGBA").resize((160, 160)), dtype=np.float32) for f in frames]
     diffs = [float(np.abs(ims[(i + 1) % len(ims)] - ims[i]).mean()) for i in range(len(ims))]
-    med = float(np.median(diffs)) or 1e-6
+    # écart « habituel » : médiane des images où il se passe quelque chose (une vidéo
+    # avec de longues pauses aurait sinon une médiane quasi nulle)
+    moving = [d for d in diffs if d > 0.05] or diffs
+    med = float(np.median(moving)) or 1e-6
     # saut = écart isolé : grand devant l'écart habituel ET devant ses voisins (un
     # mouvement simplement rapide donne plusieurs grands écarts d'affilée)
     n = len(diffs)

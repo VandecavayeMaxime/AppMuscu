@@ -70,6 +70,8 @@ def setup(cfg, action, rig, skel):
         return _pivot_mode(sc, mcfg, col, arm, action, rig, skel)
     if drive.get("follow") == "fly":
         return _fly_mode(sc, mcfg, col, arm, action, rig, skel)
+    if drive.get("follow") == "lever":
+        return _lever_mode(sc, mcfg, col, arm, action, rig, skel)
     ctrl = arm.pose.bones[drive["control"]]
     part = sc.objects[drive["part"]]
     axis = drive.get("axis", 2)
@@ -408,6 +410,9 @@ def _seat_place(sc, mcfg, col, arm, skel, action):
     # l'adapter à la taille du personnage
     k = mcfg.get("scale", 1.0)
     place = Matrix.Translation(target) @ Matrix.Scale(k, 4) @ Matrix.Translation(-Vector((sx, sy, sz)))
+    # pièces réglables (assise…) : décalées dans le repère d'origine avant le placement
+    for name, (dx, dy, dz) in mcfg.get("adjust", {}).items():
+        o = sc.objects[name]; o.location = o.location + Vector((dx, dy, dz))
     root = bpy.data.objects.new("machine_root", None)
     sc.collection.objects.link(root)
     for o in [arm] + [o for o in col.all_objects if o.parent is None and o is not arm]:
@@ -429,6 +434,208 @@ def _mute_arm_fk(rig, action):
             if mch in rig.pose.bones:
                 for c in rig.pose.bones[mch].constraints:
                     c.mute = True
+
+
+def _feet_shift(sc, mcfg, rig, skel, action, start, end):
+    """"feet_shift" = [dx, dy, dz] : pieds déplacés (posés sur un repose-pieds…), jambes
+    en mode cible ; orientation des pieds et direction des genoux de l'animation
+    d'origine. Renvoie la fonction à appeler à chaque image (rien si pas de réglage)."""
+    shift = mcfg.get("feet_shift")
+    if not shift:
+        return lambda f: None
+    shift = Vector(shift)
+    pos, rot, knee = {}, {}, {}
+    for f in range(start, end + 1):
+        sc.frame_set(f)
+        pos[f], rot[f], knee[f] = {}, {}, {}
+        for s, name in (("L", "Left"), ("R", "Right")):
+            pb = rig.pose.bones[f"foot_fk.{s}"]
+            m = rig.matrix_world @ pb.matrix
+            pos[f][s], rot[f][s] = m.translation.copy(), m.to_quaternion()
+            knee[f][s] = skel.matrix_world @ skel.pose.bones[f"{name}LowerLeg"].head
+    for s in ("L", "R"):
+        for fc in _fcurves(action):
+            if any(f'"{b}.{s}"' in fc.data_path for b in ("thigh_parent", "thigh_fk", "shin_fk", "foot_fk")):
+                fc.mute = True
+        rig.pose.bones[f"thigh_parent.{s}"]["IK_FK"] = 0.0
+        rig.pose.bones[f"thigh_parent.{s}"]["pole_vector"] = True
+        for mch in (f"MCH-foot_ik.parent.{s}", f"MCH-thigh_ik_target.parent.{s}"):
+            for c in rig.pose.bones[mch].constraints:
+                c.mute = True
+
+    def fix(f):
+        f = min(max(int(f), start), end)
+        inv = rig.matrix_world.inverted()
+        for s in ("L", "R"):
+            pb = rig.pose.bones[f"foot_ik.{s}"]
+            pb.matrix = inv @ (Matrix.Translation(pos[f][s] + shift) @ rot[f][s].to_matrix().to_4x4())
+            rig.pose.bones[f"thigh_ik_target.{s}"].matrix = Matrix.Translation(
+                inv @ (knee[f][s] + shift * 0.5 + Vector((0, -0.5, 0))))
+    return fix
+
+
+def _grip_hands(sc, rig, skel, drive, side_order, grips, hand_rot_f, pack_axis_f, grip_axes, elbow, fixed=None):
+    """Mains sur des poignées (poing de l'animation, réorienté selon l'axe de la
+    poignée ; paume — pas le poignet — sur la poignée ; coudes orientés).
+    fixed = {côté: matrice 3×3} : orientation imposée (main bloquée sur la poignée).
+    Renvoie l'orientation utilisée pour chaque main."""
+    inv = rig.matrix_world.inverted()
+    mirror_of = drive.get("mirror_hand")
+    done = {}
+    eo, ey, ez = elbow
+    for s, sx in side_order:
+        grip = grips[s]
+        hb = rig.pose.bones[f"hand_ik.{s}"]
+        if fixed:
+            hrot = fixed[s].to_4x4()
+        elif mirror_of and s != mirror_of and mirror_of in done:
+            sym = Matrix.Diagonal((-1, 1, 1))
+            hrot = (sym @ done[mirror_of] @ sym).to_4x4()
+        elif s in pack_axis_f:
+            # axes déjà orientés de façon cohérente sur tout le mouvement (_steady_axes) :
+            # pas de choix de sens image par image (sinon la main pivote d'un demi-tour)
+            new_ax, old_ax = grip_axes[s], pack_axis_f[s]
+            hrot = (old_ax.rotation_difference(new_ax).to_matrix() @ hand_rot_f[s].to_matrix()).to_4x4()
+        else:
+            hrot = hand_rot_f[s].to_matrix().to_4x4()
+        done[s] = hrot.to_3x3()
+        hb.matrix = inv @ (Matrix.Translation(grip) @ hrot)
+        rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(inv @ (grip + Vector((sx * eo, ey, ez))))
+        hand, mid = ("LeftHand", "LeftMiddle1") if s == "L" else ("RightHand", "RightMiddle1")
+        target = grip.copy()
+        for _ in range(2):
+            bpy.context.view_layer.update()
+            palm = (skel.matrix_world @ skel.pose.bones[hand].head + skel.matrix_world @ skel.pose.bones[mid].head) / 2
+            target += grip - palm
+            hb.matrix = inv @ (Matrix.Translation(target) @ hrot)
+    return done
+
+
+def _steady_axes(pack_axis, start, ref_axis):
+    """Sens des axes de poignée du pack rendus continus d'une image à l'autre, et
+    alignés au départ sur l'axe de la nouvelle poignée (ref_axis[s])."""
+    for s in ref_axis:
+        prev = None
+        for f in sorted(pack_axis):
+            if s not in pack_axis[f]:
+                continue
+            a = pack_axis[f][s]
+            if prev is None:
+                if a.dot(ref_axis[s]) < 0:
+                    a = -a
+            elif a.dot(prev) < 0:
+                a = -a
+            pack_axis[f][s] = prev = a
+
+
+def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
+    """Mode « leviers » (chest press…) : les leviers de la machine sont pilotés par
+    son propre contrôle ("stack"), selon l'avancée de la poussée des mains dans
+    l'animation d'origine ; les mains saisissent les poignées (drive.grip : point
+    côté gauche dans le repère d'origine, sur l'objet drive.arms["L"] ; symétrique
+    à droite), qui suivent les leviers."""
+    drive = mcfg["drive"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    place = _seat_place(sc, mcfg, col, arm, skel, action)
+    stack = _stack_driver(arm, mcfg)
+    stack(0.0); bpy.context.view_layer.update()
+    gx, gy, gz = drive["grip"]
+    cx = mcfg["seat"][0]
+    arms = {s: sc.objects[n] for s, n in drive["arms"].items()}
+    gax = Vector(drive.get("grip_axis", (0, 0, 1))).normalized()
+    local, local_ax = {}, {}
+    for s, sgn in (("L", 1), ("R", -1)):
+        p = place @ Vector((cx + sgn * gx, gy, gz))
+        mw_inv = arms[s].matrix_world.inverted()
+        local[s] = mw_inv @ p
+        ax = place.to_3x3() @ Vector((sgn * gax.x, gax.y, gax.z))
+        local_ax[s] = (mw_inv.to_3x3() @ ax).normalized()
+    pack_handles = {s: sc.objects.get(f"{action.name} · {n}") for s, n in drive.get("pack_handles", {}).items()}
+    push, hand_rot, pack_axis = {}, {}, {}
+    for f in range(start, end + 1):
+        sc.frame_set(f)
+        hl = skel.matrix_world @ skel.pose.bones["LeftHand"].head
+        push[f] = -hl.y   # la poussée se fait vers -Y (devant le personnage)
+        hand_rot[f] = {s: (rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix).to_quaternion() for s in ("L", "R")}
+        pack_axis[f] = {}
+        for s, o in pack_handles.items():
+            if o:
+                bb = [Vector(c) for c in o.bound_box]
+                size = [max(c[i] for c in bb) - min(c[i] for c in bb) for i in range(3)]
+                i = size.index(max(size))
+                pack_axis[f][s] = (o.matrix_world.to_3x3() @ Vector([1.0 if j == i else 0.0 for j in range(3)])).normalized()
+    stack_t = _stack_progress(push, start, end)
+    # drive.grip_flip : poing retourné (pouce de l'autre côté de la poignée)
+    flip = -1.0 if drive.get("grip_flip") else 1.0
+    _steady_axes(pack_axis, start, {s: flip * (arms[s].matrix_world.to_3x3() @ local_ax[s]).normalized() for s in arms})
+    feet_fix = _feet_shift(sc, mcfg, rig, skel, action, start, end)
+    _mute_arm_fk(rig, action)
+    order = (("R", -1), ("L", 1)) if drive.get("mirror_hand") == "R" else (("L", 1), ("R", -1))
+
+    reach = mcfg.get("reach")
+    sh_l = skel.pose.bones["LeftUpperArm"]
+
+    def grip_dist(t):
+        stack(t); bpy.context.view_layer.update()
+        return (arms["L"].matrix_world @ local["L"] - skel.matrix_world @ sh_l.head).length
+
+    # course totale réduite pour que la poussée maximale reste à portée des bras :
+    # toute la course est mise à l'échelle (et non bloquée en butée), pour un
+    # mouvement régulier du début à la fin
+    t_max = drive.get("travel", 1.0)
+    if reach and grip_dist(t_max) > reach:
+        lo_t, hi_t = 0.0, t_max
+        for _ in range(16):
+            m_t = (lo_t + hi_t) / 2
+            if grip_dist(m_t) > reach:
+                hi_t = m_t
+            else:
+                lo_t = m_t
+        t_max = lo_t
+    print("LEVIER course", round(t_max, 2))
+    lock = drive.get("lock_hands", True)   # True : bloquée sur la poignée ; "world" : figée
+    lock_rel, lock_world = {}, {}
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        t = stack_t[f] * t_max
+        stack(t)
+        bpy.context.view_layer.update()
+        grips = {s: arms[s].matrix_world @ local[s] for s in arms}
+        axes = {s: (arms[s].matrix_world.to_3x3() @ local_ax[s]).normalized() for s in arms}
+        feet_fix(f)
+        if mcfg.get("debug_grips") and f in (start, (start + end) // 2):
+            print("GRIPS", f, "t", round(t, 2), {s: tuple(round(x, 2) for x in g) for s, g in grips.items()},
+                  "| repères z : Chest", round((skel.matrix_world @ skel.pose.bones["Chest"].head).z, 2),
+                  "UpperChest", round((skel.matrix_world @ skel.pose.bones["UpperChest"].head).z, 2),
+                  "épaule", round((skel.matrix_world @ skel.pose.bones["LeftUpperArm"].head).z, 2))
+        # main bloquée sur la poignée : orientation calculée au début du mouvement dans
+        # le repère du levier, puis seulement entraînée par le levier (le poignet ne
+        # reproduit pas les rotations de l'animation d'origine)
+        fixed = None
+        if lock:
+            if not lock_rel:
+                sc_f = sc.frame_current
+                stack(0.0); bpy.context.view_layer.update()
+                g0 = {s: arms[s].matrix_world @ local[s] for s in arms}
+                a0 = {s: (arms[s].matrix_world.to_3x3() @ local_ax[s]).normalized() for s in arms}
+                done = _grip_hands(sc, rig, skel, drive, order, g0, hand_rot[start], pack_axis[start], a0,
+                                   mcfg.get("elbow", (0.3, 0.2, -0.3)))
+                for s in arms:
+                    lock_rel[s] = arms[s].matrix_world.to_3x3().normalized().inverted() @ done[s]
+                    lock_world[s] = done[s].copy()
+                stack(t); bpy.context.view_layer.update()
+            if lock == "world":
+                # orientation figée dans la scène : le poignet ne tourne pas du tout,
+                # même si la poignée s'incline un peu avec le levier
+                fixed = {s: lock_world[s] for s in arms}
+            else:
+                fixed = {s: arms[s].matrix_world.to_3x3().normalized() @ lock_rel[s] for s in arms}
+        _grip_hands(sc, rig, skel, drive, order, grips, hand_rot[f], pack_axis[f], axes,
+                    mcfg.get("elbow", (0.3, 0.2, -0.3)), fixed)
+
+    recolor(col)
+    return per_frame
 
 
 def _fly_mode(sc, mcfg, col, arm, action, rig, skel):
@@ -468,6 +675,7 @@ def _fly_mode(sc, mcfg, col, arm, action, rig, skel):
         pack_axis[f] = {s: long_axis(o) for s, o in pack_handles.items() if o}
     gax = Vector(drive.get("grip_axis", (0, 0, 1))).normalized()
     grip_axis0 = {"L": gax.copy(), "R": Vector((-gax.x, gax.y, gax.z))}
+    _steady_axes(pack_axis, start, grip_axis0)
     _mute_arm_fk(rig, action)
     inv_arm = arm.matrix_world.inverted()
     eo, ey, ez = mcfg.get("elbow", (0.35, 0.3, -0.2))
@@ -516,9 +724,7 @@ def _fly_mode(sc, mcfg, col, arm, action, rig, skel):
                 # poing : rotation qui amène l'axe de la poignée du pack sur l'axe de la
                 # nouvelle poignée, appliquée à l'orientation de la main de l'animation
                 new_ax = (r.to_3x3() @ grip_axis0[s]).normalized()
-                old_ax = pack_axis[f][s]
-                if old_ax.dot(new_ax) < 0:
-                    new_ax = -new_ax
+                old_ax = pack_axis[f][s]   # sens rendu continu par _steady_axes
                 q = old_ax.rotation_difference(new_ax)
                 hrot = (q.to_matrix() @ hand_rot[f][s].to_matrix()).to_4x4()
             else:

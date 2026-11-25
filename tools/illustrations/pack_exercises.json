@@ -10,7 +10,7 @@
   "Bodyweight_Squat": {"exercises": ["Bodyweight Squat"]},
   "Bulgarian_Split_Squat": {"exercises": ["Bulgarian Split Squat"], "azimuth": -90, "elev": 5, "fix": {"move": {"Station": [0, 0.25, 0]}, "ik_legs": {"R": {"target": [-0.15, 0.48, 0.39], "pitch": 156, "knee": [-0.15, -0.6, 0.1]}}}},
   "Cable_Triceps_Pushdown": {"exercises": ["Tricep Pushdown (Cable)"]},
-  "Chest_Press_Machine": {"exercises": ["Machine Chest Press"]},
+  "Chest_Press_Machine": {"exercises": ["Machine Chest Press"], "machine": {"collection": "chest_press_machine", "armature": "chest_press_armature", "stack": "chest_press_control", "hide": ["Station", "Left machine handle", "Left grip bracket", "Left lever", "Right machine handle", "Right grip bracket", "Right lever"], "seat": [-0.549, 0.44, 0.664], "adjust": {"chest_press_machine_seat": [0, 0, 0.066], "pin_07": [0, 0, 0.066]}, "reach": 0.535, "feet_shift": [0, 0, 0.085], "drive": {"follow": "lever", "arms": {"L": "chest_press_machine_left_arm", "R": "chest_press_machine_right_arm"}, "grip": [0.425, 0.165, 1.2], "grip_axis": [0, 0, 1], "pack_handles": {"L": "Left machine handle", "R": "Right machine handle"}, "mirror_hand": "R", "grip_flip": true, "lock_hands": "world"}}},
   "Dumbbell_Biceps_Curl": {"exercises": ["Bicep Curl (Dumbbell)"]},
   "Dumbbell_Chest_Press": {"exercises": ["Bench Press (Dumbbell)"], "preset": "bench"},
   "Dumbbell_Front_Raise": {"exercises": ["Front Raise (Dumbbell)"]},

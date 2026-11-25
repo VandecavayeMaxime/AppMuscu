@@ -207,6 +207,42 @@ if cfg.get("machine"):
     import machine
     FRAME_HOOKS.append(machine.setup(cfg, action, rig, sc.objects["DEF_Game_Skeleton"]))
 
+if cfg.get("check_motion"):
+    # continuité du mouvement : plus grande rotation / déplacement des mains et des
+    # pieds d'une image à la suivante, sur tout le mouvement (repère les demi-tours)
+    sk = sc.objects["DEF_Game_Skeleton"]
+    s_, e_ = int(action.frame_range[0]), int(action.frame_range[1])
+    prev, worst = None, {}
+    for f in list(range(s_, e_ + 1)) + [s_]:
+        goto(f)
+        cur = {b: sk.matrix_world @ sk.pose.bones[b].matrix for b in ("LeftHand", "RightHand", "LeftFoot", "RightFoot")}
+        if prev:
+            for b, m in cur.items():
+                ang = math.degrees(prev[b].to_quaternion().rotation_difference(m.to_quaternion()).angle)
+                ang = min(ang, 360 - ang)  # 357° = 3° dans l'autre sens
+                dist = (m.translation - prev[b].translation).length * 100
+                w = worst.get(b, (0, 0, 0))
+                if ang > w[0]:
+                    worst[b] = (ang, dist, f)
+        prev = cur
+    for b, (ang, dist, f) in worst.items():
+        print(f"MOTION {b} : rotation max {ang:.0f}° (image {f}, déplacement {dist:.1f} cm)")
+    # rotation totale de chaque main par rapport au début (et d'un éventuel levier)
+    goto(s_)
+    ref = {b: (sk.matrix_world @ sk.pose.bones[b].matrix).to_quaternion() for b in ("LeftHand", "RightHand")}
+    lev = cfg.get("motion_ref")
+    lref = bpy.data.objects[lev].matrix_world.to_3x3().normalized().to_quaternion() if lev else None
+    tot = {b: 0.0 for b in ref}; ltot = 0.0
+    for f in range(s_, e_ + 1, 3):
+        goto(f)
+        for b in ref:
+            a = math.degrees(ref[b].rotation_difference((sk.matrix_world @ sk.pose.bones[b].matrix).to_quaternion()).angle)
+            tot[b] = max(tot[b], min(a, 360 - a))
+        if lev:
+            a = math.degrees(lref.rotation_difference(bpy.data.objects[lev].matrix_world.to_3x3().normalized().to_quaternion()).angle)
+            ltot = max(ltot, min(a, 360 - a))
+    print("MOTION total :", ", ".join(f"{b} {v:.0f}°" for b, v in tot.items()), f"| levier {ltot:.0f}°" if lev else "")
+    sys.exit(0)
 if cfg.get("check") and cfg.get("machine"):
     # vérification chiffrée (collisions, écarts aux cibles), sans rendu
     import check_contacts

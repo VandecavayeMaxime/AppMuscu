@@ -386,6 +386,18 @@ if cfg.get("ortho_top"):
     cam.location = (x_min + width / 2, y_min + width / 2, 6)
     cam.rotation_euler = (0, 0, 0)
     direction = Vector((0, 0, -1)); cam_azimuth = 0
+if cfg.get("focus"):
+    # diagnostic : gros plan sur un os (ex. la main sur la poignée) ;
+    # focus = [os, rayon, [direction de vue x, y, z]]
+    bone, radius, fview = cfg["focus"]
+    goto(cfg.get("frame") or frames[0])
+    target = skel.matrix_world @ skel.pose.bones[bone].head
+    fview = Vector(fview).normalized()
+    cam.location = target + fview * (radius / math.tan(cam.data.angle / 2))
+    direction = target - cam.location
+    cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    sc.render.resolution_x = sc.render.resolution_y = cfg.get("size", 800)
+    cam_azimuth = math.degrees(math.atan2(fview.x, -fview.y))
 
 if not cfg.get("keep_lights"):
     def light(name, rot, e, s):

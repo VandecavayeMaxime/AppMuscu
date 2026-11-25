@@ -62,12 +62,6 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Machine_Row_anim.webp',
     animationAspectRatio: 1.148,
   ),
-  // Close Grip Lat Pulldown
-  '7323de34-2cd7-4f0f-b736-b638276ae075': ExerciseMedia(
-    imageAsset: 'assets/exercises/3d/Neutral_Grip_Lat_Pulldown.webp',
-    animationAsset: 'assets/exercises/3d/Neutral_Grip_Lat_Pulldown_anim.webp',
-    animationAspectRatio: 1.0,
-  ),
   // Crunch
   'dacaab3c-a348-42ac-a10d-3af05c04217e': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Abdominal_Crunch.webp',
@@ -108,6 +102,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   'cf82f953-384a-445e-9a8f-1f7817f299e2': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Incline_Dumbbell_Curl.webp',
     animationAsset: 'assets/exercises/3d/Incline_Dumbbell_Curl_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Lat Pulldown (Cable)
+  '34f65d65-43f7-4514-bbca-53564d21598c': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Neutral_Grip_Lat_Pulldown.webp',
+    animationAsset: 'assets/exercises/3d/Neutral_Grip_Lat_Pulldown_anim.webp',
     animationAspectRatio: 1.0,
   ),
   // Lateral Raise (Dumbbell)
@@ -270,12 +270,6 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   'd5702b62-5375-434d-a0bb-f2c807c0b16a': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Cable_Triceps_Pushdown.webp',
     animationAsset: 'assets/exercises/3d/Cable_Triceps_Pushdown_anim.webp',
-    animationAspectRatio: 1.0,
-  ),
-  // V-Bar Lat Pulldown
-  'caaa25f3-7fec-4461-ae66-98848e9c3c9e': ExerciseMedia(
-    imageAsset: 'assets/exercises/3d/Neutral_Grip_Lat_Pulldown.webp',
-    animationAsset: 'assets/exercises/3d/Neutral_Grip_Lat_Pulldown_anim.webp',
     animationAspectRatio: 1.0,
   ),
 };

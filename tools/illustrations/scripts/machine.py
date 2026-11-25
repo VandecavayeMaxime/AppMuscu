@@ -23,7 +23,7 @@ import math
 import os
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 BLEND = os.path.join("machines", "Gym Equipments Blend", "Gym Equipments.blend")
 
@@ -405,11 +405,14 @@ def _seat_place(sc, mcfg, col, arm, skel, action):
     seatz = mid[(mid[:, 1] > hips.y - 0.15) & (mid[:, 1] < hips.y + 0.15)]
     back_y, glute_z = float(torso[:, 1].max()), float(seatz[:, 2].min())
     sx, sy, sz = mcfg["seat"]
-    target = Vector((0.0, back_y, glute_z)) + Vector(mcfg.get("nudge", (0, 0, 0)))
+    # "seat_ref": "hips" (assise sans dossier) : le point d'assise va sous le bassin
+    ref_y = hips.y if mcfg.get("seat_ref") == "hips" else back_y
+    target = Vector((0.0, ref_y, glute_z)) + Vector(mcfg.get("nudge", (0, 0, 0)))
     # "scale" : machine réduite (ou agrandie) autour de son point d'assise, pour
-    # l'adapter à la taille du personnage
+    # l'adapter à la taille du personnage ; "rot_z" : machine tournée (degrés)
     k = mcfg.get("scale", 1.0)
-    place = Matrix.Translation(target) @ Matrix.Scale(k, 4) @ Matrix.Translation(-Vector((sx, sy, sz)))
+    rz = Matrix.Rotation(math.radians(mcfg.get("rot_z", 0)), 4, "Z")
+    place = Matrix.Translation(target) @ rz @ Matrix.Scale(k, 4) @ Matrix.Translation(-Vector((sx, sy, sz)))
     # pièces réglables (assise…) : décalées dans le repère d'origine avant le placement
     for name, (dx, dy, dz) in mcfg.get("adjust", {}).items():
         o = sc.objects[name]; o.location = o.location + Vector((dx, dy, dz))
@@ -498,17 +501,65 @@ def _grip_hands(sc, rig, skel, drive, side_order, grips, hand_rot_f, pack_axis_f
             hrot = (old_ax.rotation_difference(new_ax).to_matrix() @ hand_rot_f[s].to_matrix()).to_4x4()
         else:
             hrot = hand_rot_f[s].to_matrix().to_4x4()
+        hb.matrix = inv @ (Matrix.Translation(grip) @ hrot)
+        bar = drive.get("bar_grip")
+        if bar and not fixed:
+            # prise en pronation sur une barre : ligne des jointures (index → annulaire)
+            # le long de la barre, annulaire vers l'extérieur, doigts tendus vers
+            # drive.bar_grip (direction monde) ; la paume se place d'elle-même
+            bpy.context.view_layer.update()
+            a, b = _hand_axes(skel, s)
+            out = grip - sum(grips.values(), Vector()) / len(grips)
+            ax = grip_axes[s].normalized()
+            A = ax if ax.dot(out) > 0 else -ax
+            B = Vector(bar) - A * Vector(bar).dot(A)
+            B.normalize()
+            cur = Matrix((a, b, a.cross(b))).transposed()
+            new = Matrix((A, B, A.cross(B))).transposed()
+            hrot = ((new @ cur.transposed()) @ hrot.to_3x3()).to_4x4()
         done[s] = hrot.to_3x3()
         hb.matrix = inv @ (Matrix.Translation(grip) @ hrot)
         rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(inv @ (grip + Vector((sx * eo, ey, ez))))
-        hand, mid = ("LeftHand", "LeftMiddle1") if s == "L" else ("RightHand", "RightMiddle1")
         target = grip.copy()
-        for _ in range(2):
+        for _ in range(3 if bar else 2):
             bpy.context.view_layer.update()
-            palm = (skel.matrix_world @ skel.pose.bones[hand].head + skel.matrix_world @ skel.pose.bones[mid].head) / 2
-            target += grip - palm
+            # barre au creux du poing (bar_grip) ou paume sur la poignée
+            target += grip - (_fist_hole(skel, s, drive.get("bar_depth", 0.03)) if bar else _palm(skel, s))
             hb.matrix = inv @ (Matrix.Translation(target) @ hrot)
     return done
+
+
+def _hand_pts(skel, s):
+    p = "Left" if s == "L" else "Right"
+    mw, pb = skel.matrix_world, skel.pose.bones
+    return p, (lambda n, tail=False: mw @ (pb[p + n].tail if tail else pb[p + n].head))
+
+
+def _palm(skel, s):
+    _, pt = _hand_pts(skel, s)
+    return (pt("Hand") + pt("Middle1")) / 2
+
+
+def _fist_hole(skel, s, depth=0.03):
+    """Barre dans la paume : point à `depth` de l'os de la paume (demi-épaisseur de
+    la main + rayon de la barre), du côté où les doigts se replient."""
+    _, pt = _hand_pts(skel, s)
+    palm = _palm(skel, s)
+    curl = sum((pt("Middle2"), pt("Middle3"), pt("Middle3", True)), Vector()) / 3
+    a, b = _hand_axes(skel, s)
+    n = curl - palm
+    n -= a * n.dot(a) + b * n.dot(b)   # normale à la paume, vers les doigts repliés
+    return palm + n.normalized() * depth
+
+
+def _hand_axes(skel, s):
+    """Repère de la main (monde) : a = ligne des jointures index → annulaire,
+    b = poignet → jointures, orthogonalisé."""
+    _, pt = _hand_pts(skel, s)
+    a = (pt("Ring1") - pt("Index1")).normalized()
+    b = pt("Middle1") - pt("Hand")
+    b = (b - a * b.dot(a)).normalized()
+    return a, b
 
 
 def _steady_axes(pack_axis, start, ref_axis):
@@ -546,6 +597,10 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
     local, local_ax = {}, {}
     for s, sgn in (("L", 1), ("R", -1)):
         p = place @ Vector((cx + sgn * gx, gy, gz))
+        if p.x * (1 if s == "L" else -1) < 0:
+            # machine tournée : la poignée « gauche » du repère d'origine est à droite
+            sgn = -sgn
+            p = place @ Vector((cx + sgn * gx, gy, gz))
         mw_inv = arms[s].matrix_world.inverted()
         local[s] = mw_inv @ p
         ax = place.to_3x3() @ Vector((sgn * gax.x, gax.y, gax.z))
@@ -555,7 +610,8 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
     for f in range(start, end + 1):
         sc.frame_set(f)
         hl = skel.matrix_world @ skel.pose.bones["LeftHand"].head
-        push[f] = -hl.y   # la poussée se fait vers -Y (devant le personnage)
+        # avancée : poussée vers l'avant (-Y), ou descente des mains (tirage vertical)
+        push[f] = -hl.z if drive.get("progress") == "down" else -hl.y
         hand_rot[f] = {s: (rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix).to_quaternion() for s in ("L", "R")}
         pack_axis[f] = {}
         for s, o in pack_handles.items():
@@ -592,19 +648,57 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
             else:
                 lo_t = m_t
         t_max = lo_t
-    print("LEVIER course", round(t_max, 2))
+    t_min = 0.0
+
+    def solve(fn, target_val, lo_t, hi_t):
+        """t (entre lo_t et hi_t) tel que fn(t) ≈ target_val, fn monotone."""
+        f_lo = fn(lo_t)
+        for _ in range(20):
+            m_t = (lo_t + hi_t) / 2
+            if (fn(m_t) - target_val) * (f_lo - target_val) > 0:
+                lo_t, f_lo = m_t, fn(m_t)
+            else:
+                hi_t = m_t
+        return (lo_t + hi_t) / 2
+    if drive.get("start_reach"):
+        # départ : poignée à bout de bras (bras tendus vers elle)
+        t_min = solve(grip_dist, drive["start_reach"], 0.0, 1.0)
+    if drive.get("end_at"):
+        # fin du mouvement : poignée à la hauteur d'un repère du corps (+ décalage)
+        bone, dz = drive["end_at"]
+        zt = (skel.matrix_world @ skel.pose.bones[bone].head).z + dz
+
+        def grip_z(t):
+            stack(t); bpy.context.view_layer.update()
+            return (arms["L"].matrix_world @ local["L"]).z
+        t_max = solve(grip_z, zt, t_min, 1.0)
+    print("LEVIER course", round(t_min, 2), "→", round(t_max, 2))
     lock = drive.get("lock_hands", True)   # True : bloquée sur la poignée ; "world" : figée
     lock_rel, lock_world = {}, {}
 
+    lean = mcfg.get("lean", 0.0)
+    chest_animated = any('"chest"' in fc.data_path for fc in _fcurves(action))
+    chest_base = rig.pose.bones["chest"].rotation_quaternion.copy()
+
     def per_frame(f):
         f = min(max(int(f), start), end)
-        t = stack_t[f] * t_max
+        if lean:
+            # buste incliné en arrière (degrés) depuis le milieu du dos : rotation
+            # ajoutée à celle de l'animation sur le contrôle de la poitrine (sans
+            # cumul d'un appel à l'autre si la poitrine n'est pas animée)
+            pb = rig.pose.bones["chest"]
+            base = pb.rotation_quaternion.copy() if chest_animated else chest_base
+            pb.rotation_quaternion = Quaternion((1, 0, 0), math.radians(lean)) @ base
+            bpy.context.view_layer.update()
+        t = t_min + stack_t[f] * (t_max - t_min)
         stack(t)
         bpy.context.view_layer.update()
         grips = {s: arms[s].matrix_world @ local[s] for s in arms}
         axes = {s: (arms[s].matrix_world.to_3x3() @ local_ax[s]).normalized() for s in arms}
         feet_fix(f)
         if mcfg.get("debug_grips") and f in (start, (start + end) // 2):
+            print("TÊTE", f, "tête y", round((skel.matrix_world @ skel.pose.bones["Head"].head).y, 2),
+                  "haut poitrine y", round((skel.matrix_world @ skel.pose.bones["UpperChest"].head).y, 2))
             print("GRIPS", f, "t", round(t, 2), {s: tuple(round(x, 2) for x in g) for s, g in grips.items()},
                   "| repères z : Chest", round((skel.matrix_world @ skel.pose.bones["Chest"].head).z, 2),
                   "UpperChest", round((skel.matrix_world @ skel.pose.bones["UpperChest"].head).z, 2),
@@ -616,7 +710,7 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
         if lock:
             if not lock_rel:
                 sc_f = sc.frame_current
-                stack(0.0); bpy.context.view_layer.update()
+                stack(t_min); bpy.context.view_layer.update()
                 g0 = {s: arms[s].matrix_world @ local[s] for s in arms}
                 a0 = {s: (arms[s].matrix_world.to_3x3() @ local_ax[s]).normalized() for s in arms}
                 done = _grip_hands(sc, rig, skel, drive, order, g0, hand_rot[start], pack_axis[start], a0,

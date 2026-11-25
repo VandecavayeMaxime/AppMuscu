@@ -21,7 +21,7 @@
   "Hip_Thrust": {"exercises": ["Hip Thrust (Barbell)"], "preset": "profile"},
   "Incline_Barbell_Press": {"exercises": ["Incline Bench Press (Barbell)"], "preset": "bench"},
   "Incline_Dumbbell_Curl": {"exercises": ["Incline Dumbbell Curl"]},
-  "Leg_Extension": {"exercises": ["Leg Extension"]},
+  "Leg_Extension": {"exercises": ["Leg Extension"], "machine": {"collection": "leg_extension_machine", "armature": "leg_extension_machine_armature", "rot_z": 0, "hide": ["Station", "Ankle roller", "Roller lever", "Roller spindle"], "body": {"knee_tilt": -11}, "adjust": {"leg_extension_machine_back": [0, -0.11, 0]}, "drive": {"bone": "rotator", "part": "leg_extension_machine_curl_attachment", "follow": "pivot", "ahead": -15, "raise": 0.09}}},
   "Leg_Press": {"exercises": ["Leg Press"], "machine": {"collection": "leg_press_machine", "armature": "leg_press_machine_armature", "rot_z": 180, "at": [0, -0.42, 0], "hide": ["Station", "Footplate"], "body": {"hips_to": [0.40, 0.22], "torso_angle": 35}, "hands": {"grip": [0.37, 0.07, 0.34], "elbow": [0.5, 0.25, 0.3]}, "drive": {"control": "leg_press_control", "axis": 2, "bone": "foot", "part": "leg_press_machine_foot_support", "rest": 0.25, "reach": 0.46, "follow": "feet"}}},
   "Leg_Press_Calf_Raise": {"exercises": ["Leg Press Calf Raise"]},
   "Lying_French_Press": {"exercises": ["Skull Crusher (Barbell)"], "preset": "bench"},

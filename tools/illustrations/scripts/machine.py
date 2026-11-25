@@ -66,6 +66,8 @@ def setup(cfg, action, rig, skel):
             o.hide_render = True; o.hide_viewport = True
 
     drive = mcfg["drive"]
+    if drive.get("follow") == "pivot":
+        return _pivot_mode(sc, mcfg, col, arm, action, rig, skel)
     ctrl = arm.pose.bones[drive["control"]]
     part = sc.objects[drive["part"]]
     axis = drive.get("axis", 2)
@@ -309,6 +311,112 @@ def setup(cfg, action, rig, skel):
                        for n in ("Hips", "Spine", "Chest", "UpperChest", "Neck", "Head")})
     print("MACHINE", mcfg["collection"], "rail", tuple(round(x, 2) for x in rail_w), "course",
           round(max(travel.values()) - min(travel.values()), 2), "m")
+    return per_frame
+
+
+def _pivot_mode(sc, mcfg, col, arm, action, rig, skel):
+    """Mode « bras pivotant » (leg extension, leg curl…) : l'axe de rotation de la
+    machine (os drive.bone) est placé sur le genou du personnage ; à chaque image,
+    le bras tourne d'autant que le tibia de l'animation d'origine, rouleau posé
+    contre la jambe (drive.ahead : avance angulaire du rouleau, en degrés).
+    Pièces réglables (dossier…) : "adjust" = {objet: [dx, dy, dz]} dans le repère
+    d'origine de la machine."""
+    drive = mcfg["drive"]
+    pb = arm.pose.bones[drive["bone"]]
+    for c in pb.constraints:
+        if c.type == "ACTION":
+            c.mute = True
+    # pièces mobiles pilotées par le même contrôle (poids, câbles…) : laissées au repos
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    side = mcfg.get("knee_side", "Left")
+
+    def knee_ankle(f):
+        sc.frame_set(f)
+        k = skel.matrix_world @ skel.pose.bones[f"{side}LowerLeg"].head
+        a = skel.matrix_world @ skel.pose.bones[f"{side}Foot"].head
+        return k, a
+
+    k0, _ = knee_ankle(start)
+    tilt = mcfg.get("body", {}).get("knee_tilt", 0.0)
+    if tilt:
+        # corps basculé autour de l'axe des genoux (négatif : bassin vers le bas, buste en arrière),
+        # pour poser les fesses sur une assise plus basse que l'axe de la machine
+        knee_axis = Vector((0.0, k0.y, k0.z))
+        rig.matrix_world = (Matrix.Translation(knee_axis) @ Matrix.Rotation(math.radians(tilt), 4, "X")
+                            @ Matrix.Translation(-knee_axis)) @ rig.matrix_world
+        bpy.context.view_layer.update()
+        k0, _ = knee_ankle(start)
+    # repères d'origine de la machine : axe (tête de l'os), plan médian (centre de la pièce mobile)
+    bpy.context.view_layer.update()
+    pivot_m = arm.matrix_world @ pb.bone.head_local
+    part = sc.objects[drive["part"]]
+    centre_x = _centre(part).x
+    for name, (dx, dy, dz) in mcfg.get("adjust", {}).items():
+        o = sc.objects[name]; o.location = o.location + Vector((dx, dy, dz))
+    ref = Vector((centre_x, pivot_m.y, pivot_m.z))
+    target = Vector((0.0, k0.y, k0.z)) + Vector(mcfg.get("nudge", (0, 0, 0)))
+    rot = Matrix.Rotation(math.radians(mcfg.get("rot_z", 0)), 4, "Z")
+    place = Matrix.Translation(target) @ rot @ Matrix.Translation(-ref)
+    root = bpy.data.objects.new("machine_root", None)
+    sc.collection.objects.link(root)
+    for o in [arm] + [o for o in col.all_objects if o.parent is None and o is not arm]:
+        o.parent = root
+    root.matrix_world = place
+    bpy.context.view_layer.update()
+
+    pivot_w = arm.matrix_world @ pb.bone.head_local
+    rest_w = arm.matrix_world @ pb.bone.matrix_local
+    if drive.get("raise"):
+        # rouleau remonté le long du bras, vers l'axe (réglage de longueur de la machine)
+        to_axis = pivot_w - _centre(part); to_axis.x = 0; to_axis.normalize()
+        part.matrix_world = Matrix.Translation(to_axis * drive["raise"]) @ part.matrix_world
+        bpy.context.view_layer.update()
+    pad_dir0 = (_centre(part) - pivot_w); pad_dir0.x = 0
+    ang_pad0 = math.atan2(pad_dir0.z, pad_dir0.y)
+    ahead = math.radians(drive.get("ahead", 0.0))
+    inv_arm = arm.matrix_world.inverted()
+
+    shin = {}
+    for f in range(start, end + 1):
+        k, a = knee_ankle(f)
+        v = a - k; v.x = 0
+        shin[f] = math.atan2(v.z, v.y)
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        d = shin[f] + ahead - ang_pad0
+        r = Matrix.Translation(pivot_w) @ Matrix.Rotation(d, 4, "X") @ Matrix.Translation(-pivot_w)
+        pb.matrix = inv_arm @ r @ rest_w
+
+    recolor(col)
+    if mcfg.get("debug_gaps"):
+        # écarts corps ↔ assise (vertical) et corps ↔ dossier (horizontal), bande |x| < 0,15 m
+        from mathutils.bvhtree import BVHTree
+        per_frame(start); bpy.context.view_layer.update()
+        dg = bpy.context.evaluated_depsgraph_get()
+        bev = sc.objects["Basemesh"].evaluated_get(dg)
+        bp = [bev.matrix_world @ v.co for v in bev.data.vertices]
+        bp = [p for p in bp if abs(p.x) < 0.15]
+        trees = [BVHTree.FromObject(o, dg) for o in col.all_objects if o.type == "MESH" and not o.hide_render]
+        mats = [o.matrix_world.copy() for o in col.all_objects if o.type == "MESH" and not o.hide_render]
+
+        def ray(origin, direction):
+            best = None
+            for t, m in zip(trees, mats):
+                inv = m.inverted()
+                h = t.ray_cast(inv @ origin, (inv.to_3x3() @ direction).normalized())
+                if h[0] is not None:
+                    d = (m @ h[0] - origin).length
+                    best = d if best is None else min(best, d)
+            return best
+        under = [p for p in bp if -0.25 < p.y < 0.25 and p.z < 0.7]
+        low = min(under, key=lambda p: p.z)
+        print("ÉCART assise", round((ray(low, Vector((0, 0, -1))) or -1) * 100, 1), "cm sous", tuple(round(x, 2) for x in low))
+        back = [p for p in bp if 0.75 < p.z < 1.0]
+        rear = max(back, key=lambda p: p.y)
+        print("ÉCART dossier", round((ray(rear, Vector((0, 1, 0))) or -1) * 100, 1), "cm derrière", tuple(round(x, 2) for x in rear))
+    print("PIVOT", "axe", tuple(round(x, 2) for x in pivot_w), "genou", tuple(round(x, 2) for x in k0),
+          "tibia de", round(math.degrees(min(shin.values())), 0), "à", round(math.degrees(max(shin.values())), 0), "°")
     return per_frame
 
 

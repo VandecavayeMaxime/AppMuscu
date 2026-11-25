@@ -17,7 +17,7 @@
   "Dumbbell_Lateral_Raise": {"exercises": ["Lateral Raise (Dumbbell)"]},
   "Forearm_Plank": {"exercises": ["Plank"]},
   "Forward_Lunge": {"exercises": ["Lunge"]},
-  "Hack_Squat": {"exercises": ["Hack Squat"]},
+  "Hack_Squat": {"exercises": ["Hack Squat"], "machine": {"collection": "hack_squat_machine", "armature": "hack_squat_machine_armature", "rot_z": 0, "at": [0, 0.3, 0], "hide": ["Station", "Guided carriage"], "body": {"hips_to": [0.115, 1.119], "torso_angle": 40}, "feet": {"plate": "hack_squat_machine_foot_support", "side": 0.16, "lift": 0.12}, "hands": {"grip": {"part": "hack_squat_machine_back_slider", "min_x": 0.5, "inset": 0.2}, "elbow_up": 0.15, "elbow_down": 0.4, "elbow_out": 0.35}, "drive": {"control": "hack_squat_control", "axis": 1, "bone": "back_slider", "part": "hack_squat_machine_back_slider", "rest": 0.0, "follow": "body", "depth": 1.3}}},
   "Hip_Thrust": {"exercises": ["Hip Thrust (Barbell)"], "preset": "profile"},
   "Incline_Barbell_Press": {"exercises": ["Incline Bench Press (Barbell)"], "preset": "bench"},
   "Incline_Dumbbell_Curl": {"exercises": ["Incline Dumbbell Curl"]},

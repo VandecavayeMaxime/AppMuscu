@@ -207,6 +207,13 @@ if cfg.get("machine"):
     import machine
     FRAME_HOOKS.append(machine.setup(cfg, action, rig, sc.objects["DEF_Game_Skeleton"]))
 
+if cfg.get("check") and cfg.get("machine"):
+    # vérification chiffrée (collisions, écarts aux cibles), sans rendu
+    import check_contacts
+    s_, e_ = int(action.frame_range[0]), int(action.frame_range[1])
+    check_contacts.run(sc, body, rig, bpy.data.collections[cfg["machine"]["collection"]],
+                       [s_, (s_ + e_) // 4, (s_ + e_) // 2], goto)
+    sys.exit(0)
 if cfg.get("hide_body"):  # diagnostic : la machine seule
     body.hide_render = True
     for o in sc.objects:
@@ -332,6 +339,8 @@ if cfg.get("ortho"):
     cam.location = (5, y_min + width / 2, z_min + width / 2)
     cam.rotation_euler = (math.radians(90), 0, math.radians(90))
     direction = Vector((-1, 0, 0)); cam_azimuth = 90
+    if "cut_x" in cfg:  # coupe : on ne voit que ce qui est en deçà du plan x = cut_x
+        cam.data.clip_start = 5 - cfg["cut_x"]
 
 if not cfg.get("keep_lights"):
     def light(name, rot, e, s):

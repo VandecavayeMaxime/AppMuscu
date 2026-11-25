@@ -129,9 +129,11 @@ def setup(cfg, action, rig, skel):
         area, acc = by_plane.get(key, (0.0, Vector()))
         a = poly.area
         by_plane[key] = (area + a, acc + c * a)
-    area, acc = max(by_plane.values(), key=lambda t: t[0])
-    plate0_w = acc / area                  # centre de la plaque, pièce à d = 0
-    print("PLAQUE", tuple(round(x, 2) for x in plate0_w), "surface", round(area, 3), "m²")
+    if by_plane:
+        area, acc = max(by_plane.values(), key=lambda t: t[0])
+        plate0_w = acc / area              # centre de la plaque, pièce à d = 0
+    else:                                  # pas de face tournée vers le personnage (chariot de dos…)
+        plate0_w = _centre(part)
 
     # personnage déplacé pour s'asseoir sur la nouvelle machine : "body" = {"offset":
     # [dx, dy, dz] (m), "rot_x": degrés, basculement autour du bassin (négatif = buste en arrière)}
@@ -225,7 +227,7 @@ def setup(cfg, action, rig, skel):
     # chaque côté (±x) de ce point, bras en mode cible (sinon elles pendent dans le
     # vide là où le pack plaçait les poignées de sa machine simplifiée)
     hands = mcfg.get("hands")
-    if hands:
+    if hands and drive.get("follow") != "body":  # mode « corps qui suit le rail » : mains gérées à chaque image
         for side in ("L", "R"):
             for fc in _fcurves(action):
                 if any(f'"{b}.{side}"' in fc.data_path for b in ("upper_arm_parent", "upper_arm_fk", "forearm_fk", "hand_fk")):
@@ -254,6 +256,10 @@ def setup(cfg, action, rig, skel):
                 ex, edy, edz = hands["elbow"]
                 pole = rig.pose.bones[f"upper_arm_ik_target.{side}"]
                 pole.matrix = Matrix.Translation(inv @ (target + Vector((sx * ex, edy, edz))))
+    if drive.get("follow") == "body":
+        recolor(col)
+        return _follow_body(sc, mcfg, action, rig, skel, rail_w, slide, start, end)
+
     # orientation du pied : semelle contre le plateau, orteils vers le haut du plateau
     t1, s1 = up_plate, rail_w
     x1 = t1.cross(s1)
@@ -271,7 +277,7 @@ def setup(cfg, action, rig, skel):
                 pb = rig.pose.bones[f"foot_ik.{side}"]
                 rest = pb.bone.matrix_local.to_quaternion().to_matrix().to_4x4()
                 pos = ankle + Vector((sx * drive.get("side", 0.16), 0, 0))
-                pb.matrix = Matrix.Translation(inv @ pos) @ foot_rot @ rest
+                pb.matrix = inv @ (Matrix.Translation(pos) @ foot_rot @ rest)  # orientation voulue dans la scène
                 pole = rig.pose.bones[f"thigh_ik_target.{side}"]
                 pole.matrix = Matrix.Translation(inv @ Vector((sx * 0.25, ankle.y + rail_w.y * 0.2, drive.get("knee", 1.6))))
 
@@ -303,6 +309,201 @@ def setup(cfg, action, rig, skel):
                        for n in ("Hips", "Spine", "Chest", "UpperChest", "Neck", "Head")})
     print("MACHINE", mcfg["collection"], "rail", tuple(round(x, 2) for x in rail_w), "course",
           round(max(travel.values()) - min(travel.values()), 2), "m")
+    return per_frame
+
+
+def _follow_body(sc, mcfg, action, rig, skel, rail_w, slide, start, end):
+    """Mode « le corps suit le rail » (hack squat…) : pieds fixes sur la plateforme,
+    corps porté par le chariot. À chaque image, le chariot descend le long du rail
+    d'autant qu'il faut pour garder la distance bassin ↔ cheville de l'animation
+    d'origine (donc la même flexion des genoux)."""
+    drive = mcfg["drive"]
+    feet = mcfg["feet"]
+    # pose de départ (personnage déjà calé par body.hips_to / torso_angle)
+    m0 = rig.matrix_world.copy()
+    hip_pts, dist = {}, {}
+    hand_rot = {}  # orientation des mains dans l'animation d'origine (poing fermé sur une poignée)
+    for f in range(start, end + 1):
+        sc.frame_set(f)
+        hand_rot[f] = {s: (rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix).to_quaternion() for s in ("L", "R")}
+        hp = skel.matrix_world @ skel.pose.bones["Hips"].head
+        hj = skel.matrix_world @ skel.pose.bones["LeftUpperLeg"].head
+        an = skel.matrix_world @ skel.pose.bones["LeftFoot"].head
+        hip_pts[f] = hp
+        dist[f] = (Vector((0, hj.y, hj.z)) - Vector((0, an.y, an.z))).length
+    # drive.depth > 1 : descente plus profonde que l'animation d'origine (le
+    # raccourcissement bassin ↔ cheville est multiplié par ce facteur)
+    k = drive.get("depth", 1.0)
+    if k != 1.0:
+        d_top = dist[start]
+        dist = {f: d_top - k * (d_top - v) for f, v in dist.items()}
+    sc.frame_set(start)
+    hj0 = skel.matrix_world @ skel.pose.bones["LeftUpperLeg"].head
+    hj0 = Vector((0, hj0.y, hj0.z))
+    if "plate" in feet:
+        # plateforme mesurée : plus grande face de la pièce tournée vers le bassin
+        o = sc.objects[feet["plate"]]
+        ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        mw = ev.matrix_world; nm = mw.to_3x3().inverted().transposed()
+        best = None
+        for poly in ev.data.polygons:
+            c = mw @ poly.center; n = (nm @ poly.normal).normalized()
+            if n.dot((hj0 - c).normalized()) > 0.3 and abs(n.x) < 0.3:
+                if best is None or poly.area > best[0]:
+                    best = (poly.area, c, n)
+        _, centre, normal = best
+        feet = dict(feet, normal=tuple(normal))
+        v = Vector((0, -1, 0))
+        toes_dir = (v - normal * v.dot(normal)).normalized()
+        a = centre + normal * feet.get("lift", 0.075) - toes_dir * feet.get("back", 0.03)
+        feet["ankle"] = (a.y, a.z)
+        print("PLATEFORME centre", tuple(round(x, 2) for x in centre), "normale", tuple(round(x, 2) for x in normal),
+              "cheville", tuple(round(x, 2) for x in a))
+    ankle = Vector((0, feet["ankle"][0], feet["ankle"][1]))
+
+    def along(f):
+        """Position du chariot (m le long du rail) qui donne la bonne distance."""
+        D = hj0 - ankle
+        b = D.dot(rail_w); c = D.length_squared - dist[f] ** 2
+        return -b - math.sqrt(max(b * b - c, 0.0))  # côté haut du rail (loin des pieds)
+
+    d_at = {f: along(f) for f in hip_pts}
+
+    # jambes et bras en mode cible, détachés du tronc
+    for side in ("L", "R"):
+        for fc in _fcurves(action):
+            if any(f'"{b}.{side}"' in fc.data_path for b in ("thigh_parent", "thigh_fk", "shin_fk", "foot_fk")):
+                fc.mute = True
+        rig.pose.bones[f"thigh_parent.{side}"]["IK_FK"] = 0.0
+        rig.pose.bones[f"thigh_parent.{side}"]["pole_vector"] = True
+        for mch in (f"MCH-foot_ik.parent.{side}", f"MCH-thigh_ik_target.parent.{side}"):
+            for c in rig.pose.bones[mch].constraints:
+                c.mute = True
+    hands = mcfg.get("hands")
+    if hands:
+        for side in ("L", "R"):
+            for fc in _fcurves(action):
+                if any(f'"{b}.{side}"' in fc.data_path for b in ("upper_arm_parent", "upper_arm_fk", "forearm_fk", "hand_fk")):
+                    fc.mute = True
+            rig.pose.bones[f"upper_arm_parent.{side}"]["IK_FK"] = 0.0
+            for mch in (f"MCH-hand_ik.parent.{side}", f"MCH-upper_arm_ik_target.parent.{side}"):
+                if mch in rig.pose.bones:
+                    for c in rig.pose.bones[mch].constraints:
+                        c.mute = True
+
+    # semelles à plat sur la plateforme (plan de normale "normal", orteils vers -Y)
+    n = Vector(feet.get("normal", (0, 0, 1))).normalized()
+    v = Vector((0, -1, 0))
+    toes = (v - n * v.dot(n)).normalized()   # direction « vers l'avant » projetée sur la plateforme
+    x1 = toes.cross(-n)
+    target_basis = Matrix((x1, toes, -n)).transposed()
+    rest_basis = Matrix((Vector((1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, -1)))).transposed()
+    foot_rot = (target_basis @ rest_basis.inverted()).to_4x4()
+    away = Vector((0, -rail_w.z, rail_w.y))  # perpendiculaire au rail, côté opposé au dossier
+    if away.z < 0:
+        away = -away
+
+    # poignées : "grip": {"part": objet, "min_x": m} → centre des sommets de la pièce
+    # qui dépassent sur le côté (|x| > min_x), mesuré sur le maillage, chariot à d = 0
+    grip0 = {}
+    if hands and isinstance(hands.get("grip"), dict):
+        slide(0.0); bpy.context.view_layer.update()
+        g = hands["grip"]
+        for side, sx in (("L", 1), ("R", -1)):
+            # une pièce par côté ("part_L"/"part_R"), ou une seule pièce ("part")
+            o = sc.objects[g.get(f"part_{side}", g.get("part"))]
+            ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            pts = [ev.matrix_world @ v.co for v in ev.data.vertices]
+            if "top" in g:   # extrémité haute de la pièce (bout d'une barre)
+                ztop = max(p.z for p in pts)
+                pts = [p for p in pts if p.z > ztop - g["top"]]
+            else:            # partie qui dépasse sur le côté
+                pts = [p for p in pts if p.x * sx > g["min_x"]]
+            # on saisit la barre un peu vers l'intérieur, pas tout au bout
+            g_pt = sum(pts, Vector()) / len(pts)
+            g_pt.x -= sx * g.get("inset", 0.0)
+            grip0[side] = g_pt
+            print("POIGNÉE", side, tuple(round(x, 2) for x in grip0[side]), len(pts), "sommets")
+    elif hands:
+        gx, gy, gz = hands["grip"]
+        grip0 = {"L": Vector((gx, gy, gz)), "R": Vector((-gx, gy, gz))}
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        d = d_at[f]               # position du bassin le long du rail (m, positif en descendant)
+        slide(d)
+        # tout le corps suit le chariot : on remplace la descente du bassin du pack
+        # par le glissement le long du rail
+        shift = rail_w * d - (hip_pts[f] - hip_pts[start])
+        rig.matrix_world = Matrix.Translation(shift) @ m0
+        bpy.context.view_layer.update()
+        inv = rig.matrix_world.inverted()
+        hj = hj0 + rail_w * d
+        for side, sx in (("L", 1), ("R", -1)):
+            pb = rig.pose.bones[f"foot_ik.{side}"]
+            rest = pb.bone.matrix_local.to_quaternion().to_matrix().to_4x4()
+            pos = ankle + Vector((sx * feet.get("side", 0.16), 0, 0))
+            pb.matrix = inv @ (Matrix.Translation(pos) @ foot_rot @ rest)  # orientation voulue dans la scène
+            knee = (hj + ankle) / 2 + away * 0.8 + Vector((sx * 0.25, 0, 0))
+            rig.pose.bones[f"thigh_ik_target.{side}"].matrix = Matrix.Translation(inv @ knee)
+            if hands:
+                grip = grip0[side] + rail_w * d   # la poignée suit le chariot
+                hb = rig.pose.bones[f"hand_ik.{side}"]
+                # orientation : celle de l'animation d'origine (scène), ramenée dans le squelette
+                hrot = hand_rot[f][side].to_matrix().to_4x4()
+                hb.matrix = inv @ (Matrix.Translation(grip) @ hrot)
+                hrest = None
+                if "elbow" in hands or "elbow_up" in hands:
+                    rig.pose.bones[f"upper_arm_parent.{side}"]["pole_vector"] = True
+                    if "elbow_up" in hands:
+                        # coude décollé du dossier (au-dessus des rails latéraux) et vers l'extérieur
+                        # elbow_down : coude vers le bas du rail (vers les pieds)
+                        pole = (grip + away * hands["elbow_up"] + rail_w * hands.get("elbow_down", 0.0)
+                                + Vector((sx * hands.get("elbow_out", 0.3), 0, 0)))
+                    else:
+                        ex, edy, edz = hands["elbow"]
+                        pole = grip + Vector((sx * ex, edy, edz))
+                    rig.pose.bones[f"upper_arm_ik_target.{side}"].matrix = Matrix.Translation(inv @ pole)
+                # la cible IK est le poignet : on la décale pour que la PAUME (entre le
+                # poignet et la base du majeur) tombe sur la barre (2 passes)
+                hand, mid = ("LeftHand", "LeftMiddle1") if side == "L" else ("RightHand", "RightMiddle1")
+                target = grip.copy()
+                for _ in range(2):
+                    bpy.context.view_layer.update()
+                    palm = (skel.matrix_world @ skel.pose.bones[hand].head
+                            + skel.matrix_world @ skel.pose.bones[mid].head) / 2
+                    target += grip - palm
+                    hb.matrix = inv @ (Matrix.Translation(target) @ hrot)
+
+    if mcfg.get("debug_shoulders"):
+        # écart (le long du rail) entre le haut des épaules et le dessous des épaulières
+        per_frame(start); bpy.context.view_layer.update()
+        dg = bpy.context.evaluated_depsgraph_get()
+        up = -rail_w
+        bev = sc.objects["Basemesh"].evaluated_get(dg)
+        bp = [bev.matrix_world @ v.co for v in bev.data.vertices]
+        sh = [p for p in bp if 0.08 < abs(p.x) < 0.25]
+        top = max(sh, key=lambda p: p.dot(up))
+        pev = sc.objects[mcfg["debug_shoulders"]].evaluated_get(dg)
+        pp = [pev.matrix_world @ v.co for v in pev.data.vertices]
+        a0 = top.dot(away)
+        pad = [p for p in pp if 0.05 < abs(p.x) < 0.3 and abs(p.dot(away) - a0) < 0.06 and p.dot(up) > top.dot(up) - 0.1]
+        low = min(pad, key=lambda p: p.dot(up)) if pad else None
+        # profil de la pièce au-dessus des épaules : par tranche de 2 cm le long du rail,
+        # étendue « hors du dossier » (away) des sommets, pour repérer les épaulières
+        prof = {}
+        for p in pp:
+            if 0.05 < abs(p.x) < 0.3 and p.dot(up) > top.dot(up) - 0.15:
+                k = round((p.dot(up) - top.dot(up)) * 50) / 50
+                lo_, hi_ = prof.get(k, (9, -9)); a = p.dot(away) - a0
+                prof[k] = (min(lo_, a), max(hi_, a))
+        for k in sorted(prof):
+            print("PROFIL rail", f"{k * 100:+.0f} cm", "hors dossier", f"{prof[k][0] * 100:+.0f} → {prof[k][1] * 100:+.0f} cm")
+        print("ÉPAULES haut", tuple(round(x, 2) for x in top),
+              "épaulière", tuple(round(x, 2) for x in low) if low else None,
+              "écart", round((low.dot(up) - top.dot(up)) * 100, 1) if low else None, "cm")
+    print("SUIT", "chariot de", round(min(d_at.values()), 2), "à", round(max(d_at.values()), 2), "m le long du rail ; distances bassin-cheville",
+          round(min(dist.values()), 2), "→", round(max(dist.values()), 2), "m")
     return per_frame
 
 

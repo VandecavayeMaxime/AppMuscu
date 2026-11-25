@@ -7,6 +7,7 @@ en groupes du pack, puis lance Blender (render_pack.py).
 Usage (PowerShell, depuis tools/illustrations) :
   python scripts/batch_pack.py still [clip …]   → out/pack/<clip>.png + planche out/pack/_planche.png
   python scripts/batch_pack.py video [clip …]   → out/pack/<clip>.webp (+ _apercu.webp, fond blanc)
+  python scripts/batch_pack.py check clip …     → vérification chiffrée (collisions, écarts aux cibles), sans rendu
 Sans nom de clip : tous les exercices du fichier de correspondance.
 """
 import json
@@ -57,6 +58,7 @@ def blender(job):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # la console Windows ne gère pas « → », « é »…
     mode = sys.argv[1]
     mapping = {k: v for k, v in json.loads((ROOT / "pack_exercises.json").read_text(encoding="utf8")).items()
                if not k.startswith("_")}
@@ -68,6 +70,14 @@ def main():
         part, secs = exos[entry["exercises"][0]]
         job = {"clip": clip, "primary": groups([part]), "secondary": groups(secs)}
         job.update({k: v for k, v in entry.items() if k != "exercises"})
+        if mode == "check":
+            job.update(out=str(OUT / "unused.png"), check=True)
+            res = subprocess.run([BLENDER, "-b", str(BLEND), "--python", str(ROOT / "scripts" / "render_pack.py"),
+                                  "--", json.dumps(job)], capture_output=True, text=True, encoding="utf8", errors="replace")
+            for line in (res.stdout + res.stderr).splitlines():
+                if line.startswith(("CHECK", "POIGN", "PLATEF", "SUIT", "Traceback")) or "Error" in line:
+                    print(line)
+            continue
         if mode == "still":
             job.update(out=str(OUT / f"{clip}.png"), size=512, margin=1.03)  # marge serrée : vignettes rondes
             blender(job)

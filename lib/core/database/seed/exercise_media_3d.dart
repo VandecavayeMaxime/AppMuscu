@@ -90,7 +90,7 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   'b2fc25d3-6822-440c-bb4a-27ee6451b09f': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Hack_Squat.webp',
     animationAsset: 'assets/exercises/3d/Hack_Squat_anim.webp',
-    animationAspectRatio: 1.0,
+    animationAspectRatio: 1.346,
   ),
   // Hip Thrust (Barbell)
   '403f7bb2-9e0c-473c-aa45-520def47f63f': ExerciseMedia(

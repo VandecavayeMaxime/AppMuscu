@@ -341,6 +341,15 @@ if cfg.get("ortho"):
     direction = Vector((-1, 0, 0)); cam_azimuth = 90
     if "cut_x" in cfg:  # coupe : on ne voit que ce qui est en deçà du plan x = cut_x
         cam.data.clip_start = 5 - cfg["cut_x"]
+if cfg.get("ortho_top"):
+    # diagnostic : vue de dessus sans perspective, +X vers la droite, +Y vers le haut ;
+    # ortho_top = [x_min, y_min, largeur]
+    x_min, y_min, width = cfg["ortho_top"]
+    cam.data.type = "ORTHO"; cam.data.ortho_scale = width
+    sc.render.resolution_x = sc.render.resolution_y = cfg.get("size", 800)
+    cam.location = (x_min + width / 2, y_min + width / 2, 6)
+    cam.rotation_euler = (0, 0, 0)
+    direction = Vector((0, 0, -1)); cam_azimuth = 0
 
 if not cfg.get("keep_lights"):
     def light(name, rot, e, s):

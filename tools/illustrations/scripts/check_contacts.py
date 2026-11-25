@@ -45,7 +45,10 @@ def run(sc, body, rig, machine_col, frames, goto):
                 ev = o.evaluated_get(dg)
                 m = ev.matrix_world
                 verts = [m @ v.co for v in ev.data.vertices]
-                trees.append(BVHTree.FromPolygons(verts, [p.vertices[:] for p in ev.data.polygons]))
+                # pièce en miroir (échelle négative) : faces retournées, on rétablit leur sens
+                flip = m.determinant() < 0
+                polys = [p.vertices[::-1] if flip else p.vertices[:] for p in ev.data.polygons]
+                trees.append(BVHTree.FromPolygons(verts, polys))
         # sommets du corps déformé, sans la subdivision (même numérotation que le maillage de base)
         mods = [(mod, mod.show_viewport) for mod in body.modifiers if mod.type in ("SUBSURF", "DISPLACE")]
         for mod, _ in mods:

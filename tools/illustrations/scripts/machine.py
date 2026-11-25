@@ -68,6 +68,8 @@ def setup(cfg, action, rig, skel):
     drive = mcfg["drive"]
     if drive.get("follow") == "pivot":
         return _pivot_mode(sc, mcfg, col, arm, action, rig, skel)
+    if drive.get("follow") == "fly":
+        return _fly_mode(sc, mcfg, col, arm, action, rig, skel)
     ctrl = arm.pose.bones[drive["control"]]
     part = sc.objects[drive["part"]]
     axis = drive.get("axis", 2)
@@ -314,6 +316,233 @@ def setup(cfg, action, rig, skel):
     return per_frame
 
 
+def _stack_driver(arm, mcfg):
+    """Pile de poids, câbles, poulies : pilotés par le contrôle de la machine
+    ("stack" = nom de l'os de contrôle). Renvoie set(t) avec t = 0 au repos, 1 à
+    la contraction maximale ; la course vient de la limite de position du contrôle."""
+    name = mcfg.get("stack")
+    if not name:
+        return lambda t: None
+    ctrl = arm.pose.bones[name]
+    # "plates" : nombre de plaques soulevées (la plaque mobile + celles juste en dessous,
+    # comme avec la goupille placée sous la N-ième plaque)
+    n = mcfg.get("plates", 1)
+    mover = next((o for o in arm.children if o.parent_type == "BONE" and o.parent_bone == "weight"), None)
+    if mover and n > 1:
+        bpy.context.view_layer.update()
+        c0 = sum((mover.matrix_world @ Vector(c) for c in mover.bound_box), Vector()) / 8
+        below = []
+        for o in bpy.context.scene.objects:
+            # plaques fixes : sans parent, ou rattachées au point d'ancrage de la machine
+            if o is mover or o.type != "MESH" or not o.name.startswith("weight_") \
+                    or (o.parent and o.parent.name != "machine_root"):
+                continue
+            c = sum((o.matrix_world @ Vector(cc) for cc in o.bound_box), Vector()) / 8
+            if abs(c.x - c0.x) < 0.05 and abs(c.y - c0.y) < 0.05 and c.z < c0.z:
+                below.append((c0.z - c.z, o))
+        picked = sorted(below, key=lambda p: p[0])[: n - 1]
+        for _, o in picked:
+            mw = o.matrix_world.copy(); o.parent = mover; o.matrix_world = mw
+        print("PILE", 1 + len(picked), "plaques soulevées")
+    lim = next(c for c in ctrl.constraints if c.type == "LIMIT_LOCATION")
+    axis, span = max(((i, getattr(lim, f"max_{a}") or getattr(lim, f"min_{a}")) for i, a in enumerate("xyz")),
+                     key=lambda p: abs(p[1]))
+
+    def set_t(t):
+        loc = [0.0, 0.0, 0.0]; loc[axis] = span * min(max(t, 0.0), 1.0)
+        ctrl.location = loc
+    return set_t
+
+
+def _unwrap(angles):
+    """Angles par image rendus continus (sans saut de 360° au passage de ±180°)."""
+    out, prev = {}, None
+    for f in sorted(angles):
+        a = angles[f]
+        if prev is not None:
+            while a - prev > math.pi:
+                a -= 2 * math.pi
+            while a - prev < -math.pi:
+                a += 2 * math.pi
+        out[f] = prev = a
+    return out
+
+
+def _stack_progress(values, start, end):
+    """Avancée du mouvement pour la pile, par image : 0 tant que le mouvement ne
+    dépasse pas les positions de début ET de fin (l'animation ne revient pas
+    exactement au départ : sans ce seuil la plaque retomberait d'un coup en
+    bouclant la vidéo), 1 à la contraction maximale."""
+    v0 = values[start]
+    far = max(values.values(), key=lambda v: abs(v - v0))
+    span = far - v0
+    if span == 0:
+        return {f: 0.0 for f in values}
+    raw = {f: (v - v0) / span for f, v in values.items()}
+    rest = max(raw[start], raw[end], 0.0) + 0.02
+    out = {f: max(0.0, (t - rest) / (1.0 - rest)) for f, t in raw.items()}
+    print("PILE_T", " ".join(f"{f}:{out[f]:.2f}" for f in sorted(out) if f % 2 == 1))
+    return out
+
+
+def _seat_place(sc, mcfg, col, arm, skel, action):
+    """Place la machine (sans rotation) : son point "seat" (repère d'origine : x du
+    plan médian, y de la face avant du dossier, z du dessus de l'assise) va sur le
+    corps (y du dos, z du dessous des fesses), mesurés sur le maillage au début du
+    mouvement. "nudge" corrige ensuite (m)."""
+    import numpy as np
+    sc.frame_set(int(action.frame_range[0]))
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = sc.objects["Basemesh"].evaluated_get(dg)
+    n = len(ev.data.vertices)
+    co = np.empty(n * 3, np.float32); ev.data.vertices.foreach_get("co", co)
+    m = np.array(ev.matrix_world); co = co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+    mid = co[np.abs(co[:, 0]) < 0.15]
+    hips = skel.matrix_world @ skel.pose.bones["Hips"].head
+    torso = mid[(mid[:, 2] > hips.z + 0.2) & (mid[:, 2] < hips.z + 0.5)]
+    seatz = mid[(mid[:, 1] > hips.y - 0.15) & (mid[:, 1] < hips.y + 0.15)]
+    back_y, glute_z = float(torso[:, 1].max()), float(seatz[:, 2].min())
+    sx, sy, sz = mcfg["seat"]
+    target = Vector((0.0, back_y, glute_z)) + Vector(mcfg.get("nudge", (0, 0, 0)))
+    # "scale" : machine réduite (ou agrandie) autour de son point d'assise, pour
+    # l'adapter à la taille du personnage
+    k = mcfg.get("scale", 1.0)
+    place = Matrix.Translation(target) @ Matrix.Scale(k, 4) @ Matrix.Translation(-Vector((sx, sy, sz)))
+    root = bpy.data.objects.new("machine_root", None)
+    sc.collection.objects.link(root)
+    for o in [arm] + [o for o in col.all_objects if o.parent is None and o is not arm]:
+        o.parent = root
+    root.matrix_world = place
+    bpy.context.view_layer.update()
+    print("ASSISE dos y", round(back_y, 2), "fesses z", round(glute_z, 2))
+    return place
+
+
+def _mute_arm_fk(rig, action):
+    for side in ("L", "R"):
+        for fc in _fcurves(action):
+            if any(f'"{b}.{side}"' in fc.data_path for b in ("upper_arm_parent", "upper_arm_fk", "forearm_fk", "hand_fk")):
+                fc.mute = True
+        rig.pose.bones[f"upper_arm_parent.{side}"]["IK_FK"] = 0.0
+        rig.pose.bones[f"upper_arm_parent.{side}"]["pole_vector"] = True
+        for mch in (f"MCH-hand_ik.parent.{side}", f"MCH-upper_arm_ik_target.parent.{side}"):
+            if mch in rig.pose.bones:
+                for c in rig.pose.bones[mch].constraints:
+                    c.mute = True
+
+
+def _fly_mode(sc, mcfg, col, arm, action, rig, skel):
+    """Mode « bras tournants » (pec deck…) : deux bras de machine tournant autour
+    d'axes verticaux (drive.bones = {"L": os, "R": os}) ; à chaque image chaque bras
+    tourne pour que sa poignée (drive.grip = {"L": [x, y, z]} dans le repère
+    d'origine, symétrique pour R) suive la direction de la main de l'animation
+    d'origine autour de son axe ; les mains saisissent la poignée."""
+    drive = mcfg["drive"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    place = _seat_place(sc, mcfg, col, arm, skel, action)
+    pbs = {s: arm.pose.bones[b] for s, b in drive["bones"].items()}
+    for pb in pbs.values():
+        for c in pb.constraints:
+            if c.type == "ACTION":
+                c.mute = True
+    gx, gy, gz = drive["grip"]
+    cx = mcfg["seat"][0]
+    grip0 = {"L": place @ Vector((cx + gx, gy, gz)), "R": place @ Vector((cx - gx, gy, gz))}
+    pivot = {s: arm.matrix_world @ pb.bone.head_local for s, pb in pbs.items()}
+    rest = {s: arm.matrix_world @ pb.bone.matrix_local for s, pb in pbs.items()}
+    ang0 = {s: math.atan2(grip0[s].y - pivot[s].y, grip0[s].x - pivot[s].x) for s in pbs}
+    # trajectoire des mains et orientation des poings dans l'animation d'origine
+    hand_pts, hand_rot, pack_axis = {}, {}, {}
+    pack_handles = {s: sc.objects.get(f"{action.name} · {n}") for s, n in drive.get("pack_handles", {}).items()}
+
+    def long_axis(o):
+        """Axe le plus long de la boîte d'un objet, dans la scène."""
+        bb = [Vector(c) for c in o.bound_box]
+        size = [max(c[i] for c in bb) - min(c[i] for c in bb) for i in range(3)]
+        i = size.index(max(size))
+        return (o.matrix_world.to_3x3() @ Vector([1.0 if j == i else 0.0 for j in range(3)])).normalized()
+    for f in range(start, end + 1):
+        sc.frame_set(f)
+        hand_pts[f] = {s: skel.matrix_world @ skel.pose.bones[("Left" if s == "L" else "Right") + "Hand"].head for s in pbs}
+        hand_rot[f] = {s: (rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix).to_quaternion() for s in pbs}
+        pack_axis[f] = {s: long_axis(o) for s, o in pack_handles.items() if o}
+    gax = Vector(drive.get("grip_axis", (0, 0, 1))).normalized()
+    grip_axis0 = {"L": gax.copy(), "R": Vector((-gax.x, gax.y, gax.z))}
+    _mute_arm_fk(rig, action)
+    inv_arm = arm.matrix_world.inverted()
+    eo, ey, ez = mcfg.get("elbow", (0.35, 0.3, -0.2))
+    # avancée du mouvement (pile de poids) : angle de la main gauche autour de son axe
+    hang = _unwrap({f: math.atan2(hand_pts[f]["L"].y - pivot["L"].y, hand_pts[f]["L"].x - pivot["L"].x) for f in hand_pts})
+    stack = _stack_driver(arm, mcfg)
+    stack_t = _stack_progress(hang, start, end)
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        stack(stack_t[f])
+        inv = rig.matrix_world.inverted()
+        mirror_of = drive.get("mirror_hand")          # ex. "R" : main gauche = miroir de la droite
+        order = (("R", -1), ("L", 1)) if mirror_of == "R" else (("L", 1), ("R", -1))
+        done_rot = {}
+        for s, sx in order:
+            h = hand_pts[f][s]
+            d = math.atan2(h.y - pivot[s].y, h.x - pivot[s].x) - ang0[s]
+
+            def rot(a):
+                return Matrix.Translation(pivot[s]) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Translation(-pivot[s])
+            # portée maximale épaule → poignée (bras légèrement fléchi) : si la poignée
+            # sortirait de la portée, le bras de la machine se referme moins
+            reach = mcfg.get("reach")
+            if reach:
+                sh0 = skel.matrix_world @ skel.pose.bones[("Left" if s == "L" else "Right") + "UpperArm"].head
+                if (rot(d) @ grip0[s] - sh0).length > reach:
+                    lo_a, hi_a = 0.0, d   # rotation 0 (bras ouverts) supposée atteignable
+                    for _ in range(20):
+                        m_a = (lo_a + hi_a) / 2
+                        if (rot(m_a) @ grip0[s] - sh0).length > reach:
+                            hi_a = m_a
+                        else:
+                            lo_a = m_a
+                    d = lo_a
+            r = rot(d)
+            pbs[s].matrix = inv_arm @ r @ rest[s]
+            grip = r @ grip0[s]
+            hb = rig.pose.bones[f"hand_ik.{s}"]
+            # poing de l'animation, tourné autour de la verticale pour faire face à la
+            # nouvelle poignée (direction épaule → main avant / après)
+            if mirror_of and s != mirror_of and mirror_of in done_rot:
+                sym = Matrix.Diagonal((-1, 1, 1))
+                hrot = (sym @ done_rot[mirror_of] @ sym).to_4x4()
+            elif s in pack_axis[f]:
+                # poing : rotation qui amène l'axe de la poignée du pack sur l'axe de la
+                # nouvelle poignée, appliquée à l'orientation de la main de l'animation
+                new_ax = (r.to_3x3() @ grip_axis0[s]).normalized()
+                old_ax = pack_axis[f][s]
+                if old_ax.dot(new_ax) < 0:
+                    new_ax = -new_ax
+                q = old_ax.rotation_difference(new_ax)
+                hrot = (q.to_matrix() @ hand_rot[f][s].to_matrix()).to_4x4()
+            else:
+                sh = skel.matrix_world @ skel.pose.bones[("Left" if s == "L" else "Right") + "UpperArm"].head
+                yaw = (math.atan2(grip.y - sh.y, grip.x - sh.x) - math.atan2(h.y - sh.y, h.x - sh.x))
+                hrot = Matrix.Rotation(yaw, 4, "Z") @ hand_rot[f][s].to_matrix().to_4x4()
+            done_rot[s] = hrot.to_3x3()
+            hb.matrix = inv @ (Matrix.Translation(grip) @ hrot)
+            rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(
+                inv @ (grip + Vector((sx * eo, ey, ez))))
+            hand, mid = ("LeftHand", "LeftMiddle1") if s == "L" else ("RightHand", "RightMiddle1")
+            target = grip.copy()
+            for _ in range(2):  # la paume, pas le poignet, sur la poignée
+                bpy.context.view_layer.update()
+                palm = (skel.matrix_world @ skel.pose.bones[hand].head + skel.matrix_world @ skel.pose.bones[mid].head) / 2
+                target += grip - palm
+                hb.matrix = inv @ (Matrix.Translation(target) @ hrot)
+
+    recolor(col)
+    print("FLY axes", {s: tuple(round(x, 2) for x in p) for s, p in pivot.items()},
+          "poignées", {s: tuple(round(x, 2) for x in g) for s, g in grip0.items()})
+    return per_frame
+
+
 def _pivot_mode(sc, mcfg, col, arm, action, rig, skel):
     """Mode « bras pivotant » (leg extension, leg curl…) : l'axe de rotation de la
     machine (os drive.bone) est placé sur le genou du personnage ; à chaque image,
@@ -381,15 +610,20 @@ def _pivot_mode(sc, mcfg, col, arm, action, rig, skel):
         k, a = knee_ankle(f)
         v = a - k; v.x = 0
         shin[f] = math.atan2(v.z, v.y)
+    shin = _unwrap(shin)
 
     # avance du rouleau variable : "ahead" au début du mouvement, "ahead_end" à la
     # flexion maximale (la forme de la jambe change en se pliant)
     s_lo, s_hi = shin[start], max(shin.values(), key=lambda v: abs(v - shin[start]))
     ahead_end = math.radians(drive.get("ahead_end", drive.get("ahead", 0.0)))
 
+    stack = _stack_driver(arm, mcfg)
+    stack_t = _stack_progress(shin, start, end)
+
     def per_frame(f):
         f = min(max(int(f), start), end)
         t = (shin[f] - s_lo) / (s_hi - s_lo) if s_hi != s_lo else 0.0
+        stack(stack_t[f])
         d = shin[f] + ahead + (ahead_end - ahead) * t - ang_pad0
         r = Matrix.Translation(pivot_w) @ Matrix.Rotation(d, 4, "X") @ Matrix.Translation(-pivot_w)
         pb.matrix = inv_arm @ r @ rest_w

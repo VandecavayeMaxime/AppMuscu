@@ -144,7 +144,7 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   '15e96124-a809-4909-b4e3-fb2c35d95ee7': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Lying_Hamstring_Curl.webp',
     animationAsset: 'assets/exercises/3d/Lying_Hamstring_Curl_anim.webp',
-    animationAspectRatio: 1.778,
+    animationAspectRatio: 1.0,
   ),
   // Lying Leg Raise
   'c56d936d-481b-4456-a96d-605c7eed13d7': ExerciseMedia(

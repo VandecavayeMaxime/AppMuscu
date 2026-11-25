@@ -382,9 +382,15 @@ def _pivot_mode(sc, mcfg, col, arm, action, rig, skel):
         v = a - k; v.x = 0
         shin[f] = math.atan2(v.z, v.y)
 
+    # avance du rouleau variable : "ahead" au début du mouvement, "ahead_end" à la
+    # flexion maximale (la forme de la jambe change en se pliant)
+    s_lo, s_hi = shin[start], max(shin.values(), key=lambda v: abs(v - shin[start]))
+    ahead_end = math.radians(drive.get("ahead_end", drive.get("ahead", 0.0)))
+
     def per_frame(f):
         f = min(max(int(f), start), end)
-        d = shin[f] + ahead - ang_pad0
+        t = (shin[f] - s_lo) / (s_hi - s_lo) if s_hi != s_lo else 0.0
+        d = shin[f] + ahead + (ahead_end - ahead) * t - ang_pad0
         r = Matrix.Translation(pivot_w) @ Matrix.Rotation(d, 4, "X") @ Matrix.Translation(-pivot_w)
         pb.matrix = inv_arm @ r @ rest_w
 

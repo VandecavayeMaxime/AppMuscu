@@ -25,7 +25,7 @@
   "Leg_Press": {"exercises": ["Leg Press"], "machine": {"collection": "leg_press_machine", "armature": "leg_press_machine_armature", "rot_z": 180, "at": [0, -0.42, 0], "hide": ["Station", "Footplate"], "body": {"hips_to": [0.40, 0.22], "torso_angle": 35}, "hands": {"grip": [0.37, 0.07, 0.34], "elbow": [0.5, 0.25, 0.3]}, "drive": {"control": "leg_press_control", "axis": 2, "bone": "foot", "part": "leg_press_machine_foot_support", "rest": 0.25, "reach": 0.46, "follow": "feet"}}},
   "Leg_Press_Calf_Raise": {"exercises": ["Leg Press Calf Raise"]},
   "Lying_French_Press": {"exercises": ["Skull Crusher (Barbell)"], "preset": "bench"},
-  "Lying_Hamstring_Curl": {"exercises": ["Lying Leg Curl"]},
+  "Lying_Hamstring_Curl": {"exercises": ["Lying Leg Curl"], "machine": {"collection": "leg_curl_machine", "armature": "leg_curl_machine_armature", "rot_z": 180, "hide": ["Station", "Ankle roller", "Roller lever", "Roller spindle"], "nudge": [0, 0, -0.03], "body": {"knee_tilt": -2}, "drive": {"bone": "rotator", "part": "leg_curl_machine_curl_attachment_support", "follow": "pivot", "ahead": 18, "ahead_end": 17, "raise": -0.08}}},
   "Lying_Leg_Raise": {"exercises": ["Lying Leg Raise"]},
   "Machine_Calf_Raise": {"exercises": ["Machine Calf Raise", "Standing Calf Raise"]},
   "Machine_Row": {"exercises": ["Chest-Supported Row (Machine)"]},

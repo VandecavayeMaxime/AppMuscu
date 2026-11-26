@@ -27,7 +27,8 @@ def goto(f):
         bpy.context.view_layer.update()
 
 # --- choisir l'exercice (même logique que l'extension du pack)
-action = bpy.data.actions[cfg["clip"]]
+# "action" : animation du pack à reprendre sous un autre nom (exercice absent du pack)
+action = bpy.data.actions[cfg.get("action", cfg["clip"])]
 rig.animation_data_create(); rig.animation_data.action = None
 for bone in rig.pose.bones:
     bone.matrix_basis = Matrix.Identity(4)

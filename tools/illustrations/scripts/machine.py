@@ -33,12 +33,14 @@ def _load(model_dir, mcfg):
     path = os.path.join(model_dir, BLEND)
     with bpy.data.libraries.load(path, link=False) as (src, dst):
         dst.collections = [mcfg["collection"]]
-        dst.objects = [mcfg["armature"]]
+        # extra_objects : pièces rangées ailleurs dans le pack (ex. disque de la machine à mollets)
+        dst.objects = [mcfg["armature"]] + list(mcfg.get("extra_objects", []))
     col = dst.collections[0]
     bpy.context.scene.collection.children.link(col)
     arm = dst.objects[0]
-    if arm.name not in bpy.context.scene.objects:
-        col.objects.link(arm)
+    for o in dst.objects:
+        if o.name not in bpy.context.scene.objects:
+            col.objects.link(o)
     # toutes les pièces enfants du squelette doivent être dans la scène
     for o in arm.children_recursive:
         if o.name not in bpy.context.scene.objects:
@@ -81,6 +83,8 @@ def setup(cfg, action, rig, skel):
         return _lever_mode(sc, mcfg, col, arm, action, rig, skel)
     if drive.get("follow") == "cable":
         return _cable_mode(sc, mcfg, col, arm, action, rig, skel)
+    if drive.get("follow") == "calf":
+        return _calf_mode(sc, mcfg, col, arm, action, rig, skel)
     ctrl = arm.pose.bones[drive["control"]]
     part = sc.objects[drive["part"]]
     axis = drive.get("axis", 2)
@@ -1255,6 +1259,138 @@ def _attach_plates(arm, bone, n):
     for _, o in sorted(below, key=lambda p: p[0])[: n - 1]:
         mw = o.matrix_world.copy(); o.parent = mover; o.matrix_world = mw
     print("PILE", min(n, 1 + len(below)), "plaques soulevées")
+
+
+def _calf_mode(sc, mcfg, col, arm, action, rig, skel):
+    """Mollets assis (animation d'un exercice assis, jambes refaites) : avant des
+    pieds fixé au bord du repose-pieds (drive.ball, repère d'origine, côté gauche),
+    talons qui descendent puis montent (angle de cheville de drive.ankle[0] à
+    drive.ankle[1] degrés, en une boucle), genoux qui suivent ; le coussin
+    (drive.pad) appuie sur le haut des cuisses au-dessus des genoux (drive.thigh :
+    hauteur du dessus de la cuisse au-dessus de l'articulation du genou) ; mains
+    qui tiennent le bord du coussin."""
+    drive = mcfg["drive"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    place = _seat_place(sc, mcfg, col, arm, skel, action)
+    # machine gardée au sol : c'est le corps qui monte (ou descend) d'autant
+    bpy.context.view_layer.update()
+    floor = min((o.matrix_world @ Vector(c)).z for o in col.all_objects if o.type == "MESH" and not o.hide_render
+                for c in o.bound_box)
+    up = Matrix.Translation(Vector((0, 0, -floor)))
+    root = sc.objects["machine_root"]
+    root.matrix_world = up @ root.matrix_world
+    rig.matrix_world = up @ rig.matrix_world
+    place = up @ place
+    print("SOL machine relevée de", round(-floor, 3), "m (corps aussi)")
+    if mcfg.get("body_pitch"):
+        # corps entier basculé vers l'avant (degrés) autour des hanches : buste droit
+        # sans dossier (les jambes, en mode cible, se recalent sur la machine)
+        sc.frame_set(int(action.frame_range[0])); bpy.context.view_layer.update()
+        hips = skel.matrix_world @ skel.pose.bones["Hips"].head
+        rig.matrix_world = (Matrix.Translation(hips) @ Matrix.Rotation(math.radians(mcfg["body_pitch"]), 4, "X")
+                            @ Matrix.Translation(-hips)) @ rig.matrix_world
+        bpy.context.view_layer.update()
+    stack = _stack_driver(arm, mcfg)
+    pad = sc.objects[drive["pad"]]
+    if "pad_adjust" in drive:
+        # hauteur du coussin réglée sur son support (os drive.pad_bone, axe local Z)
+        arm.pose.bones[drive.get("pad_bone", "foot_support")].location = (0, 0, drive["pad_adjust"])
+    lean = mcfg.get("lean", 0.0)
+    chest_animated = any('"chest"' in fc.data_path for fc in _fcurves(action))
+    chest_base = rig.pose.bones["chest"].rotation_quaternion.copy()
+
+    def pad_box():
+        bpy.context.view_layer.update()
+        pts = [pad.matrix_world @ Vector(c) for c in pad.bound_box]
+        return Vector([min(p[i] for p in pts) for i in range(3)]), Vector([max(p[i] for p in pts) for i in range(3)])
+    table = []
+    for i in range(21):
+        stack(i / 20); table.append((i / 20, pad_box()[0].z))
+    if table[-1][1] < table[0][1]:
+        table.reverse()
+    print("COUSSIN hauteur", round(table[0][1], 2), "→", round(table[-1][1], 2))
+
+    def t_for(z):
+        for (t0, z0), (t1, z1) in zip(table, table[1:]):
+            if z <= z1 or (t1, z1) == table[-1]:
+                k = 0.0 if z1 == z0 else min(max((z - z0) / (z1 - z0), 0.0), 1.0)
+                return t0 + (t1 - t0) * k
+        return table[0][0]
+
+    sc.frame_set(start)
+    m0, toes0, hand0, foot_s0 = {}, {}, {}, {}
+    for s, name in (("L", "Left"), ("R", "Right")):
+        m0[s] = rig.matrix_world @ rig.pose.bones[f"foot_fk.{s}"].matrix
+        foot_s0[s] = skel.matrix_world @ skel.pose.bones[f"{name}Foot"].matrix
+        toes0[s] = skel.matrix_world @ skel.pose.bones[f"{name}Toes"].head
+        hand0[s] = (rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix).to_quaternion()
+    cx = mcfg["seat"][0]
+    bx, by, bz = drive["ball"]
+    ball = {s: place @ Vector((cx + sx * bx, by, bz)) for s, sx in (("L", 1), ("R", -1))}
+    for s in ("L", "R"):
+        for fc in _fcurves(action):
+            if any(f'"{b}.{s}"' in fc.data_path for b in ("thigh_parent", "thigh_fk", "shin_fk", "foot_fk")):
+                fc.mute = True
+        rig.pose.bones[f"thigh_parent.{s}"]["IK_FK"] = 0.0
+        rig.pose.bones[f"thigh_parent.{s}"]["pole_vector"] = True
+        for mch in (f"MCH-foot_ik.parent.{s}", f"MCH-thigh_ik_target.parent.{s}"):
+            for c in rig.pose.bones[mch].constraints:
+                c.mute = True
+    _mute_arm_fk(rig, action)
+    # le contrôle IK du pied n'a pas l'orientation du contrôle FK : on mesure l'écart
+    # (pied déformé obtenu en IK vs en FK) et on corrige la matrice de départ
+    inv0 = rig.matrix_world.inverted()
+    for s, name in (("L", "Left"), ("R", "Right")):
+        rig.pose.bones[f"foot_ik.{s}"].matrix = inv0 @ m0[s]
+    bpy.context.view_layer.update()
+    for s, name in (("L", "Left"), ("R", "Right")):
+        s1 = skel.matrix_world @ skel.pose.bones[f"{name}Foot"].matrix
+        r = (foot_s0[s].to_3x3() @ s1.to_3x3().inverted() @ m0[s].to_3x3()).normalized()
+        m0[s] = Matrix.Translation(m0[s].translation) @ r.to_4x4()
+    lo_a, hi_a = (math.radians(a) for a in drive.get("ankle", (-15, 25)))
+    thigh = drive.get("thigh", 0.08)
+    gdrive = {"bar_grip": drive.get("fingers", (0, -0.7, -0.7)), "bar_depth": drive.get("bar_depth", 0.03)}
+    order = (("L", 1), ("R", -1))
+    locked = {}
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        if lean:
+            # buste redressé (pas de dossier) : rotation ajoutée sur le contrôle de la poitrine
+            pb = rig.pose.bones["chest"]
+            base = pb.rotation_quaternion.copy() if chest_animated else chest_base
+            pb.rotation_quaternion = Quaternion((1, 0, 0), math.radians(lean)) @ base
+        ph = (1 - math.cos(2 * math.pi * (f - start) / (end - start))) / 2   # 0 → 1 → 0
+        a = lo_a + (hi_a - lo_a) * ph
+        inv = rig.matrix_world.inverted()
+        rx = Matrix.Rotation(a, 4, "X")
+        for s, sx in order:
+            m = Matrix.Translation(ball[s]) @ rx @ Matrix.Translation(-toes0[s]) @ m0[s]
+            rig.pose.bones[f"foot_ik.{s}"].matrix = inv @ m
+            rig.pose.bones[f"thigh_ik_target.{s}"].matrix = Matrix.Translation(
+                inv @ (ball[s] + Vector((sx * 0.05, -0.6, 0.5))))
+        bpy.context.view_layer.update()
+        if mcfg.get("debug_feet") and f in (start, (start + end) // 2):
+            print("PIEDS", f, "cible", tuple(round(x, 2) for x in ball["L"]), "orteils",
+                  tuple(round(x, 2) for x in skel.matrix_world @ skel.pose.bones["LeftToes"].head),
+                  "cheville", tuple(round(x, 2) for x in skel.matrix_world @ skel.pose.bones["LeftFoot"].head),
+                  "genou", tuple(round(x, 2) for x in skel.matrix_world @ skel.pose.bones["LeftLowerLeg"].head),
+                  "IK_FK", rig.pose.bones["thigh_parent.L"]["IK_FK"])
+        knee_z = max((skel.matrix_world @ skel.pose.bones[f"{n}LowerLeg"].head).z for n in ("Left", "Right"))
+        stack(t_for(knee_z + thigh))
+        lo, hi = pad_box()
+        # mains : poing autour du bord du coussin côté personnage
+        near = drive.get("pad_near", "max")
+        ey = hi.y if near == "max" else lo.y if near == "min" else (lo.y + hi.y) / 2
+        gz = hi.z - drive.get("grip_dz", 0.0)
+        grips = {s: Vector((sx * drive.get("hands_x", 0.17), ey, gz)) for s, sx in order}
+        axes = {s: Vector((1, 0, 0)) for s in ("L", "R")}
+        done = _grip_hands(sc, rig, skel, gdrive, order, grips, hand0, {}, axes,
+                           drive.get("elbow", (0.3, 0.25, -0.2)), fixed=locked or None)
+        if not locked:
+            locked.update(done)   # poignets figés : orientation prise à la première image
+    recolor(col)
+    return per_frame
 
 
 def _keep_box(o, lo, hi):

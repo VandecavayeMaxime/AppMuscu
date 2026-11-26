@@ -236,6 +236,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Seated_Cable_Row_anim.webp',
     animationAspectRatio: 1.349,
   ),
+  // Seated Calf Raise
+  '0b702e73-365c-4e1b-914d-d24efd8e37ea': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Seated_Calf_Raise.webp',
+    animationAsset: 'assets/exercises/3d/Seated_Calf_Raise_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
   // Seated Dumbbell Shoulder Press
   '970c33ac-e99e-403e-b52c-1a970fb3c07b': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Seated_Dumbbell_Shoulder_Press.webp',

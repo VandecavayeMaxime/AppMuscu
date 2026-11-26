@@ -40,5 +40,6 @@
   "Shoulder_Press": {"exercises": ["Overhead Press (Dumbbell)"]},
   "Single_Arm_Dumbbell_Row": {"exercises": ["One-Arm Dumbbell Row"], "azimuth": -70},
   "Smith_Machine_Calf_Raise": {"exercises": ["Smith Machine Calf Raise"]},
-  "Smith_Machine_Squat": {"exercises": ["Smith Machine Squat"]}
+  "Smith_Machine_Squat": {"exercises": ["Smith Machine Squat"]},
+  "Seated_Calf_Raise": {"exercises": ["Seated Calf Raise"], "action": "Chest_Press_Machine", "angle": 110, "elev": 12, "machine": {"collection": "calf_machine", "armature": "calf_machine_armature", "extra_objects": ["weight_plate_10"], "hide": ["Station", "Left machine handle", "Left grip bracket", "Left lever", "Right machine handle", "Right grip bracket", "Right lever"], "stack": "calf_machine_control", "seat": [8.657, 0.58, 0.6], "seat_ref": "hips", "adjust": {"calf_machine_seat": [0, 0, -0.1]}, "body_pitch": 10, "drive": {"follow": "calf", "pad": "calf_machine_foot_support", "ball": [0.14, 0.03, 0.12], "ankle": [-15, 25], "thigh": 0.08, "pad_adjust": 0.12, "pad_near": "min", "grip_dz": -0.015}}}
 }

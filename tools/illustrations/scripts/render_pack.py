@@ -67,6 +67,26 @@ for fc in action_fcurves(action):
         for kp in fc.keyframe_points:
             kp.co.y = kp.handle_left.y = kp.handle_right.y = v
         fc.update()
+# "curl" : doigts (index → auriculaire) refermés de plus, en degrés par articulation
+#   (main qui serre mieux la poignée) ; s'ajoute à la pose figée ci-dessus
+if fix.get("curl"):
+    # par les contrôles « master » de chaque doigt (le doigt entier plie à la jointure ;
+    # les os des phalanges suivent les positions des contrôles, pas leur rotation)
+    from mathutils import Quaternion
+    _rig = bpy.data.objects["CTRL_Anatomy_Rig"]
+    _extra = Quaternion((1, 0, 0), math.radians(fix["curl"]))
+    for pb in _rig.pose.bones:
+        if pb.name.startswith(FINGERS[:4]) and "_master" in pb.name:
+            fcs = {fc.array_index: fc for fc in action_fcurves(action)
+                   if fc.data_path == f'pose.bones["{pb.name}"].rotation_quaternion'}
+            q = Quaternion([fcs[i].evaluate(_mid) if i in fcs else pb.rotation_quaternion[i] for i in range(4)])
+            q = q @ _extra
+            for i in range(4):
+                if i in fcs:
+                    for kp in fcs[i].keyframe_points:
+                        kp.co.y = kp.handle_left.y = kp.handle_right.y = q[i]
+                    fcs[i].update()
+            pb.rotation_quaternion = q
 # "amplify" : multiplie l'amplitude de rotation d'os animés ({"chest": 1.8}) quand
 #   le mouvement du pack est trop timide (crunch…) ; quaternions : on agrandit la
 #   partie axe (x, y, z), Blender renormalise, ce qui agrandit l'angle

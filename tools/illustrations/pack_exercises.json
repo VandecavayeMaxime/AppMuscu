@@ -35,7 +35,7 @@
   "Preacher_Curl": {"exercises": ["Preacher Curl (Barbell)", "Preacher Curl"]},
   "Push_Up": {"exercises": ["Push-Up"]},
   "Romanian_Deadlift": {"exercises": ["Romanian Deadlift"]},
-  "Seated_Cable_Row": {"exercises": ["Seated Cable Row"]},
+  "Seated_Cable_Row": {"exercises": ["Seated Cable Row"], "fix": {"curl": 25}, "machine": {"collection": "crossover", "armature": "cossover_armature", "hide": ["Tension cable"], "station_keep": [[-0.4, -1.15, -0.1], [0.4, -0.75, 0.4]], "props": [{"collection": "bench", "armature": "bench_armature", "with": ["bench"], "pose": {"bench_back_control": [0, -0.5, 0], "bench_seat_control": [0, -0.5, 0]}, "top_of": "bench_seat", "top": [0, 0.05, 0.41]}], "rot_z": 90, "clip_x": 2.0, "hide_parts": ["puller_1", "crossover_hook"], "plates": 4, "frame_machine": ["crossover_bobbin_case_1", "weight_28"], "drive": {"follow": "cable", "side": "right", "height": -0.63, "handle": "Left neutral handle", "attach": "Tension cable", "gap": [-0.6, 0.0], "ratio": 0.5, "flip_hands": true, "handles": {"L": "Left neutral handle", "R": "Right neutral handle"}}}},
   "Seated_Dumbbell_Shoulder_Press": {"exercises": ["Seated Dumbbell Shoulder Press"]},
   "Shoulder_Press": {"exercises": ["Overhead Press (Dumbbell)"]},
   "Single_Arm_Dumbbell_Row": {"exercises": ["One-Arm Dumbbell Row"], "azimuth": -70},

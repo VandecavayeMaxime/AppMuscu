@@ -234,7 +234,7 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   '79eccf4c-fc23-49ab-b784-89751a22fd73': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Seated_Cable_Row.webp',
     animationAsset: 'assets/exercises/3d/Seated_Cable_Row_anim.webp',
-    animationAspectRatio: 1.0,
+    animationAspectRatio: 1.349,
   ),
   // Seated Dumbbell Shoulder Press
   '970c33ac-e99e-403e-b52c-1a970fb3c07b': ExerciseMedia(

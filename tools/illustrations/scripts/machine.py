@@ -63,7 +63,14 @@ def setup(cfg, action, rig, skel):
     for suffix in mcfg.get("hide", ["Station"]):
         o = bpy.data.objects.get(f"{action.name} · {suffix}")
         if o:
-            o.hide_render = True; o.hide_viewport = True
+            o.hide_render = True
+            # masqué dans la vue aussi (plus évalué), sauf s'il sert de repère au mode câble
+            o.hide_viewport = suffix != mcfg["drive"].get("attach")
+    if "station_keep" in mcfg:
+        # ne garder du poste simplifié que la partie dans la boîte (ex. le repose-pieds)
+        _keep_box(bpy.data.objects[f"{action.name} · Station"], *mcfg["station_keep"])
+    for prop in mcfg.get("props", []):
+        _add_prop(sc, prop)
 
     drive = mcfg["drive"]
     if drive.get("follow") == "pivot":
@@ -1250,6 +1257,64 @@ def _attach_plates(arm, bone, n):
     print("PILE", min(n, 1 + len(below)), "plaques soulevées")
 
 
+def _keep_box(o, lo, hi):
+    """Supprime les sommets de o hors de la boîte [lo, hi] (coordonnées monde)."""
+    import bmesh
+    bpy.context.view_layer.update()
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    mw = o.matrix_world
+    out = [v for v in bm.verts if not all(lo[i] <= (mw @ v.co)[i] <= hi[i] for i in range(3))]
+    bmesh.ops.delete(bm, geom=out, context="VERTS")
+    o.data = o.data.copy(); bm.to_mesh(o.data); bm.free()
+
+
+def _add_prop(sc, prop):
+    """Accessoire du pack de machines (banc…) posé au sol : son dessus au point
+    prop["top"] = [x, y, z] (centre en x, y ; z = hauteur voulue du dessus, atteinte
+    par une mise à l'échelle uniforme), tourné de prop["rot_z"] degrés."""
+    col, arm = _load(os.path.dirname(bpy.data.filepath), prop)
+    # réglages de l'accessoire (ex. banc à plat : contrôles du dossier et de l'assise)
+    if prop.get("pose"):
+        arm.animation_data_clear()   # son animation de démonstration écraserait le réglage
+    for bone, loc in prop.get("pose", {}).items():
+        arm.pose.bones[bone].location = loc
+    bpy.context.view_layer.update()
+    # seulement ses propres pièces (la collection du pack en mélange d'autres machines)
+    # (noms comparés sans le suffixe « .001 » ajouté si le fichier a déjà un objet du même nom)
+    own = set(arm.children_recursive) | {o for o in col.all_objects if o.name.split(".")[0] in prop.get("with", [])}
+    for o in col.all_objects:
+        if o.type == "MESH" and o not in own:
+            o.hide_render = o.hide_viewport = True
+    meshes = [o for o in col.all_objects if o.type == "MESH" and o in own]
+    # géométrie évaluée (les coussins ont des modificateurs Geometry Nodes : leur
+    # bound_box brut ne correspond pas à la forme finale)
+    dg = bpy.context.evaluated_depsgraph_get()
+    pts = []
+    for o in meshes:
+        ev = o.evaluated_get(dg)
+        pts += [ev.matrix_world @ v.co for v in ev.data.vertices]
+    lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
+    tx, ty, tz = prop["top"]
+    top = hi.z
+    if prop.get("top_of"):
+        # hauteur prise sur une pièce précise (le coussin d'assise), pas sur le tout
+        o = next(o for o in meshes if o.name.split(".")[0] == prop["top_of"])
+        ev = o.evaluated_get(dg)
+        top = max((ev.matrix_world @ v.co).z for v in ev.data.vertices)
+    k = tz / (top - lo.z)
+    base = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
+    place = (Matrix.Translation(Vector((tx, ty, 0))) @ Matrix.Rotation(math.radians(prop.get("rot_z", 0)), 4, "Z")
+             @ Matrix.Scale(k, 4) @ Matrix.Translation(-base))
+    root = bpy.data.objects.new(prop["collection"] + "_root", None)
+    sc.collection.objects.link(root)
+    for o in [arm] + [o for o in col.all_objects if o.parent is None and o is not arm]:
+        o.parent = root
+    root.matrix_world = place
+    recolor(col)
+    bpy.context.view_layer.update()
+    print("ACCESSOIRE", prop["collection"], "échelle", round(k, 3), "base", tuple(round(x, 2) for x in base))
+
+
 def _clip_machine(col, arm, clip_x):
     """Ne garde que la partie de la machine en deçà de x = clip_x (repère d'origine) :
     pièces au-delà masquées, maillages qui la traversent coupés (ex. l'autre tour
@@ -1298,10 +1363,33 @@ def _cable_mode(sc, mcfg, col, arm, action, rig, skel):
     pulley_m = _centre(case)
     hook_off_m = (arm.matrix_world @ ctrl.head) - _centre(hook)
     handle = sc.objects[f"{action.name} · {drive.get('handle', 'Pushdown bar')}"]
+    attach = sc.objects.get(f"{action.name} · {drive['attach']}") if drive.get("attach") else None
+
+    def bar_point():
+        # point d'accroche : centre de la poignée, ou bout du câble du pack côté poignée
+        # (là où se rejoignent les sangles des deux poignées)
+        bpy.context.view_layer.update()
+        c = _centre(handle)
+        if not attach:
+            return c
+        mw = attach.matrix_world
+        ends = (mw @ Vector((0, 0, 0)), mw @ Vector((0, 0, 1)))
+        return min(ends, key=lambda e: (e - c).length)
     bars = {}
+    # drive.flip_hands : poings retournés dans l'animation d'origine (pouce en bas de
+    # la poignée) → chaque main tournée d'un demi-tour sur son axe, poignée dans la paume
+    flip = drive.get("flip_hands")
+    grips_o = {s: sc.objects[f"{action.name} · {n}"] for s, n in drive.get("handles", {}).items()}
+    hand_rot = {}
     for f in range(start, end + 1):
         sc.frame_set(f)
-        bars[f] = _centre(handle)
+        bars[f] = bar_point()
+        if flip:
+            hand_rot[f] = {s: (rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix).to_3x3() for s in ("L", "R")}
+    if flip:
+        _mute_arm_fk(rig, action)
+        half = Matrix.Rotation(math.pi, 3, "Y")
+        gear = [o for o in bpy.data.collections["Gym · " + action.name].all_objects if "Station" not in o.name]
     # placement : tourner (rot_z), puis la poulie en face de la barre de départ,
     # décalée de gap = [dy, dz] (dz : hauteur absolue si "pulley_z")
     rz = Matrix.Rotation(math.radians(mcfg.get("rot_z", 90)), 4, "Z")
@@ -1332,8 +1420,33 @@ def _cable_mode(sc, mcfg, col, arm, action, rig, skel):
 
     def per_frame(f):
         f = min(max(int(f), start), end)
-        bpy.context.view_layer.update()
-        bar = _centre(handle)
+        bar = bar_point()
+        if flip:
+            fixed = {s: hand_rot[f][s] @ half for s in ("L", "R")}
+            grips = {s: _centre(o) for s, o in grips_o.items()}
+            gdrive = {"bar_grip": True, "bar_depth": drive.get("bar_depth", 0.03)}
+            elbow = drive.get("elbow", (0.25, 0.35, -0.2))
+            _grip_hands(sc, rig, skel, gdrive, (("L", 1), ("R", -1)), grips, None, {}, None, elbow, fixed=fixed)
+            # jointures (index → annulaire) parallèles à l'axe de la poignée : le poing
+            # entoure la poignée au lieu de la croiser en biais
+            bpy.context.view_layer.update()
+            for s, o in grips_o.items():
+                bb = [Vector(c) for c in o.bound_box]
+                size = [max(c[i] for c in bb) - min(c[i] for c in bb) for i in range(3)]
+                i = size.index(max(size))
+                A = (o.matrix_world.to_3x3() @ Vector([1.0 if j == i else 0.0 for j in range(3)])).normalized()
+                a, _ = _hand_axes(skel, s)
+                if A.dot(a) < 0:
+                    A = -A
+                fixed[s] = a.rotation_difference(A).to_matrix() @ fixed[s]
+            _grip_hands(sc, rig, skel, gdrive, (("L", 1), ("R", -1)), grips, None, {}, None, elbow, fixed=fixed)
+            # bras trop courts (bras tendus) : les poignées du pack viennent dans les mains
+            bpy.context.view_layer.update()
+            gap = sum((_fist_hole(skel, s, drive.get("bar_depth", 0.03)) - g for s, g in grips.items()), Vector()) / len(grips)
+            if gap.length > 0.005:
+                for o in gear:
+                    o.matrix_world = Matrix.Translation(gap) @ o.matrix_world
+                bar = bar_point()
         m = ctrl.matrix.copy()
         m.translation = inv_arm @ (bar + hook_off)
         ctrl.matrix = m

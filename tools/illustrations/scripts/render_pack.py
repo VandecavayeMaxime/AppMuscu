@@ -88,6 +88,18 @@ if fix.get("curl"):
                         kp.co.y = kp.handle_left.y = kp.handle_right.y = q[i]
                     fcs[i].update()
             pb.rotation_quaternion = q
+# "shoulder" : [x, z] degrés ajoutés à la rotation des épaules (moignon) : avancer
+#   (x > 0) et abaisser (z < 0) les épaules pour que les mains atteignent des poignées
+#   basses ; symétrique à droite (z de signe opposé)
+if fix.get("shoulder"):
+    _sx, _sz = (math.radians(v) for v in fix["shoulder"])
+    for _side, _sgn in (("L", 1), ("R", -1)):
+        for _fc in action_fcurves(action):
+            if _fc.data_path == f'pose.bones["shoulder.{_side}"].rotation_euler' and _fc.array_index in (0, 2):
+                _add = _sx if _fc.array_index == 0 else _sgn * _sz
+                for _kp in _fc.keyframe_points:
+                    _kp.co.y += _add; _kp.handle_left.y += _add; _kp.handle_right.y += _add
+                _fc.update()
 # "amplify" : multiplie l'amplitude de rotation d'os animés ({"chest": 1.8}) quand
 #   le mouvement du pack est trop timide (crunch…) ; quaternions : on agrandit la
 #   partie axe (x, y, z), Blender renormalise, ce qui agrandit l'angle
@@ -292,6 +304,101 @@ if cfg.get("debug_joints"):
                             for n in ("RightUpperLeg", "RightLowerLeg", "RightFoot", "Hips")})
     goto(cfg.get("frame", 1))
 
+# diagnostic : sommets de la machine à moins de r m d'un os ("debug_near": [os, r]),
+# regroupés par tranches de 2 cm (repérer une poignée fondue dans le maillage)
+if cfg.get("debug_near"):
+    goto(cfg.get("frame", 1))
+    _bn, _r = cfg["debug_near"]
+    _sk = sc.objects["DEF_Game_Skeleton"]
+    _c = Vector(_bn) if isinstance(_bn, list) else _sk.matrix_world @ _sk.pose.bones[_bn].head
+    print("PRES centre", tuple(round(x, 3) for x in _c))
+    _dg = bpy.context.evaluated_depsgraph_get()
+    for _o in bpy.data.collections[cfg["machine"]["collection"]].all_objects:
+        if _o.type != "MESH" or _o.hide_render:
+            continue
+        _ev = _o.evaluated_get(_dg)
+        _cells = {}
+        for _v in _ev.data.vertices:
+            _p = _ev.matrix_world @ _v.co
+            if (_p - _c).length < _r:
+                _k = tuple(round(x * 50) / 50 for x in _p)
+                _cells[_k] = _cells.get(_k, 0) + 1
+        for _k in sorted(_cells):
+            print("PRES", _o.name, _k, _cells[_k])
+
+# diagnostic : la barre suit-elle la main ? distance barre ↔ main (os) et barre ↔ sommet
+# de la main (maillage déformé) image par image, en enchaînant les images comme au rendu
+if cfg.get("debug_follow"):
+    import numpy as np
+    _sk = sc.objects["DEF_Game_Skeleton"]
+    _bar = bpy.data.objects[f"{action.name} · {cfg['debug_follow']}"]
+    _vi = None
+    for _f in range(int(action.frame_range[0]), int(action.frame_range[0]) + 50, 2):
+        goto(_f)
+        _dg = bpy.context.evaluated_depsgraph_get()
+        _ev = body.evaluated_get(_dg)
+        _c = sum((_bar.matrix_world @ Vector(c) for c in _bar.bound_box), Vector()) / 8
+        _h = _sk.matrix_world @ _sk.pose.bones["LeftHand"].head
+        if _vi is None:
+            _vi = min(range(len(_ev.data.vertices)), key=lambda i: ((_ev.matrix_world @ _ev.data.vertices[i].co) - _h).length)
+        _v = _ev.matrix_world @ _ev.data.vertices[_vi].co
+        import machine as _mach
+        _bb = [Vector(c) for c in _bar.bound_box]
+        _sz = [max(c[i] for c in _bb) - min(c[i] for c in _bb) for i in range(3)]
+        _ax = (_bar.matrix_world.to_3x3() @ Vector([1.0 if j == _sz.index(max(_sz)) else 0.0 for j in range(3)])).normalized()
+        def _dline(p):
+            d = p - _c
+            return (d - _ax * d.dot(_ax)).length * 100
+        print("POING", _f, {s: round(_dline(_mach._fist_hole(_sk, s, 0.03)), 1) for s in ("L", "R")},
+              "paume", {s: round(_dline(_mach._palm(_sk, s)), 1) for s in ("L", "R")})
+        _r = _sk.matrix_world @ _sk.pose.bones["RightHand"].head
+        _m3 = (_sk.matrix_world @ _sk.pose.bones["LeftHand"].matrix).to_3x3().normalized()
+        print("SUIVI", _f, "barre-os", round((_c - _h).length * 100, 2), "barre-peau", round((_c - _v).length * 100, 2),
+              "écart mains", tuple(round(x * 100, 1) for x in (_h - _r)), "barre loc main", tuple(round(x * 100, 1) for x in _m3.inverted() @ (_c - (_h + _r) / 2)))
+
+# diagnostic : poignée de la machine dans chaque poing, image par image (comme au rendu) :
+# sommets de la machine à moins de 7 cm du creux du poing → axe principal (la poignée),
+# distance creux ↔ axe, angle jointures ↔ axe, sommet le plus proche
+if cfg.get("debug_grip"):
+    # surface de la machine la plus proche (BVH : une poignée cylindrique n'a de sommets
+    # qu'à ses bouts) depuis le creux du poing et depuis 5 points le long des jointures
+    # (±4 cm) : poignée dans le poing et dans l'axe → toutes ces distances ≈ son rayon
+    from mathutils.bvhtree import BVHTree
+    import machine as _mach
+    _sk = sc.objects["DEF_Game_Skeleton"]
+    _objs = [o for o in bpy.data.collections[cfg["machine"]["collection"]].all_objects if o.type == "MESH" and not o.hide_render]
+    _a0, _a1 = int(action.frame_range[0]), int(action.frame_range[1])
+    for _f in range(_a0, _a1 + 1, cfg.get("debug_step", 6)):
+        goto(_f)
+        _dg = bpy.context.evaluated_depsgraph_get()
+        _trees = []
+        for _o in _objs:
+            _ev = _o.evaluated_get(_dg)
+            _me = _ev.to_mesh()
+            _mw = _ev.matrix_world
+            _trees.append((BVHTree.FromPolygons([_mw @ v.co for v in _me.vertices], [p.vertices[:] for p in _me.polygons]), _o.name))
+            _ev.to_mesh_clear()
+        def _near(p):
+            best = (9.0, "")
+            for t, n in _trees:
+                r = t.find_nearest(p)
+                if r[0] is not None and r[3] < best[0]:
+                    best = (r[3], n)
+            return best
+        _out = []
+        for _s in ("L", "R"):
+            _h = _mach._fist_hole(_sk, _s, 0.03, cfg["machine"]["drive"].get("hole"))
+            _k, _ = _mach._hand_axes(_sk, _s)
+            ds = [_near(_h + _k * (t * 0.02))[0] * 100 for t in (-2, -1, 0, 1, 2)]
+            _pa = _mach._palm(_sk, _s); _, _pt = _mach._hand_pts(_sk, _s)
+            _cu = (_pt("Middle2") + _pt("Middle3") + _pt("Middle3", True)) / 3
+            _kk, _bb = _mach._hand_axes(_sk, _s)
+            _nn = _cu - _pa; _nn = (_nn - _kk * _nn.dot(_kk) - _bb * _nn.dot(_bb)).normalized()
+            _ar = (_sk.matrix_world @ _sk.pose.bones[("Left" if _s == "L" else "Right") + "Hand"].head - _sk.matrix_world @ _sk.pose.bones[("Left" if _s == "L" else "Right") + "LowerArm"].head).normalized()
+            print("MAIN", _f, _s, "paume vers", tuple(round(x, 2) for x in _nn), "doigts", tuple(round(x, 2) for x in _bb), "jointures", tuple(round(x, 2) for x in _kk), "avant-bras", tuple(round(x, 2) for x in _ar))
+            _out.append(f"{_s}: " + " ".join(f"{d:.1f}" for d in ds) + f" cm ({_near(_h)[1]}) creux " + str(tuple(round(x, 3) for x in _h)))
+        print("PRISE", _f, " | ".join(_out))
+
 # --- cadrage sur le corps déformé + le matériel visible
 frames = cfg.get("frames") or [cfg.get("frame", 1)]
 pts = []
@@ -412,7 +519,7 @@ if cfg.get("ortho_top"):
 if cfg.get("focus"):
     # diagnostic : gros plan sur un os (ex. la main sur la poignée) ;
     # focus = [os, rayon, [direction de vue x, y, z]]
-    bone, radius, fview = cfg["focus"]
+    bone, radius, fview = cfg["focus"][:3]
     goto(cfg.get("frame") or frames[0])
     target = Vector(bone) if isinstance(bone, list) else skel.matrix_world @ skel.pose.bones[bone].head
     fview = Vector(fview).normalized()
@@ -421,6 +528,9 @@ if cfg.get("focus"):
     cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
     sc.render.resolution_x = sc.render.resolution_y = cfg.get("size", 800)
     cam_azimuth = math.degrees(math.atan2(fview.x, -fview.y))
+    if len(cfg["focus"]) > 3:
+        # coupe : on ne voit que ce qui est au-delà d'un plan à focus[3] m avant la cible
+        cam.data.clip_start = (cam.location - target).length - cfg["focus"][3]
 
 if not cfg.get("keep_lights"):
     def light(name, rot, e, s):

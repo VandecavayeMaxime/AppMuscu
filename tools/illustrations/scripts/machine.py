@@ -72,6 +72,8 @@ def setup(cfg, action, rig, skel):
         return _fly_mode(sc, mcfg, col, arm, action, rig, skel)
     if drive.get("follow") == "lever":
         return _lever_mode(sc, mcfg, col, arm, action, rig, skel)
+    if drive.get("follow") == "cable":
+        return _cable_mode(sc, mcfg, col, arm, action, rig, skel)
     ctrl = arm.pose.bones[drive["control"]]
     part = sc.objects[drive["part"]]
     axis = drive.get("axis", 2)
@@ -1225,6 +1227,134 @@ def _fit_body(sc, skel, action, pads, body):
     score, rot, dy, dz, n = best
     print("FIT", f"rot_x={rot:.0f}°", f"offset=(0, {dy:.2f}, {dz:.2f})", f"écart moyen {score * 100:.1f} cm sur {n} cm")
     return {"offset": (0.0, dy, dz), "rot_x": rot}
+
+
+def _attach_plates(arm, bone, n):
+    """Plaques soulevées : la plaque portée par l'os `bone` + les n-1 juste en dessous
+    (comme avec la goupille sous la N-ième plaque), rattachées à elle."""
+    mover = next((o for o in arm.children if o.parent_type == "BONE" and o.parent_bone == bone), None)
+    if not mover or n <= 1:
+        return
+    bpy.context.view_layer.update()
+    c0 = sum((mover.matrix_world @ Vector(c) for c in mover.bound_box), Vector()) / 8
+    below = []
+    for o in bpy.context.scene.objects:
+        if o is mover or o.type != "MESH" or not o.name.startswith("weight_") \
+                or (o.parent and o.parent.name != "machine_root"):
+            continue
+        c = sum((o.matrix_world @ Vector(cc) for cc in o.bound_box), Vector()) / 8
+        if abs(c.x - c0.x) < 0.05 and abs(c.y - c0.y) < 0.05 and c.z < c0.z:
+            below.append((c0.z - c.z, o))
+    for _, o in sorted(below, key=lambda p: p[0])[: n - 1]:
+        mw = o.matrix_world.copy(); o.parent = mover; o.matrix_world = mw
+    print("PILE", min(n, 1 + len(below)), "plaques soulevées")
+
+
+def _clip_machine(col, arm, clip_x):
+    """Ne garde que la partie de la machine en deçà de x = clip_x (repère d'origine) :
+    pièces au-delà masquées, maillages qui la traversent coupés (ex. l'autre tour
+    d'un crossover, qui cacherait le personnage)."""
+    import bmesh
+    bpy.context.view_layer.update()   # matrix_world des pièces tout juste chargées
+    for o in list(col.all_objects):
+        if o.type != "MESH":
+            continue
+        xs = [(o.matrix_world @ Vector(c)).x for c in o.bound_box]
+        if min(xs) > clip_x:
+            o.hide_render = o.hide_viewport = True
+        elif max(xs) > clip_x and o.parent is None:
+            bm = bmesh.new(); bm.from_mesh(o.data)
+            mw = o.matrix_world
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if (mw @ v.co).x > clip_x], context="VERTS")
+            o.data = o.data.copy(); bm.to_mesh(o.data); bm.free()
+        elif max(xs) > clip_x:
+            print("COUPE non coupée (parent)", o.name, round(min(xs), 2), round(max(xs), 2))
+
+
+def _cable_mode(sc, mcfg, col, arm, action, rig, skel):
+    """Poste à poulie (crossover) : la poulie réglée en hauteur, la tour placée devant
+    le personnage ; à chaque image la poignée de la machine (crochet) suit la barre de
+    l'animation d'origine (que les mains tiennent déjà) ; la pile monte de la longueur
+    de câble tirée, au repos au début du mouvement.
+    drive : side "right"|"left", height (réglage de la poulie, repère local), gap
+    [dy, dz] (poulie par rapport à la barre au départ), handle (objet tenu du pack)."""
+    drive = mcfg["drive"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    side = drive.get("side", "right")
+    pfx = "cossover_" + side
+    ctrl = arm.pose.bones[pfx + "_control"]
+    arm.pose.bones[pfx + "_height_control"].location = (0, drive.get("height", 0.0), 0)
+    if "clip_x" in mcfg:
+        _clip_machine(col, arm, mcfg["clip_x"])
+    # pièces de la machine remplacées par le matériel du pack (sa poignée…)
+    # (au rendu seulement : masquées dans la vue, elles ne seraient plus mises à jour)
+    for name in mcfg.get("hide_parts", []):
+        sc.objects[name].hide_render = True
+    bpy.context.view_layer.update()
+    n = "1" if side == "right" else "2"
+    hook = sc.objects[drive.get("hook", "crossover_hook" if side == "right" else "crossover_hook_2")]
+    case = sc.objects[drive.get("case", f"crossover_bobbin_case_{n}")]
+    # poulie (repère d'origine) et décalage crochet → contrôle (le crochet suit le contrôle)
+    pulley_m = _centre(case)
+    hook_off_m = (arm.matrix_world @ ctrl.head) - _centre(hook)
+    handle = sc.objects[f"{action.name} · {drive.get('handle', 'Pushdown bar')}"]
+    bars = {}
+    for f in range(start, end + 1):
+        sc.frame_set(f)
+        bars[f] = _centre(handle)
+    # placement : tourner (rot_z), puis la poulie en face de la barre de départ,
+    # décalée de gap = [dy, dz] (dz : hauteur absolue si "pulley_z")
+    rz = Matrix.Rotation(math.radians(mcfg.get("rot_z", 90)), 4, "Z")
+    p_rot = rz @ pulley_m
+    gdy, gdz = drive.get("gap", (-0.25, 0.0))
+    b0 = bars[start]
+    target = Vector((b0.x + mcfg.get("dx", 0.0), b0.y + gdy, p_rot.z + gdz))
+    place = Matrix.Translation(target - p_rot) @ rz
+    root = bpy.data.objects.new("machine_root", None)
+    sc.collection.objects.link(root)
+    for o in [arm] + [o for o in col.all_objects if o.parent is None and o is not arm]:
+        o.parent = root
+    root.matrix_world = place
+    bpy.context.view_layer.update()
+    hook_off = place.to_3x3() @ hook_off_m
+    pulley = place @ pulley_m
+    # pile : longueur de câble tirée, au repos au début (zone morte aux deux bouts)
+    weight = arm.pose.bones["weight_1" if side == "right" else "weight_2"]
+    for c in weight.constraints:
+        if c.type == "ACTION":
+            c.mute = True
+    _attach_plates(arm, weight.name, mcfg.get("plates", 1))
+    length = {f: (b - pulley).length for f, b in bars.items()}
+    prog = _stack_progress(length, start, end)
+    lift = (max(length.values()) - min(length.values())) * drive.get("ratio", 1.0)
+    print("CÂBLE poulie", tuple(round(x, 2) for x in pulley), "course pile", round(lift, 2), "m")
+    inv_arm = arm.matrix_world.inverted()
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        bpy.context.view_layer.update()
+        bar = _centre(handle)
+        m = ctrl.matrix.copy()
+        m.translation = inv_arm @ (bar + hook_off)
+        ctrl.matrix = m
+        weight.location = (0, prog[f] * lift, 0)
+        if mcfg.get("debug_grips"):
+            bpy.context.view_layer.update()
+            got = arm.matrix_world @ ctrl.head
+            print("CÂBLE", f, "barre", tuple(round(x, 2) for x in bar), "écart contrôle",
+                  round((got - (bar + hook_off)).length * 100, 1), "cm", "crochet", tuple(round(x, 2) for x in _centre(hook)))
+    if mcfg.get("debug_parts"):
+        per_frame(start)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for o in col.all_objects:
+            if o.type == "MESH" and not o.hide_render:
+                ev = o.evaluated_get(dg)
+                pts = [ev.matrix_world @ v.co for v in ev.data.vertices]
+                if pts:
+                    print("PART", o.name, [round(min(p[i] for p in pts), 2) for i in range(3)],
+                          [round(max(p[i] for p in pts), 2) for i in range(3)])
+    recolor(col)
+    return per_frame
 
 
 def recolor(col, lift=(0.16, 0.85)):

@@ -287,8 +287,10 @@ for f in range(int(action.frame_range[0]), int(action.frame_range[1]) + 1, 10):
                     pts += [o.matrix_world @ Vector(b) for b in o.bound_box]
     if cfg.get("machine") and cfg["machine"].get("frame_machine", True):
         # nouvelle machine : cadrée elle aussi (pièces mobiles comprises)
+        # frame_machine = [noms] : seulement ces pièces (machine très large)
+        only = cfg["machine"]["frame_machine"] if isinstance(cfg["machine"].get("frame_machine"), list) else None
         for o in bpy.data.collections[cfg["machine"]["collection"]].all_objects:
-            if o.type == "MESH" and not o.hide_render:
+            if o.type == "MESH" and not o.hide_render and (only is None or o.name in only):
                 pts += [o.matrix_world @ Vector(b) for b in o.bound_box]
 goto(frames[0])
 lo = Vector([min(p[i] for p in pts) for i in range(3)])
@@ -391,7 +393,7 @@ if cfg.get("focus"):
     # focus = [os, rayon, [direction de vue x, y, z]]
     bone, radius, fview = cfg["focus"]
     goto(cfg.get("frame") or frames[0])
-    target = skel.matrix_world @ skel.pose.bones[bone].head
+    target = Vector(bone) if isinstance(bone, list) else skel.matrix_world @ skel.pose.bones[bone].head
     fview = Vector(fview).normalized()
     cam.location = target + fview * (radius / math.tan(cam.data.angle / 2))
     direction = target - cam.location

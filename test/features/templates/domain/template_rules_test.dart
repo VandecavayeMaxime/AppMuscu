@@ -176,6 +176,7 @@ void main() {
         bench: [planned(80, 8), planned(80, 8), planned(80, 8)],
         squat: [planned(100, 5)],
       }),
+      const {},
     );
     expect(preview, ['3 × Développé couché', '1 × Squat']);
   });

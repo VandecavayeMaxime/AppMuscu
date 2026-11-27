@@ -42,11 +42,11 @@ void main() {
       await openExercise(tester, 'Bench Press (Barbell)');
 
       expect(
-        find.widgetWithText(AppBar, 'Bench Press (Barbell)'),
+        find.widgetWithText(AppBar, listedName('Bench Press (Barbell)')),
         findsOneWidget,
       );
       expect(find.text('Pectoraux'), findsOneWidget);
-      expect(find.text('Barre'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Barre'), findsOneWidget);
       await scrollTo(tester, find.textContaining('Allonge-toi sur le banc'));
       expect(find.textContaining('Allonge-toi sur le banc'), findsOneWidget);
       await scrollTo(tester, find.text('Unité'));

@@ -3,11 +3,13 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import '../../features/exercises/domain/exercise_enums.dart';
+import '../../features/exercises/domain/muscle_weights.dart';
 import '../../features/workout/domain/set_type.dart';
 import '../utils/text_normalizer.dart';
 import 'app_database.steps.dart';
 import 'seed/built_in_exercises.dart';
 import 'seed/built_in_foods.dart';
+import 'seed/exercise_families.dart';
 import 'seed/foods_removed_in_v16.dart';
 import 'tables.dart';
 
@@ -16,6 +18,7 @@ part 'app_database.g.dart';
 
 @DriftDatabase(
   tables: [
+    ExerciseFamilies,
     Exercises,
     Templates,
     TemplateExercises,
@@ -40,13 +43,14 @@ class AppDatabase extends _$AppDatabase {
   /// 2. `dart run build_runner build` puis `dart run drift_dev make-migrations` ;
   /// 3. écrire l'étape `fromXToY` ci-dessous et compléter test/drift/.
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     // Premier lancement : création des tables puis de la bibliothèque (EX-01).
     onCreate: (m) async {
       await m.createAll();
+      await batch((b) => b.insertAll(exerciseFamilies, builtInFamilyRows));
       await batch((b) => b.insertAll(exercises, builtInExercises));
       await batch((b) => b.insertAll(foods, builtInFoods));
     },
@@ -257,6 +261,113 @@ class AppDatabase extends _$AppDatabase {
               ),
               Variable(id),
             ],
+          );
+        }
+      },
+      // v19 : Close Grip et V-Bar Lat Pulldown, même geste, mêmes muscles
+      // secondaires (D68), sans rien de structurel.
+      from18To19: (m, schema) async {
+        for (final id in builtInSecondaryMusclesFixedInV19) {
+          await customUpdate(
+            'UPDATE exercises SET secondary_muscles = ? '
+            'WHERE id = ? AND is_custom = 0',
+            variables: [
+              Variable(
+                const BodyPartListConverter().toSql(
+                  builtInSecondaryMuscles[id]!,
+                ),
+              ),
+              Variable(id),
+            ],
+          );
+        }
+      },
+      // v20 : familles d'exercices (D69), muscles pondérés (D76), doublons de
+      // la bibliothèque fusionnés (D72).
+      from19To20: (m, schema) async {
+        await m.createTable(schema.exerciseFamilies);
+        await m.addColumn(schema.exercises, schema.exercises.muscleWeights);
+        await m.addColumn(schema.exercises, schema.exercises.familyId);
+        // Muscles pondérés : le groupe principal à 100 %, les secondaires à
+        // 50 % (exactement ce que comptait RG-17), exercices perso compris.
+        final rows = await customSelect(
+          'SELECT id, body_part, secondary_muscles FROM exercises',
+        ).get();
+        for (final row in rows) {
+          final weights = weightsFromMainAndSecondary(
+            BodyPart.values.byName(row.read<String>('body_part')),
+            const BodyPartListConverter().fromSql(
+              row.read<String>('secondary_muscles'),
+            ),
+          );
+          await customUpdate(
+            'UPDATE exercises SET muscle_weights = ? WHERE id = ?',
+            variables: [
+              Variable(const MuscleWeightsConverter().toSql(weights)),
+              Variable(row.read<String>('id')),
+            ],
+          );
+        }
+        // Doublons : séances et modèles rattachés à l'exercice gardé, la note
+        // reprise si l'exercice gardé n'en a pas, puis le doublon supprimé.
+        for (final MapEntry(key: dup, value: keep)
+            in builtInMergedDuplicates.entries) {
+          final exists = await customSelect(
+            'SELECT COUNT(*) AS n FROM exercises WHERE id IN (?, ?)',
+            variables: [Variable(dup), Variable(keep)],
+          ).getSingle();
+          if (exists.read<int>('n') < 2) continue;
+          for (final table in ['workout_exercises', 'template_exercises']) {
+            await customUpdate(
+              'UPDATE $table SET exercise_id = ? WHERE exercise_id = ?',
+              variables: [Variable(keep), Variable(dup)],
+            );
+          }
+          await customUpdate(
+            'UPDATE exercises SET note = '
+            '(SELECT note FROM exercises WHERE id = ?) '
+            "WHERE id = ? AND (note IS NULL OR note = '')",
+            variables: [Variable(dup), Variable(keep)],
+          );
+          await customUpdate(
+            'DELETE FROM exercises WHERE id = ?',
+            variables: [Variable(dup)],
+          );
+        }
+        // Familles intégrées et rattachement des exercices intégrés.
+        final now = clock.now();
+        for (final family in builtInFamilies) {
+          await customInsert(
+            'INSERT INTO exercise_families '
+            '(id, name, name_normalized, is_custom, created_at, updated_at) '
+            'VALUES (?, ?, ?, 0, ?, ?)',
+            variables: [
+              Variable(family.id),
+              Variable(family.name),
+              Variable(normalizeForSearch(family.name)),
+              Variable(now),
+              Variable(now),
+            ],
+          );
+        }
+        for (final MapEntry(key: exercise, value: family)
+            in builtInExerciseFamily.entries) {
+          await customUpdate(
+            'UPDATE exercises SET family_id = ? '
+            'WHERE id = ? AND is_custom = 0',
+            variables: [Variable(family), Variable(exercise)],
+          );
+        }
+      },
+      // v21 : libellé court de chaque variante dans sa famille (D77).
+      from20To21: (m, schema) async {
+        await m.addColumn(schema.exercises, schema.exercises.variantLabel);
+        for (final MapEntry(key: id, value: label)
+            in builtInVariantLabel.entries) {
+          await customUpdate(
+            'UPDATE exercises SET variant_label = ? '
+            'WHERE id = ? AND is_custom = 0',
+            variables: [Variable(label), Variable(id)],
           );
         }
       },

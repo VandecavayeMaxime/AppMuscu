@@ -13,11 +13,7 @@ final statsRepositoryProvider = Provider<StatsRepository>(
 /// Ce qu'il faut savoir d'une série validée pour la carte des muscles
 /// (SA-04) : la date de sa séance (pour filtrer par période) et les muscles
 /// travaillés par son exercice (RG-17).
-typedef MuscleUsage = ({
-  DateTime workoutStartedAt,
-  BodyPart main,
-  List<BodyPart> secondary,
-});
+typedef MuscleUsage = ({DateTime workoutStartedAt, Map<BodyPart, int> muscles});
 
 /// Lectures de l'onglet Stats (docs/SPEC.md §5.6). Rien n'y est modifié.
 class StatsRepository {
@@ -85,8 +81,7 @@ class StatsRepository {
         for (final row in rows)
           (
             workoutStartedAt: row.readTable(workout).startedAt,
-            main: row.readTable(exercise).bodyPart,
-            secondary: row.readTable(exercise).secondaryMuscles,
+            muscles: row.readTable(exercise).muscleWeights,
           ),
       ],
     );

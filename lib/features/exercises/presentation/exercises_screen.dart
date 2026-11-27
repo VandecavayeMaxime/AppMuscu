@@ -10,6 +10,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/settings_button.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/exercise_enums.dart';
+import '../domain/exercise_families.dart';
 import 'exercise_enum_labels.dart';
 import 'exercise_providers.dart';
 
@@ -140,8 +141,13 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
                           bottom: 88,
                         ), // place du bouton +
                         itemCount: list.length,
-                        itemBuilder: (context, index) =>
-                            _tile(list[index], usageCounts),
+                        itemBuilder: (context, index) => switch (list[index]) {
+                          ExerciseRow(:final exercise) => _tile(
+                            exercise,
+                            usageCounts,
+                          ),
+                          final FamilyRow row => _familyTile(row, usageCounts),
+                        },
                       ),
                     ),
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -209,6 +215,109 @@ class _ExercisesScreenState extends ConsumerState<ExercisesScreen> {
           : () => context.push('$ownerPath/exercice/${exercise.id}'),
     );
   }
+
+  /// Une famille (D69) : son nom, ses variantes en sous-titre. Dans
+  /// l'onglet, la toucher ouvre la fiche de sa variante la plus faite (la
+  /// principale si aucune) ; dans le sélecteur, une feuille propose de cocher
+  /// les variantes.
+  Widget _familyTile(FamilyRow row, Map<String, int> usageCounts) {
+    final ownerPath = _ownerPath;
+    final theme = Theme.of(context);
+    final picked = [
+      for (final v in row.variants)
+        if (_selected.contains(v.id)) v,
+    ];
+    final first = row.variants.first;
+    final Widget leading;
+    if (picked.isNotEmpty) {
+      leading = CircleAvatar(
+        backgroundColor: theme.colorScheme.primary,
+        child: Icon(Icons.check, color: theme.colorScheme.onPrimary),
+      );
+    } else {
+      final imageAsset = row.variants
+          .map((v) => exerciseMediaFor(v.id)?.imageAsset)
+          .nonNulls
+          .firstOrNull;
+      leading = CircleAvatar(
+        backgroundImage: imageAsset == null ? null : AssetImage(imageAsset),
+        child: imageAsset != null
+            ? null
+            : Text(row.family.name.characters.first.toUpperCase()),
+      );
+    }
+    final used = row.variants.fold<int>(
+      0,
+      (sum, v) => sum + (usageCounts[v.id] ?? 0),
+    );
+    String labels(Iterable<Exercise> variants) =>
+        variants.map((v) => v.variantLabel ?? v.name).join(', ');
+    return ListTile(
+      tileColor: picked.isNotEmpty ? theme.colorScheme.primaryContainer : null,
+      leading: leading,
+      title: Text(row.family.name),
+      subtitle: Text(
+        '${first.bodyPart.label(context)} · '
+        '${labels(picked.isNotEmpty ? picked : row.variants)}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      // Comme un exercice seul : rien pour une famille jamais faite. Pas de
+      // flèche : le sous-titre liste déjà les variantes (demandé).
+      trailing: used == 0
+          ? null
+          : Text('$used', style: theme.textTheme.bodyLarge),
+      onTap: () {
+        if (ownerPath == null) {
+          final mostUsed = row.variants.reduce(
+            (a, b) =>
+                (usageCounts[b.id] ?? 0) > (usageCounts[a.id] ?? 0) ? b : a,
+          );
+          context.go('/exercices/${mostUsed.id}');
+        } else {
+          _pickVariants(row);
+        }
+      },
+      // Sélecteur : un appui long ouvre la fiche de la variante principale,
+      // dont les puces mènent aux autres (comme pour un exercice seul).
+      onLongPress: ownerPath == null
+          ? null
+          : () => context.push('$ownerPath/exercice/${first.id}'),
+    );
+  }
+
+  /// Sélecteur : coche une ou plusieurs variantes d'une famille.
+  Future<void> _pickVariants(FamilyRow row) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => StatefulBuilder(
+      // La feuille a sa propre construction : on la redessine aussi quand
+      // une case change.
+      builder: (context, setSheetState) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                row.family.name,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            for (final variant in row.variants)
+              CheckboxListTile(
+                title: Text(variant.variantLabel ?? variant.name),
+                value: _selected.contains(variant.id),
+                onChanged: (_) {
+                  _toggleSelection(variant.id);
+                  setSheetState(() {});
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   void _toggleSelection(String id) => setState(() {
     _selected.contains(id) ? _selected.remove(id) : _selected.add(id);

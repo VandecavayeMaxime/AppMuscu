@@ -12,6 +12,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../data/exercise_photo_storage.dart';
 import '../data/exercise_repository.dart';
 import '../domain/exercise_enums.dart';
+import '../domain/muscle_weights.dart';
 import 'exercise_enum_labels.dart';
 import 'exercise_providers.dart';
 
@@ -74,7 +75,14 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
     text: widget.initial?.instructions,
   );
   late BodyPart? _bodyPart = widget.initial?.bodyPart;
-  late final _secondaryMuscles = {...?widget.initial?.secondaryMuscles};
+  late final _secondaryMuscles = {
+    if (widget.initial case final initial?)
+      for (final muscle in otherMuscles(
+        initial.muscleWeights,
+        initial.bodyPart,
+      ))
+        muscle.key,
+  };
   late Equipment? _equipment = widget.initial?.equipment;
   late TrackingType _trackingType =
       widget.initial?.trackingType ?? TrackingType.weightReps;

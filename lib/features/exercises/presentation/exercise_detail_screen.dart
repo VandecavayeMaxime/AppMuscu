@@ -15,6 +15,7 @@ import '../../workout/domain/set_numbering.dart';
 import '../../workout/presentation/set_format.dart';
 import '../data/exercise_repository.dart';
 import '../domain/exercise_enums.dart';
+import '../domain/muscle_weights.dart';
 import 'exercise_enum_labels.dart';
 import 'exercise_media_view.dart';
 import 'exercise_providers.dart';
@@ -79,11 +80,22 @@ class _ExerciseDetail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final familyId = exercise.familyId;
+    final familyName = ref.watch(familyNamesProvider)[familyId];
+    final tabBar = TabBar(
+      tabs: [
+        Tab(text: l10n.aboutTab),
+        Tab(text: l10n.historyTab),
+        Tab(text: l10n.statsTab),
+      ],
+    );
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(exercise.name),
+          // Variante d'une famille (D77) : le nom de la famille en titre, la
+          // variante se choisit juste dessous.
+          title: Text(familyName ?? exercise.name),
           actions: [
             // Modifier / supprimer : exercices perso uniquement (EX-05).
             if (exercise.isCustom && allowEditing)
@@ -109,13 +121,19 @@ class _ExerciseDetail extends ConsumerWidget {
                 ],
               ),
           ],
-          bottom: TabBar(
-            tabs: [
-              Tab(text: l10n.aboutTab),
-              Tab(text: l10n.historyTab),
-              Tab(text: l10n.statsTab),
-            ],
-          ),
+          bottom: familyId == null || familyName == null
+              ? tabBar
+              : PreferredSize(
+                  preferredSize: Size.fromHeight(
+                    _VariantChips.height + tabBar.preferredSize.height,
+                  ),
+                  child: Column(
+                    children: [
+                      _VariantChips(familyId: familyId, current: exercise),
+                      tabBar,
+                    ],
+                  ),
+                ),
         ),
         body: TabBarView(
           children: [
@@ -154,6 +172,49 @@ class _ExerciseDetail extends ConsumerWidget {
   }
 }
 
+/// Les variantes de la famille (D77), une puce chacune : en toucher une
+/// affiche sa fiche à la place (même écran, autre exercice).
+class _VariantChips extends ConsumerWidget {
+  const _VariantChips({required this.familyId, required this.current});
+
+  static const height = 52.0;
+
+  final String familyId;
+  final Exercise current;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final variants =
+        ref.watch(familyVariantsProvider(familyId)).value ?? [current];
+    return SizedBox(
+      height: height,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        children: [
+          for (final variant in variants)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(variant.variantLabel ?? variant.name),
+                selected: variant.id == current.id,
+                onSelected: (_) {
+                  if (variant.id == current.id) return;
+                  // Même chemin, dernier segment remplacé : marche depuis
+                  // l'onglet comme depuis une séance ou un modèle.
+                  final path = GoRouterState.of(context).uri.path;
+                  context.replace(
+                    path.replaceFirst(RegExp('${current.id}\$'), variant.id),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 // ─── Onglet « À propos » ─────────────────────────────────────────────────────
 
 class _AboutTab extends ConsumerWidget {
@@ -182,11 +243,16 @@ class _AboutTab extends ConsumerWidget {
           title: Text(l10n.bodyPartFieldLabel),
           trailing: Text(exercise.bodyPart.label(context)),
         ),
-        if (exercise.secondaryMuscles.isNotEmpty)
+        if (otherMuscles(exercise.muscleWeights, exercise.bodyPart).isNotEmpty)
           ListTile(
             title: Text(l10n.secondaryMusclesLabel),
-            trailing: Text(
-              exercise.secondaryMuscles.map((m) => m.label(context)).join(', '),
+            // Sous le titre : la liste avec les pourcentages est trop longue
+            // pour tenir à droite.
+            subtitle: Text(
+              otherMuscles(
+                exercise.muscleWeights,
+                exercise.bodyPart,
+              ).map((m) => '${m.key.label(context)} ${m.value} %').join(', '),
             ),
           ),
         ListTile(

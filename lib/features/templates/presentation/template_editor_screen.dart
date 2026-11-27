@@ -19,6 +19,7 @@ import '../../rest_timer/presentation/rest_line.dart';
 import '../../settings/data/settings_repository.dart';
 import '../../workout/presentation/set_row.dart';
 import '../data/template_repository.dart';
+import '../../exercises/domain/exercise_families.dart';
 
 /// Création (TP-01) ou modification (TP-03) d'un modèle.
 ///
@@ -145,7 +146,13 @@ class _TemplateEditorScreenState extends ConsumerState<TemplateEditorScreen> {
             ? ReorderList(
                 items: [
                   for (final item in draft.exercises)
-                    (key: ObjectKey(item), name: item.exercise.name),
+                    (
+                      key: ObjectKey(item),
+                      name: exerciseTitle(
+                        item.exercise,
+                        ref.watch(familyNamesProvider),
+                      ),
+                    ),
                 ],
                 onMove: (from, to) => _edit(() => draft.moveExercise(from, to)),
                 onDone: () => setState(() => _reordering = false),
@@ -314,7 +321,7 @@ class _DraftExerciseSection extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 20, 8, 8),
                   child: Text(
-                    exercise.name,
+                    exerciseTitle(exercise, ref.watch(familyNamesProvider)),
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: theme.colorScheme.primary,
                     ),

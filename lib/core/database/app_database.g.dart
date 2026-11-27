@@ -3,6 +3,480 @@
 part of 'app_database.dart';
 
 // ignore_for_file: type=lint
+class $ExerciseFamiliesTable extends ExerciseFamilies
+    with TableInfo<$ExerciseFamiliesTable, ExerciseFamily> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExerciseFamiliesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: newId,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: clock.now,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: clock.now,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 100,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameNormalizedMeta = const VerificationMeta(
+    'nameNormalized',
+  );
+  @override
+  late final GeneratedColumn<String> nameNormalized = GeneratedColumn<String>(
+    'name_normalized',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isCustomMeta = const VerificationMeta(
+    'isCustom',
+  );
+  @override
+  late final GeneratedColumn<bool> isCustom = GeneratedColumn<bool>(
+    'is_custom',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_custom" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    name,
+    nameNormalized,
+    isCustom,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'exercise_families';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ExerciseFamily> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('name_normalized')) {
+      context.handle(
+        _nameNormalizedMeta,
+        nameNormalized.isAcceptableOrUnknown(
+          data['name_normalized']!,
+          _nameNormalizedMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_nameNormalizedMeta);
+    }
+    if (data.containsKey('is_custom')) {
+      context.handle(
+        _isCustomMeta,
+        isCustom.isAcceptableOrUnknown(data['is_custom']!, _isCustomMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ExerciseFamily map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExerciseFamily(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      nameNormalized: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name_normalized'],
+      )!,
+      isCustom: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_custom'],
+      )!,
+    );
+  }
+
+  @override
+  $ExerciseFamiliesTable createAlias(String alias) {
+    return $ExerciseFamiliesTable(attachedDatabase, alias);
+  }
+}
+
+class ExerciseFamily extends DataClass implements Insertable<ExerciseFamily> {
+  final String id;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  /// Renseignée = supprimé (ou archivé) aux yeux de l'utilisateur.
+  final DateTime? deletedAt;
+  final String name;
+
+  /// Nom en minuscules sans accents, pour la recherche (EX-02).
+  final String nameNormalized;
+
+  /// `false` pour les familles livrées avec l'app (D71 : l'utilisateur peut
+  /// créer les siennes).
+  final bool isCustom;
+  const ExerciseFamily({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.name,
+    required this.nameNormalized,
+    required this.isCustom,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    map['name'] = Variable<String>(name);
+    map['name_normalized'] = Variable<String>(nameNormalized);
+    map['is_custom'] = Variable<bool>(isCustom);
+    return map;
+  }
+
+  ExerciseFamiliesCompanion toCompanion(bool nullToAbsent) {
+    return ExerciseFamiliesCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      name: Value(name),
+      nameNormalized: Value(nameNormalized),
+      isCustom: Value(isCustom),
+    );
+  }
+
+  factory ExerciseFamily.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExerciseFamily(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      name: serializer.fromJson<String>(json['name']),
+      nameNormalized: serializer.fromJson<String>(json['nameNormalized']),
+      isCustom: serializer.fromJson<bool>(json['isCustom']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'name': serializer.toJson<String>(name),
+      'nameNormalized': serializer.toJson<String>(nameNormalized),
+      'isCustom': serializer.toJson<bool>(isCustom),
+    };
+  }
+
+  ExerciseFamily copyWith({
+    String? id,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    String? name,
+    String? nameNormalized,
+    bool? isCustom,
+  }) => ExerciseFamily(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    name: name ?? this.name,
+    nameNormalized: nameNormalized ?? this.nameNormalized,
+    isCustom: isCustom ?? this.isCustom,
+  );
+  ExerciseFamily copyWithCompanion(ExerciseFamiliesCompanion data) {
+    return ExerciseFamily(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      name: data.name.present ? data.name.value : this.name,
+      nameNormalized: data.nameNormalized.present
+          ? data.nameNormalized.value
+          : this.nameNormalized,
+      isCustom: data.isCustom.present ? data.isCustom.value : this.isCustom,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExerciseFamily(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('name: $name, ')
+          ..write('nameNormalized: $nameNormalized, ')
+          ..write('isCustom: $isCustom')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    name,
+    nameNormalized,
+    isCustom,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExerciseFamily &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.name == this.name &&
+          other.nameNormalized == this.nameNormalized &&
+          other.isCustom == this.isCustom);
+}
+
+class ExerciseFamiliesCompanion extends UpdateCompanion<ExerciseFamily> {
+  final Value<String> id;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String> name;
+  final Value<String> nameNormalized;
+  final Value<bool> isCustom;
+  final Value<int> rowid;
+  const ExerciseFamiliesCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.name = const Value.absent(),
+    this.nameNormalized = const Value.absent(),
+    this.isCustom = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ExerciseFamiliesCompanion.insert({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    required String name,
+    required String nameNormalized,
+    this.isCustom = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : name = Value(name),
+       nameNormalized = Value(nameNormalized);
+  static Insertable<ExerciseFamily> custom({
+    Expression<String>? id,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? name,
+    Expression<String>? nameNormalized,
+    Expression<bool>? isCustom,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (name != null) 'name': name,
+      if (nameNormalized != null) 'name_normalized': nameNormalized,
+      if (isCustom != null) 'is_custom': isCustom,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ExerciseFamiliesCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String>? name,
+    Value<String>? nameNormalized,
+    Value<bool>? isCustom,
+    Value<int>? rowid,
+  }) {
+    return ExerciseFamiliesCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      name: name ?? this.name,
+      nameNormalized: nameNormalized ?? this.nameNormalized,
+      isCustom: isCustom ?? this.isCustom,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (nameNormalized.present) {
+      map['name_normalized'] = Variable<String>(nameNormalized.value);
+    }
+    if (isCustom.present) {
+      map['is_custom'] = Variable<bool>(isCustom.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExerciseFamiliesCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('name: $name, ')
+          ..write('nameNormalized: $nameNormalized, ')
+          ..write('isCustom: $isCustom, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ExercisesTable extends Exercises
     with TableInfo<$ExercisesTable, Exercise> {
   @override
@@ -155,6 +629,41 @@ class $ExercisesTable extends Exercises
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   ).withConverter<List<BodyPart>>($ExercisesTable.$convertersecondaryMuscles);
+  @override
+  late final GeneratedColumnWithTypeConverter<Map<BodyPart, int>, String>
+  muscleWeights = GeneratedColumn<String>(
+    'muscle_weights',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  ).withConverter<Map<BodyPart, int>>($ExercisesTable.$convertermuscleWeights);
+  static const VerificationMeta _familyIdMeta = const VerificationMeta(
+    'familyId',
+  );
+  @override
+  late final GeneratedColumn<String> familyId = GeneratedColumn<String>(
+    'family_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES exercise_families (id)',
+    ),
+  );
+  static const VerificationMeta _variantLabelMeta = const VerificationMeta(
+    'variantLabel',
+  );
+  @override
+  late final GeneratedColumn<String> variantLabel = GeneratedColumn<String>(
+    'variant_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _isCustomMeta = const VerificationMeta(
     'isCustom',
   );
@@ -197,6 +706,9 @@ class $ExercisesTable extends Exercises
     instructions,
     note,
     secondaryMuscles,
+    muscleWeights,
+    familyId,
+    variantLabel,
     isCustom,
     photoPath,
   ];
@@ -274,6 +786,21 @@ class $ExercisesTable extends Exercises
       context.handle(
         _noteMeta,
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('family_id')) {
+      context.handle(
+        _familyIdMeta,
+        familyId.isAcceptableOrUnknown(data['family_id']!, _familyIdMeta),
+      );
+    }
+    if (data.containsKey('variant_label')) {
+      context.handle(
+        _variantLabelMeta,
+        variantLabel.isAcceptableOrUnknown(
+          data['variant_label']!,
+          _variantLabelMeta,
+        ),
       );
     }
     if (data.containsKey('is_custom')) {
@@ -363,6 +890,20 @@ class $ExercisesTable extends Exercises
           data['${effectivePrefix}secondary_muscles'],
         )!,
       ),
+      muscleWeights: $ExercisesTable.$convertermuscleWeights.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}muscle_weights'],
+        )!,
+      ),
+      familyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}family_id'],
+      ),
+      variantLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}variant_label'],
+      ),
       isCustom: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_custom'],
@@ -391,6 +932,8 @@ class $ExercisesTable extends Exercises
       const EnumNameConverter<WeightUnit>(WeightUnit.values);
   static TypeConverter<List<BodyPart>, String> $convertersecondaryMuscles =
       const BodyPartListConverter();
+  static TypeConverter<Map<BodyPart, int>, String> $convertermuscleWeights =
+      const MuscleWeightsConverter();
 }
 
 class Exercise extends DataClass implements Insertable<Exercise> {
@@ -421,9 +964,24 @@ class Exercise extends DataClass implements Insertable<Exercise> {
   /// qu'on la saisisse : fiche, séance, modèle (EX-11). *Ajoutée en v4.*
   final String? note;
 
-  /// Muscles travaillés en plus du groupe musculaire principal (EX-04, EX-09,
-  /// RG-17). *Ajoutée en v5.*
+  /// Plus utilisée depuis la v20 : remplacée par [muscleWeights], où la
+  /// migration a converti ces muscles (50 %). *Ajoutée en v5.*
   final List<BodyPart> secondaryMuscles;
+
+  /// Muscles pondérés (D76, RG-17) : implication de chaque muscle, le groupe
+  /// [bodyPart] compris (100 % pour le principal). Source de vérité des
+  /// muscles d'un exercice. *Ajoutée en v20.*
+  final Map<BodyPart, int> muscleWeights;
+
+  /// Famille de l'exercice (D69) : `null` s'il n'en a pas. Les variantes d'une
+  /// famille ne diffèrent que par la prise et/ou le matériel (D74).
+  /// *Ajoutée en v20.*
+  final String? familyId;
+
+  /// Libellé court de la variante dans sa famille (D77) : ce qui la distingue
+  /// (matériel, prise), ex. « Haltères ». Affiché « Famille · Libellé ».
+  /// `null` hors famille. *Ajoutée en v21.*
+  final String? variantLabel;
 
   /// `false` pour les exercices livrés avec l'app.
   final bool isCustom;
@@ -447,6 +1005,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     this.instructions,
     this.note,
     required this.secondaryMuscles,
+    required this.muscleWeights,
+    this.familyId,
+    this.variantLabel,
     required this.isCustom,
     this.photoPath,
   });
@@ -495,6 +1056,17 @@ class Exercise extends DataClass implements Insertable<Exercise> {
         $ExercisesTable.$convertersecondaryMuscles.toSql(secondaryMuscles),
       );
     }
+    {
+      map['muscle_weights'] = Variable<String>(
+        $ExercisesTable.$convertermuscleWeights.toSql(muscleWeights),
+      );
+    }
+    if (!nullToAbsent || familyId != null) {
+      map['family_id'] = Variable<String>(familyId);
+    }
+    if (!nullToAbsent || variantLabel != null) {
+      map['variant_label'] = Variable<String>(variantLabel);
+    }
     map['is_custom'] = Variable<bool>(isCustom);
     if (!nullToAbsent || photoPath != null) {
       map['photo_path'] = Variable<String>(photoPath);
@@ -524,6 +1096,13 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           : Value(instructions),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       secondaryMuscles: Value(secondaryMuscles),
+      muscleWeights: Value(muscleWeights),
+      familyId: familyId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(familyId),
+      variantLabel: variantLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(variantLabel),
       isCustom: Value(isCustom),
       photoPath: photoPath == null && nullToAbsent
           ? const Value.absent()
@@ -561,6 +1140,11 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       secondaryMuscles: serializer.fromJson<List<BodyPart>>(
         json['secondaryMuscles'],
       ),
+      muscleWeights: serializer.fromJson<Map<BodyPart, int>>(
+        json['muscleWeights'],
+      ),
+      familyId: serializer.fromJson<String?>(json['familyId']),
+      variantLabel: serializer.fromJson<String?>(json['variantLabel']),
       isCustom: serializer.fromJson<bool>(json['isCustom']),
       photoPath: serializer.fromJson<String?>(json['photoPath']),
     );
@@ -591,6 +1175,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       'instructions': serializer.toJson<String?>(instructions),
       'note': serializer.toJson<String?>(note),
       'secondaryMuscles': serializer.toJson<List<BodyPart>>(secondaryMuscles),
+      'muscleWeights': serializer.toJson<Map<BodyPart, int>>(muscleWeights),
+      'familyId': serializer.toJson<String?>(familyId),
+      'variantLabel': serializer.toJson<String?>(variantLabel),
       'isCustom': serializer.toJson<bool>(isCustom),
       'photoPath': serializer.toJson<String?>(photoPath),
     };
@@ -611,6 +1198,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     Value<String?> instructions = const Value.absent(),
     Value<String?> note = const Value.absent(),
     List<BodyPart>? secondaryMuscles,
+    Map<BodyPart, int>? muscleWeights,
+    Value<String?> familyId = const Value.absent(),
+    Value<String?> variantLabel = const Value.absent(),
     bool? isCustom,
     Value<String?> photoPath = const Value.absent(),
   }) => Exercise(
@@ -630,6 +1220,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     instructions: instructions.present ? instructions.value : this.instructions,
     note: note.present ? note.value : this.note,
     secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles,
+    muscleWeights: muscleWeights ?? this.muscleWeights,
+    familyId: familyId.present ? familyId.value : this.familyId,
+    variantLabel: variantLabel.present ? variantLabel.value : this.variantLabel,
     isCustom: isCustom ?? this.isCustom,
     photoPath: photoPath.present ? photoPath.value : this.photoPath,
   );
@@ -661,6 +1254,13 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       secondaryMuscles: data.secondaryMuscles.present
           ? data.secondaryMuscles.value
           : this.secondaryMuscles,
+      muscleWeights: data.muscleWeights.present
+          ? data.muscleWeights.value
+          : this.muscleWeights,
+      familyId: data.familyId.present ? data.familyId.value : this.familyId,
+      variantLabel: data.variantLabel.present
+          ? data.variantLabel.value
+          : this.variantLabel,
       isCustom: data.isCustom.present ? data.isCustom.value : this.isCustom,
       photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
     );
@@ -683,6 +1283,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           ..write('instructions: $instructions, ')
           ..write('note: $note, ')
           ..write('secondaryMuscles: $secondaryMuscles, ')
+          ..write('muscleWeights: $muscleWeights, ')
+          ..write('familyId: $familyId, ')
+          ..write('variantLabel: $variantLabel, ')
           ..write('isCustom: $isCustom, ')
           ..write('photoPath: $photoPath')
           ..write(')'))
@@ -705,6 +1308,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     instructions,
     note,
     secondaryMuscles,
+    muscleWeights,
+    familyId,
+    variantLabel,
     isCustom,
     photoPath,
   );
@@ -726,6 +1332,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           other.instructions == this.instructions &&
           other.note == this.note &&
           other.secondaryMuscles == this.secondaryMuscles &&
+          other.muscleWeights == this.muscleWeights &&
+          other.familyId == this.familyId &&
+          other.variantLabel == this.variantLabel &&
           other.isCustom == this.isCustom &&
           other.photoPath == this.photoPath);
 }
@@ -745,6 +1354,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
   final Value<String?> instructions;
   final Value<String?> note;
   final Value<List<BodyPart>> secondaryMuscles;
+  final Value<Map<BodyPart, int>> muscleWeights;
+  final Value<String?> familyId;
+  final Value<String?> variantLabel;
   final Value<bool> isCustom;
   final Value<String?> photoPath;
   final Value<int> rowid;
@@ -763,6 +1375,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     this.instructions = const Value.absent(),
     this.note = const Value.absent(),
     this.secondaryMuscles = const Value.absent(),
+    this.muscleWeights = const Value.absent(),
+    this.familyId = const Value.absent(),
+    this.variantLabel = const Value.absent(),
     this.isCustom = const Value.absent(),
     this.photoPath = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -782,6 +1397,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     this.instructions = const Value.absent(),
     this.note = const Value.absent(),
     this.secondaryMuscles = const Value.absent(),
+    this.muscleWeights = const Value.absent(),
+    this.familyId = const Value.absent(),
+    this.variantLabel = const Value.absent(),
     this.isCustom = const Value.absent(),
     this.photoPath = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -805,6 +1423,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     Expression<String>? instructions,
     Expression<String>? note,
     Expression<String>? secondaryMuscles,
+    Expression<String>? muscleWeights,
+    Expression<String>? familyId,
+    Expression<String>? variantLabel,
     Expression<bool>? isCustom,
     Expression<String>? photoPath,
     Expression<int>? rowid,
@@ -825,6 +1446,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
       if (instructions != null) 'instructions': instructions,
       if (note != null) 'note': note,
       if (secondaryMuscles != null) 'secondary_muscles': secondaryMuscles,
+      if (muscleWeights != null) 'muscle_weights': muscleWeights,
+      if (familyId != null) 'family_id': familyId,
+      if (variantLabel != null) 'variant_label': variantLabel,
       if (isCustom != null) 'is_custom': isCustom,
       if (photoPath != null) 'photo_path': photoPath,
       if (rowid != null) 'rowid': rowid,
@@ -846,6 +1470,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     Value<String?>? instructions,
     Value<String?>? note,
     Value<List<BodyPart>>? secondaryMuscles,
+    Value<Map<BodyPart, int>>? muscleWeights,
+    Value<String?>? familyId,
+    Value<String?>? variantLabel,
     Value<bool>? isCustom,
     Value<String?>? photoPath,
     Value<int>? rowid,
@@ -865,6 +1492,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
       instructions: instructions ?? this.instructions,
       note: note ?? this.note,
       secondaryMuscles: secondaryMuscles ?? this.secondaryMuscles,
+      muscleWeights: muscleWeights ?? this.muscleWeights,
+      familyId: familyId ?? this.familyId,
+      variantLabel: variantLabel ?? this.variantLabel,
       isCustom: isCustom ?? this.isCustom,
       photoPath: photoPath ?? this.photoPath,
       rowid: rowid ?? this.rowid,
@@ -928,6 +1558,17 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
         ),
       );
     }
+    if (muscleWeights.present) {
+      map['muscle_weights'] = Variable<String>(
+        $ExercisesTable.$convertermuscleWeights.toSql(muscleWeights.value),
+      );
+    }
+    if (familyId.present) {
+      map['family_id'] = Variable<String>(familyId.value);
+    }
+    if (variantLabel.present) {
+      map['variant_label'] = Variable<String>(variantLabel.value);
+    }
     if (isCustom.present) {
       map['is_custom'] = Variable<bool>(isCustom.value);
     }
@@ -957,6 +1598,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
           ..write('instructions: $instructions, ')
           ..write('note: $note, ')
           ..write('secondaryMuscles: $secondaryMuscles, ')
+          ..write('muscleWeights: $muscleWeights, ')
+          ..write('familyId: $familyId, ')
+          ..write('variantLabel: $variantLabel, ')
           ..write('isCustom: $isCustom, ')
           ..write('photoPath: $photoPath, ')
           ..write('rowid: $rowid')
@@ -6222,6 +6866,9 @@ class FoodEntriesCompanion extends UpdateCompanion<FoodEntry> {
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $ExerciseFamiliesTable exerciseFamilies = $ExerciseFamiliesTable(
+    this,
+  );
   late final $ExercisesTable exercises = $ExercisesTable(this);
   late final $TemplatesTable templates = $TemplatesTable(this);
   late final $TemplateExercisesTable templateExercises =
@@ -6279,6 +6926,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    exerciseFamilies,
     exercises,
     templates,
     templateExercises,
@@ -6340,6 +6988,354 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ]);
 }
 
+typedef $$ExerciseFamiliesTableCreateCompanionBuilder =
+    ExerciseFamiliesCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      required String name,
+      required String nameNormalized,
+      Value<bool> isCustom,
+      Value<int> rowid,
+    });
+typedef $$ExerciseFamiliesTableUpdateCompanionBuilder =
+    ExerciseFamiliesCompanion Function({
+      Value<String> id,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String> name,
+      Value<String> nameNormalized,
+      Value<bool> isCustom,
+      Value<int> rowid,
+    });
+
+final class $$ExerciseFamiliesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $ExerciseFamiliesTable, ExerciseFamily> {
+  $$ExerciseFamiliesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$ExercisesTable, List<Exercise>>
+  _exercisesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.exercises,
+    aliasName: 'exercise_families__id__exercises__family_id',
+  );
+
+  $$ExercisesTableProcessedTableManager get exercisesRefs {
+    final manager = $$ExercisesTableTableManager(
+      $_db,
+      $_db.exercises,
+    ).filter((f) => f.familyId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_exercisesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$ExerciseFamiliesTableFilterComposer
+    extends Composer<_$AppDatabase, $ExerciseFamiliesTable> {
+  $$ExerciseFamiliesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nameNormalized => $composableBuilder(
+    column: $table.nameNormalized,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isCustom => $composableBuilder(
+    column: $table.isCustom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> exercisesRefs(
+    Expression<bool> Function($$ExercisesTableFilterComposer f) f,
+  ) {
+    final $$ExercisesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.exercises,
+      getReferencedColumn: (t) => t.familyId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExercisesTableFilterComposer(
+            $db: $db,
+            $table: $db.exercises,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$ExerciseFamiliesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ExerciseFamiliesTable> {
+  $$ExerciseFamiliesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nameNormalized => $composableBuilder(
+    column: $table.nameNormalized,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isCustom => $composableBuilder(
+    column: $table.isCustom,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ExerciseFamiliesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ExerciseFamiliesTable> {
+  $$ExerciseFamiliesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get nameNormalized => $composableBuilder(
+    column: $table.nameNormalized,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isCustom =>
+      $composableBuilder(column: $table.isCustom, builder: (column) => column);
+
+  Expression<T> exercisesRefs<T extends Object>(
+    Expression<T> Function($$ExercisesTableAnnotationComposer a) f,
+  ) {
+    final $$ExercisesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.exercises,
+      getReferencedColumn: (t) => t.familyId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExercisesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.exercises,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$ExerciseFamiliesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ExerciseFamiliesTable,
+          ExerciseFamily,
+          $$ExerciseFamiliesTableFilterComposer,
+          $$ExerciseFamiliesTableOrderingComposer,
+          $$ExerciseFamiliesTableAnnotationComposer,
+          $$ExerciseFamiliesTableCreateCompanionBuilder,
+          $$ExerciseFamiliesTableUpdateCompanionBuilder,
+          (ExerciseFamily, $$ExerciseFamiliesTableReferences),
+          ExerciseFamily,
+          PrefetchHooks Function({bool exercisesRefs})
+        > {
+  $$ExerciseFamiliesTableTableManager(
+    _$AppDatabase db,
+    $ExerciseFamiliesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExerciseFamiliesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ExerciseFamiliesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ExerciseFamiliesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> nameNormalized = const Value.absent(),
+                Value<bool> isCustom = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ExerciseFamiliesCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                name: name,
+                nameNormalized: nameNormalized,
+                isCustom: isCustom,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                required String name,
+                required String nameNormalized,
+                Value<bool> isCustom = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ExerciseFamiliesCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                name: name,
+                nameNormalized: nameNormalized,
+                isCustom: isCustom,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ExerciseFamiliesTable, ExerciseFamily>(table),
+                  $$ExerciseFamiliesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({exercisesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (exercisesRefs) db.exercises],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (exercisesRefs)
+                    await $_getPrefetchedData<
+                      ExerciseFamily,
+                      $ExerciseFamiliesTable,
+                      Exercise
+                    >(
+                      currentTable: table,
+                      referencedTable: $$ExerciseFamiliesTableReferences
+                          ._exercisesRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$ExerciseFamiliesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).exercisesRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.familyId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ExerciseFamiliesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ExerciseFamiliesTable,
+      ExerciseFamily,
+      $$ExerciseFamiliesTableFilterComposer,
+      $$ExerciseFamiliesTableOrderingComposer,
+      $$ExerciseFamiliesTableAnnotationComposer,
+      $$ExerciseFamiliesTableCreateCompanionBuilder,
+      $$ExerciseFamiliesTableUpdateCompanionBuilder,
+      (ExerciseFamily, $$ExerciseFamiliesTableReferences),
+      ExerciseFamily,
+      PrefetchHooks Function({bool exercisesRefs})
+    >;
 typedef $$ExercisesTableCreateCompanionBuilder = ExercisesCompanion Function({
   Value<String> id,
   Value<DateTime> createdAt,
@@ -6355,6 +7351,9 @@ typedef $$ExercisesTableCreateCompanionBuilder = ExercisesCompanion Function({
   Value<String?> instructions,
   Value<String?> note,
   Value<List<BodyPart>> secondaryMuscles,
+  Value<Map<BodyPart, int>> muscleWeights,
+  Value<String?> familyId,
+  Value<String?> variantLabel,
   Value<bool> isCustom,
   Value<String?> photoPath,
   Value<int> rowid,
@@ -6374,6 +7373,9 @@ typedef $$ExercisesTableUpdateCompanionBuilder = ExercisesCompanion Function({
   Value<String?> instructions,
   Value<String?> note,
   Value<List<BodyPart>> secondaryMuscles,
+  Value<Map<BodyPart, int>> muscleWeights,
+  Value<String?> familyId,
+  Value<String?> variantLabel,
   Value<bool> isCustom,
   Value<String?> photoPath,
   Value<int> rowid,
@@ -6382,6 +7384,24 @@ typedef $$ExercisesTableUpdateCompanionBuilder = ExercisesCompanion Function({
 final class $$ExercisesTableReferences
     extends BaseReferences<_$AppDatabase, $ExercisesTable, Exercise> {
   $$ExercisesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ExerciseFamiliesTable _familyIdTable(_$AppDatabase db) => db
+      .exerciseFamilies
+      .createAlias('exercises__family_id__exercise_families__id');
+
+  $$ExerciseFamiliesTableProcessedTableManager? get familyId {
+    final $_column = $_itemColumn<String>('family_id');
+    if ($_column == null) return null;
+    final manager = $$ExerciseFamiliesTableTableManager(
+      $_db,
+      $_db.exerciseFamilies,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_familyIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static MultiTypedResultKey<$TemplateExercisesTable, List<TemplateExercise>>
   _templateExercisesRefsTable(_$AppDatabase db) =>
@@ -6509,6 +7529,17 @@ class $$ExercisesTableFilterComposer
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
+  ColumnWithTypeConverterFilters<Map<BodyPart, int>, Map<BodyPart, int>, String>
+  get muscleWeights => $composableBuilder(
+    column: $table.muscleWeights,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get variantLabel => $composableBuilder(
+    column: $table.variantLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<bool> get isCustom => $composableBuilder(
     column: $table.isCustom,
     builder: (column) => ColumnFilters(column),
@@ -6518,6 +7549,29 @@ class $$ExercisesTableFilterComposer
     column: $table.photoPath,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$ExerciseFamiliesTableFilterComposer get familyId {
+    final $$ExerciseFamiliesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.familyId,
+      referencedTable: $db.exerciseFamilies,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExerciseFamiliesTableFilterComposer(
+            $db: $db,
+            $table: $db.exerciseFamilies,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<bool> templateExercisesRefs(
     Expression<bool> Function($$TemplateExercisesTableFilterComposer f) f,
@@ -6649,6 +7703,16 @@ class $$ExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get muscleWeights => $composableBuilder(
+    column: $table.muscleWeights,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get variantLabel => $composableBuilder(
+    column: $table.variantLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isCustom => $composableBuilder(
     column: $table.isCustom,
     builder: (column) => ColumnOrderings(column),
@@ -6658,6 +7722,29 @@ class $$ExercisesTableOrderingComposer
     column: $table.photoPath,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$ExerciseFamiliesTableOrderingComposer get familyId {
+    final $$ExerciseFamiliesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.familyId,
+      referencedTable: $db.exerciseFamilies,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExerciseFamiliesTableOrderingComposer(
+            $db: $db,
+            $table: $db.exerciseFamilies,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$ExercisesTableAnnotationComposer
@@ -6726,11 +7813,45 @@ class $$ExercisesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumnWithTypeConverter<Map<BodyPart, int>, String>
+  get muscleWeights => $composableBuilder(
+    column: $table.muscleWeights,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get variantLabel => $composableBuilder(
+    column: $table.variantLabel,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get isCustom =>
       $composableBuilder(column: $table.isCustom, builder: (column) => column);
 
   GeneratedColumn<String> get photoPath =>
       $composableBuilder(column: $table.photoPath, builder: (column) => column);
+
+  $$ExerciseFamiliesTableAnnotationComposer get familyId {
+    final $$ExerciseFamiliesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.familyId,
+      referencedTable: $db.exerciseFamilies,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExerciseFamiliesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.exerciseFamilies,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<T> templateExercisesRefs<T extends Object>(
     Expression<T> Function($$TemplateExercisesTableAnnotationComposer a) f,
@@ -6798,6 +7919,7 @@ class $$ExercisesTableTableManager
           (Exercise, $$ExercisesTableReferences),
           Exercise,
           PrefetchHooks Function({
+            bool familyId,
             bool templateExercisesRefs,
             bool workoutExercisesRefs,
           })
@@ -6829,6 +7951,9 @@ class $$ExercisesTableTableManager
                 Value<String?> instructions = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<List<BodyPart>> secondaryMuscles = const Value.absent(),
+                Value<Map<BodyPart, int>> muscleWeights = const Value.absent(),
+                Value<String?> familyId = const Value.absent(),
+                Value<String?> variantLabel = const Value.absent(),
                 Value<bool> isCustom = const Value.absent(),
                 Value<String?> photoPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -6847,6 +7972,9 @@ class $$ExercisesTableTableManager
                 instructions: instructions,
                 note: note,
                 secondaryMuscles: secondaryMuscles,
+                muscleWeights: muscleWeights,
+                familyId: familyId,
+                variantLabel: variantLabel,
                 isCustom: isCustom,
                 photoPath: photoPath,
                 rowid: rowid,
@@ -6867,6 +7995,9 @@ class $$ExercisesTableTableManager
                 Value<String?> instructions = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<List<BodyPart>> secondaryMuscles = const Value.absent(),
+                Value<Map<BodyPart, int>> muscleWeights = const Value.absent(),
+                Value<String?> familyId = const Value.absent(),
+                Value<String?> variantLabel = const Value.absent(),
                 Value<bool> isCustom = const Value.absent(),
                 Value<String?> photoPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -6885,6 +8016,9 @@ class $$ExercisesTableTableManager
                 instructions: instructions,
                 note: note,
                 secondaryMuscles: secondaryMuscles,
+                muscleWeights: muscleWeights,
+                familyId: familyId,
+                variantLabel: variantLabel,
                 isCustom: isCustom,
                 photoPath: photoPath,
                 rowid: rowid,
@@ -6898,14 +8032,47 @@ class $$ExercisesTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({templateExercisesRefs = false, workoutExercisesRefs = false}) {
+              ({
+                familyId = false,
+                templateExercisesRefs = false,
+                workoutExercisesRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (templateExercisesRefs) db.templateExercises,
                     if (workoutExercisesRefs) db.workoutExercises,
                   ],
-                  addJoins: null,
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (familyId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.familyId,
+                            referencedTable: $$ExercisesTableReferences
+                                ._familyIdTable(db),
+                            referencedColumn: $$ExercisesTableReferences
+                                ._familyIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (templateExercisesRefs)
@@ -6971,6 +8138,7 @@ typedef $$ExercisesTableProcessedTableManager =
       (Exercise, $$ExercisesTableReferences),
       Exercise,
       PrefetchHooks Function({
+        bool familyId,
         bool templateExercisesRefs,
         bool workoutExercisesRefs,
       })
@@ -11080,6 +12248,8 @@ typedef $$FoodEntriesTableProcessedTableManager =
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
+  $$ExerciseFamiliesTableTableManager get exerciseFamilies =>
+      $$ExerciseFamiliesTableTableManager(_db, _db.exerciseFamilies);
   $$ExercisesTableTableManager get exercises =>
       $$ExercisesTableTableManager(_db, _db.exercises);
   $$TemplatesTableTableManager get templates =>

@@ -16,6 +16,8 @@ import '../domain/workout_details.dart';
 import '../domain/workout_summary.dart';
 import 'set_format.dart';
 import 'workout_providers.dart';
+import '../../exercises/presentation/exercise_providers.dart';
+import '../../exercises/domain/exercise_families.dart';
 
 /// Résumé affiché à la fin d'une séance (WO-18) : chiffres clés, puis chaque
 /// exercice avec ses séries et sa comparaison avec la dernière fois. Il
@@ -241,7 +243,10 @@ class _ExerciseSummaryCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(exercise.name, style: theme.textTheme.titleMedium),
+            Text(
+              exerciseTitle(exercise, ref.watch(familyNamesProvider)),
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             for (final (index, set) in sets.indexed)
               Padding(

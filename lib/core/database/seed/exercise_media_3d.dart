@@ -182,12 +182,6 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Shoulder_Press_anim.webp',
     animationAspectRatio: 1.0,
   ),
-  // Overhead Tricep Extension
-  '1c3058a5-4f3c-40df-a1fc-9702b71aca3b': ExerciseMedia(
-    imageAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension.webp',
-    animationAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension_anim.webp',
-    animationAspectRatio: 1.0,
-  ),
   // Overhead Tricep Extension (Dumbbell)
   '0eb0d8dd-a111-4723-829d-898eb7510e07': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension.webp',
@@ -205,12 +199,6 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     imageAsset: 'assets/exercises/3d/Forearm_Plank.webp',
     animationAsset: 'assets/exercises/3d/Forearm_Plank_anim.webp',
     animationAspectRatio: 1.778,
-  ),
-  // Preacher Curl
-  'ffc2e8c2-dd9c-48cb-a067-70df475e20f7': ExerciseMedia(
-    imageAsset: 'assets/exercises/3d/Preacher_Curl.webp',
-    animationAsset: 'assets/exercises/3d/Preacher_Curl_anim.webp',
-    animationAspectRatio: 1.071,
   ),
   // Preacher Curl (Barbell)
   '623e03b7-0c53-4fc0-8a24-ca8f540d2024': ExerciseMedia(

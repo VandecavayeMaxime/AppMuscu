@@ -17,6 +17,7 @@ Exercise exercise(String name, [TrackingType type = TrackingType.weightReps]) =>
       equipment: Equipment.barbell,
       bodyPart: BodyPart.chest,
       secondaryMuscles: const [],
+      muscleWeights: const {BodyPart.chest: 100},
       trackingType: type,
       weightUnit: WeightUnit.kg,
       isCustom: false,

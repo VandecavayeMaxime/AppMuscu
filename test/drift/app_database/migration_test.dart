@@ -2,6 +2,7 @@
 // Base générée par `dart run drift_dev make-migrations`, complétée à la main.
 import 'package:app_muscu/core/database/app_database.dart';
 import 'package:app_muscu/core/database/seed/built_in_exercises.dart';
+import 'package:app_muscu/core/database/seed/exercise_families.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,9 @@ import 'generated/schema_v12.dart' as v12;
 import 'generated/schema_v13.dart' as v13;
 import 'generated/schema_v17.dart' as v17;
 import 'generated/schema_v18.dart' as v18;
+import 'generated/schema_v19.dart' as v19;
+import 'generated/schema_v20.dart' as v20;
+import 'generated/schema_v21.dart' as v21;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -661,6 +665,222 @@ void main() {
         };
         expect(rows[rowId]!.secondaryMuscles, 'biceps,trapeziusLower');
         expect(rows[otherId]!.secondaryMuscles, 'biceps');
+      },
+    );
+  });
+
+  test('v18 → v19 : Close Grip et V-Bar Lat Pulldown ont les mêmes muscles '
+      'secondaires (D68)', () async {
+    v18.ExercisesData exercise(
+      String id, {
+      required String name,
+      required String secondaryMuscles,
+      int isCustom = 0,
+    }) => v18.ExercisesData(
+      id: id,
+      createdAt: 0,
+      updatedAt: 0,
+      name: name,
+      nameNormalized: name.toLowerCase(),
+      equipment: 'cable',
+      bodyPart: 'lats',
+      trackingType: 'weightReps',
+      weightUnit: 'kg',
+      secondaryMuscles: secondaryMuscles,
+      isCustom: isCustom,
+    );
+    const closeId = '7323de34-2cd7-4f0f-b736-b638276ae075';
+    const vBarId = 'caaa25f3-7fec-4461-ae66-98848e9c3c9e';
+    const otherId = 'other-pulldown';
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 18,
+      newVersion: 19,
+      createOld: v18.DatabaseAtV18.new,
+      createNew: v19.DatabaseAtV19.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.exercises, [
+          exercise(
+            closeId,
+            name: 'Close Grip Lat Pulldown',
+            secondaryMuscles: 'biceps,shoulders,trapeziusUpper',
+          ),
+          exercise(
+            vBarId,
+            name: 'V-Bar Lat Pulldown',
+            secondaryMuscles: 'biceps,trapeziusUpper',
+          ),
+          // Un exercice perso n'est jamais modifié.
+          exercise(
+            otherId,
+            name: 'Mon tirage',
+            secondaryMuscles: 'biceps',
+            isCustom: 1,
+          ),
+        ]);
+      },
+      validateItems: (newDb) async {
+        final rows = {
+          for (final row in await newDb.select(newDb.exercises).get())
+            row.id: row,
+        };
+        const expected = 'biceps,shoulders,trapeziusLower';
+        expect(rows[closeId]!.secondaryMuscles, expected);
+        expect(rows[vBarId]!.secondaryMuscles, expected);
+        expect(rows[otherId]!.secondaryMuscles, 'biceps');
+      },
+    );
+  });
+
+  test('v19 → v20 : muscles pondérés, doublons fusionnés, familles '
+      '(D69, D72, D76)', () async {
+    v19.ExercisesData exercise(
+      String id, {
+      required String name,
+      String bodyPart = 'biceps',
+      String secondaryMuscles = '',
+      String? note,
+      int isCustom = 0,
+    }) => v19.ExercisesData(
+      id: id,
+      createdAt: 0,
+      updatedAt: 0,
+      name: name,
+      nameNormalized: name.toLowerCase(),
+      equipment: 'barbell',
+      bodyPart: bodyPart,
+      trackingType: 'weightReps',
+      weightUnit: 'kg',
+      secondaryMuscles: secondaryMuscles,
+      note: note,
+      isCustom: isCustom,
+    );
+    // Preacher Curl (Barbell) est un doublon de Preacher Curl.
+    const customId = 'perso';
+    final keep = builtInMergedDuplicates.entries.first;
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 19,
+      newVersion: 20,
+      createOld: v19.DatabaseAtV19.new,
+      createNew: v20.DatabaseAtV20.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.exercises, [
+          exercise(keep.value, name: 'Gardé', secondaryMuscles: 'forearms'),
+          exercise(keep.key, name: 'Doublon', note: 'Siège cran 4'),
+          exercise(
+            customId,
+            name: 'Mon développé',
+            bodyPart: 'chest',
+            secondaryMuscles: 'triceps,shoulders',
+            isCustom: 1,
+          ),
+        ]);
+        batch.insert(
+          oldDb.workouts,
+          const v19.WorkoutsData(
+            id: 'w',
+            createdAt: 0,
+            updatedAt: 0,
+            name: 'Séance',
+            startedAt: 0,
+          ),
+        );
+        batch.insert(
+          oldDb.workoutExercises,
+          v19.WorkoutExercisesData(
+            id: 'we',
+            workoutId: 'w',
+            exerciseId: keep.key,
+            position: 0,
+          ),
+        );
+        batch.insert(
+          oldDb.templates,
+          const v19.TemplatesData(
+            id: 't',
+            createdAt: 0,
+            updatedAt: 0,
+            name: 'Modèle',
+            position: 0,
+          ),
+        );
+        batch.insert(
+          oldDb.templateExercises,
+          v19.TemplateExercisesData(
+            id: 'te',
+            templateId: 't',
+            exerciseId: keep.key,
+            position: 0,
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        final rows = {
+          for (final row in await newDb.select(newDb.exercises).get())
+            row.id: row,
+        };
+        // Doublon supprimé, son historique et sa note repris par l'autre.
+        expect(rows.containsKey(keep.key), isFalse);
+        expect(rows[keep.value]!.note, 'Siège cran 4');
+        final we = await newDb.select(newDb.workoutExercises).getSingle();
+        expect(we.exerciseId, keep.value);
+        final te = await newDb.select(newDb.templateExercises).getSingle();
+        expect(te.exerciseId, keep.value);
+        // Muscles pondérés : principal 100 %, secondaires 50 %.
+        expect(rows[keep.value]!.muscleWeights, 'biceps:100,forearms:50');
+        expect(
+          rows[customId]!.muscleWeights,
+          'chest:100,shoulders:50,triceps:50',
+        );
+        // Familles : toutes créées ; l'exercice intégré rattaché, le perso non.
+        final families = await newDb.select(newDb.exerciseFamilies).get();
+        expect(families, hasLength(builtInFamilies.length));
+        expect(rows[keep.value]!.familyId, builtInExerciseFamily[keep.value]);
+        expect(rows[customId]!.familyId, equals(null));
+      },
+    );
+  });
+
+  test('v20 → v21 : libellé court des variantes intégrées (D77)', () async {
+    final benchId = builtInVariantLabel.keys.first;
+    v20.ExercisesData exercise(String id, {int isCustom = 0}) =>
+        v20.ExercisesData(
+          id: id,
+          createdAt: 0,
+          updatedAt: 0,
+          name: id,
+          nameNormalized: id,
+          equipment: 'barbell',
+          bodyPart: 'chest',
+          trackingType: 'weightReps',
+          weightUnit: 'kg',
+          secondaryMuscles: '',
+          muscleWeights: 'chest:100',
+          isCustom: isCustom,
+        );
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 20,
+      newVersion: 21,
+      createOld: v20.DatabaseAtV20.new,
+      createNew: v21.DatabaseAtV21.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.exercises, [
+          exercise(benchId),
+          exercise('perso', isCustom: 1),
+        ]);
+      },
+      validateItems: (newDb) async {
+        final rows = {
+          for (final row in await newDb.select(newDb.exercises).get())
+            row.id: row,
+        };
+        expect(rows[benchId]!.variantLabel, builtInVariantLabel[benchId]);
+        expect(rows['perso']!.variantLabel, equals(null));
       },
     );
   });

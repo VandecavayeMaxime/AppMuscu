@@ -6,19 +6,19 @@ import 'chart_point.dart';
 import 'weekly_sessions.dart';
 
 /// Ce qu'il faut savoir d'une série validée pour la compter dans la charge
-/// musculaire : le groupe principal et les muscles secondaires de son
-/// exercice (RG-17). Une entrée par série (pas par exercice).
-typedef CountedSet = ({BodyPart main, List<BodyPart> secondary});
+/// musculaire : les muscles pondérés de son exercice (RG-17, D76), en
+/// pourcentage. Une entrée par série (pas par exercice).
+typedef CountedSet = ({Map<BodyPart, int> muscles});
 
-/// Séries par muscle (RG-17) : chaque entrée de [sets] compte 1 pour son
-/// groupe principal et ½ pour chacun de ses muscles secondaires. Les muscles
-/// sans aucune série n'apparaissent pas dans le résultat.
+/// Séries par muscle (RG-17, D76) : chaque entrée de [sets] compte, pour
+/// chaque muscle, son implication (100 % → 1 série, 50 % → ½, 25 % → ¼…).
+/// Les muscles sans aucune série n'apparaissent pas dans le résultat.
 Map<BodyPart, double> muscleLoad(Iterable<CountedSet> sets) {
   final load = <BodyPart, double>{};
   for (final set in sets) {
-    load[set.main] = (load[set.main] ?? 0) + 1;
-    for (final secondary in set.secondary) {
-      load[secondary] = (load[secondary] ?? 0) + 0.5;
+    for (final MapEntry(key: part, value: weight) in set.muscles.entries) {
+      if (weight <= 0) continue;
+      load[part] = (load[part] ?? 0) + weight / 100;
     }
   }
   return load;
@@ -95,13 +95,12 @@ List<MapEntry<BodyPart, double>> rankedMuscles(Map<BodyPart, double> load) {
 /// structure, sans import).
 typedef WeeklyCountedSet = ({
   DateTime workoutStartedAt,
-  BodyPart main,
-  List<BodyPart> secondary,
+  Map<BodyPart, int> muscles,
 });
 
 /// Un point par semaine (SA-04) : le nombre de séries d'un muscle précis
-/// cette semaine-là (1 pour le groupe principal, ½ pour un muscle secondaire,
-/// comme [muscleLoad]), ou le nombre total de séries validées (toutes
+/// cette semaine-là (son implication : 1 à 100 %, ½ à 50 %…, comme
+/// [muscleLoad]), ou le nombre total de séries validées (toutes
 /// confondues, sans pondération) si [part] est `null`. Au moins [minWeeks]
 /// semaines, sans trou, jusqu'à celle de [now] (comme `groupByWeek` pour les
 /// séances, SA-02).
@@ -136,10 +135,8 @@ List<ChartPoint> weeklySetCounts(
     if (total == null) continue; // hors plage (horloge changée)
     if (part == null) {
       totals[week] = total + 1;
-    } else if (set.main == part) {
-      totals[week] = total + 1;
-    } else if (set.secondary.contains(part)) {
-      totals[week] = total + 0.5;
+    } else {
+      totals[week] = total + (set.muscles[part] ?? 0) / 100;
     }
   }
   final weeks = totals.keys.toList()..sort();

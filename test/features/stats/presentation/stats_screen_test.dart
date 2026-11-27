@@ -93,7 +93,7 @@ void main() {
       await tester.tap(find.widgetWithText(ListTile, 'Jambes'));
       await tester.pumpAndSettle();
       expect(find.text('Séance'), findsWidgets);
-      expect(find.text('Squat (Barbell)'), findsOneWidget);
+      expect(find.text(shownName('Squat (Barbell)')), findsOneWidget);
       expect(find.text('OK'), findsNothing);
       expect(find.textContaining('diffère du modèle'), findsNothing);
 

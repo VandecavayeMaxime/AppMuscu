@@ -131,9 +131,14 @@ erDiagram
 | weight_unit | TEXT | préférence : `kg` (défaut) ou `lb` (EX-08, RG-14). *Ajoutée en v2* |
 | instructions | TEXT NULL | consignes affichées dans la fiche (EX-09). *Colonne `notes` renommée en v2* |
 | note | TEXT NULL | note personnelle (EX-11), modifiable depuis la fiche, la séance et l'éditeur de modèle. *Ajoutée en v4* |
-| secondary_muscles | TEXT | muscles secondaires (EX-04, SA-04, RG-17), liste de `BodyPart` séparés par des virgules (`'triceps,shoulders'`, `''` si aucun), lue et écrite via `BodyPartListConverter` (`TypeConverter<List<BodyPart>, String>`, tables.dart). *Ajoutée en v5* |
+| secondary_muscles | TEXT | **plus utilisée depuis la v20** (remplacée par `muscle_weights`, où la migration l'a convertie). Liste de `BodyPart` séparés par des virgules, via `BodyPartListConverter`. *Ajoutée en v5* |
+| muscle_weights | TEXT | muscles pondérés (D76, RG-17, SA-04) : implication de chaque muscle en % (25, 50, 75, 100 ; absent = 0), `'chest:100,triceps:50'` du plus au moins sollicité, via `MuscleWeightsConverter` (`TypeConverter<Map<BodyPart, int>, String>`, tables.dart). `body_part` y figure à 100 %. *Ajoutée en v20* |
+| family_id | TEXT NULL → exercise_families | famille de l'exercice (D69, règle D74), NULL si aucune. *Ajoutée en v20* |
+| variant_label | TEXT NULL | libellé court de la variante dans sa famille (D77), ex. `Haltères` ; affiché « Famille · Libellé » (`exerciseTitle`, features/exercises/domain/exercise_families.dart). Intégrés : générés par `tools/families/labels.py`. *Ajoutée en v21* |
 | is_custom | BOOLEAN | intégré ou créé par l'utilisateur |
 | created_at, updated_at, deleted_at | INTEGER | `deleted_at` = archivé (EX-05) |
+
+**exercise_families** (D69, *v20*) : `id` (UUID fixe pour les familles intégrées, dérivé du nom), `name`, `name_normalized`, `is_custom`, `created_at`, `updated_at`, `deleted_at`. Les familles intégrées et le rattachement des exercices viennent de `tools/families/families.py` (`python tools/families/export_dart.py` génère `core/database/seed/exercise_families.dart`). Liste à valider : `docs/FAMILLES.md`.
 
 **templates** : `id`, `name`, `notes`, `position` (ordre d'affichage), `created_at`, `updated_at`, `deleted_at`.
 *La date de dernière utilisation (TP-02) se calcule : `MAX(workouts.started_at) WHERE template_id = …`.*
@@ -335,6 +340,9 @@ Configuration dans `build.yaml`. Historique des versions :
 | v16 | Doublons de granularité Ciqual retirés (D54) : **aucune colonne ajoutée**, suppression des ~1739 aliments intégrés devenus inutiles (`foodsRemovedInV16`), ~1340 restants |
 | v17 | Photo perso pour un exercice créé (D56) : ajout de `exercises.photo_path` |
 | v18 | Muscles secondaires d'exercices intégrés corrigés (D67) : **aucune colonne ajoutée**, `exercises.secondary_muscles` réécrit depuis `builtInSecondaryMuscles` pour les identifiants de `builtInSecondaryMusclesFixedInV18` (Chest-Supported Row (Machine) : + trapèze milieu/bas), jamais pour un exercice perso |
+| v19 | Close Grip et V-Bar Lat Pulldown, même geste (poignée en V, prise neutre), mêmes muscles secondaires (D68) : **aucune colonne ajoutée**, `secondary_muscles` réécrit pour les identifiants de `builtInSecondaryMusclesFixedInV19` (biceps, épaules, trapèze milieu/bas), jamais pour un exercice perso |
+| v20 | Familles et muscles pondérés (D69, D72, D76) : table `exercise_families` (78 familles intégrées), `exercises.muscle_weights` (converti de `body_part` à 100 % + `secondary_muscles` à 50 %, exercices perso compris) et `exercises.family_id` (exercices intégrés rattachés). Les 5 doublons de `builtInMergedDuplicates` sont fusionnés : séances et modèles rattachés à l'exercice gardé, note reprise, doublon supprimé. Une nouvelle installation n'a plus ces doublons (523 exercices) |
+| v21 | Libellé court des variantes (D77) : ajout de `exercises.variant_label`, rempli pour les exercices intégrés depuis `builtInVariantLabel` |
 
 ### Bibliothèque initiale (EX-01)
 - `lib/core/database/seed/built_in_exercises.dart` contient les 528 exercices intégrés (10 du MVP + 73 de plus en D21 + 445 de plus en D30) de [SPEC §5.1](SPEC.md#51-bibliothèque-dexercices-ex), insérés au premier lancement (`onCreate`). On a choisi un fichier Dart plutôt que JSON : les valeurs d'enum sont vérifiées à la compilation, et il n'y a aucun fichier à charger. Chaque exercice a un **UUID fixe**, ce qui permet aux versions suivantes d'ajouter ou corriger des exercices intégrés, par une migration, sans créer de doublons.

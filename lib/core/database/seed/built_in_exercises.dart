@@ -1,8 +1,10 @@
 import 'package:drift/drift.dart';
 
 import '../../../features/exercises/domain/exercise_enums.dart';
+import '../../../features/exercises/domain/muscle_weights.dart';
 import '../../utils/text_normalizer.dart';
 import '../app_database.dart';
+import 'exercise_families.dart';
 
 /// Les exercices livrés avec l'app (docs/SPEC.md §5.1, EX-01) : les 10 du
 /// MVP, puis 73 de plus (migration v6 → v7, D21) pour qu'aucun groupe
@@ -2244,7 +2246,7 @@ const _builtIns = <_BuiltIn>[
     secondaryMuscles: [
       BodyPart.biceps,
       BodyPart.shoulders,
-      BodyPart.trapeziusUpper,
+      BodyPart.trapeziusLower,
     ],
     equipment: Equipment.cable,
     bodyPart: BodyPart.lats,
@@ -6520,7 +6522,11 @@ const _builtIns = <_BuiltIn>[
   (
     id: 'caaa25f3-7fec-4461-ae66-98848e9c3c9e',
     name: 'V-Bar Lat Pulldown',
-    secondaryMuscles: [BodyPart.biceps, BodyPart.trapeziusUpper],
+    secondaryMuscles: [
+      BodyPart.biceps,
+      BodyPart.shoulders,
+      BodyPart.trapeziusLower,
+    ],
     equipment: Equipment.machine,
     bodyPart: BodyPart.lats,
     trackingType: TrackingType.weightReps,
@@ -6780,19 +6786,42 @@ const _builtIns = <_BuiltIn>[
 ];
 
 /// Lignes insérées à la création de la base.
+/// Premier lancement : la bibliothèque complète, sans les doublons fusionnés
+/// en v20 (D72), avec les muscles pondérés (D76) et la famille (D69).
 List<ExercisesCompanion> get builtInExercises => [
   for (final e in _builtIns)
-    ExercisesCompanion.insert(
-      id: Value(e.id),
-      name: e.name,
-      nameNormalized: normalizeForSearch(e.name),
-      equipment: e.equipment,
-      bodyPart: e.bodyPart,
-      secondaryMuscles: Value(e.secondaryMuscles),
-      trackingType: e.trackingType,
-      instructions: Value(e.instructions),
+    if (!builtInMergedDuplicates.containsKey(e.id))
+      ExercisesCompanion.insert(
+        id: Value(e.id),
+        name: e.name,
+        nameNormalized: normalizeForSearch(e.name),
+        equipment: e.equipment,
+        bodyPart: e.bodyPart,
+        muscleWeights: Value(builtInMuscleWeights[e.id]!),
+        familyId: Value(builtInExerciseFamily[e.id]),
+        variantLabel: Value(builtInVariantLabel[e.id]),
+        trackingType: e.trackingType,
+        instructions: Value(e.instructions),
+      ),
+];
+
+/// Premier lancement : les familles intégrées (D69).
+List<ExerciseFamiliesCompanion> get builtInFamilyRows => [
+  for (final family in builtInFamilies)
+    ExerciseFamiliesCompanion.insert(
+      id: Value(family.id),
+      name: family.name,
+      nameNormalized: normalizeForSearch(family.name),
     ),
 ];
+
+/// Muscles pondérés par identifiant d'exercice (D76) : pour l'instant le
+/// groupe principal à 100 % et les muscles secondaires à 50 %, comme avant
+/// (RG-17) ; les poids seront affinés exercice par exercice.
+Map<String, Map<BodyPart, int>> get builtInMuscleWeights => {
+  for (final e in _builtIns)
+    e.id: weightsFromMainAndSecondary(e.bodyPart, e.secondaryMuscles),
+};
 
 /// Consignes par identifiant d'exercice (migration v1 → v2).
 Map<String, String> get builtInInstructions => {
@@ -6943,6 +6972,15 @@ const builtInTrapeziusLowerSecondaryInV12 = <String>{
 const builtInSecondaryMusclesFixedInV18 = <String>{
   // Chest-Supported Row (Machine) : + trapèze milieu/bas (omoplates serrées).
   '301363f4-72bb-444e-8d4f-d8b88d6335b5',
+};
+
+/// Muscles secondaires corrigés (migration v18 → v19, D68) : Close Grip et
+/// V-Bar Lat Pulldown sont le même geste (poignée en V, prise neutre), donc
+/// les mêmes muscles : biceps, épaules (deltoïde arrière) et trapèze
+/// milieu/bas (omoplates ramenées), pas le haut des trapèzes.
+const builtInSecondaryMusclesFixedInV19 = <String>{
+  '7323de34-2cd7-4f0f-b736-b638276ae075', // Close Grip Lat Pulldown
+  'caaa25f3-7fec-4461-ae66-98848e9c3c9e', // V-Bar Lat Pulldown
 };
 
 /// Nouveaux exercices intégrés (migration v12 → v13, D30) : bibliothèque

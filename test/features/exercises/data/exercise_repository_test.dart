@@ -45,7 +45,7 @@ void main() {
     test('trie les exercices par ordre alphabétique', () async {
       final list = await names();
 
-      expect(list, hasLength(528));
+      expect(list, hasLength(523));
       expect(list.first, 'Ab Wheel Rollout');
       expect(list.last, 'Zottman Curl');
     });
@@ -80,7 +80,6 @@ void main() {
         'Horizontal Leg Press',
         'Incline Bench Press (Barbell)',
         'Incline Bench Press (Dumbbell)',
-        'Incline Dumbbell Press',
         'Incline EZ-Bar Bench Press',
         'Kettlebell Close-Grip Floor Press',
         'Kettlebell Floor Press',
@@ -305,8 +304,8 @@ void main() {
       await createTestExercise(); // ne lève pas d'exception
     });
 
-    test('muscles secondaires : créés, modifiés, vides par défaut '
-        '(EX-04, EX-09)', () async {
+    test('muscles pondérés : principal 100 %, secondaires 50 %, créés et '
+        'modifiés (EX-04, EX-09, D76)', () async {
       final created = await repository.createCustom(
         name: 'Exercice test',
         equipment: Equipment.barbell,
@@ -314,7 +313,11 @@ void main() {
         secondaryMuscles: [BodyPart.hamstrings, BodyPart.quads],
         trackingType: TrackingType.weightReps,
       );
-      expect(created.secondaryMuscles, [BodyPart.hamstrings, BodyPart.quads]);
+      expect(created.muscleWeights, {
+        BodyPart.glutes: 100,
+        BodyPart.hamstrings: 50,
+        BodyPart.quads: 50,
+      });
 
       await repository.updateCustom(
         created.id,
@@ -324,15 +327,14 @@ void main() {
         secondaryMuscles: const [],
         trackingType: created.trackingType,
       );
-      expect(
-        (await repository.findById(created.id))!.secondaryMuscles,
-        isEmpty,
-      );
+      expect((await repository.findById(created.id))!.muscleWeights, {
+        BodyPart.glutes: 100,
+      });
 
       final withoutMuscles = await createTestExercise(
         name: 'Autre exercice test',
       );
-      expect(withoutMuscles.secondaryMuscles, isEmpty);
+      expect(withoutMuscles.muscleWeights.keys, [withoutMuscles.bodyPart]);
     });
   });
 

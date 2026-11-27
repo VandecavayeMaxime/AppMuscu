@@ -6,6 +6,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../../core/utils/text_normalizer.dart';
 import '../domain/exercise_enums.dart';
+import '../domain/muscle_weights.dart';
 
 final exerciseRepositoryProvider = Provider<ExerciseRepository>(
   (ref) => ExerciseRepository(ref.watch(appDatabaseProvider)),
@@ -42,6 +43,18 @@ class ExerciseRepository {
     return query.watch();
   }
 
+  /// Familles d'exercices actives (D69), par identifiant.
+  Stream<Map<String, ExerciseFamily>> watchFamilies() =>
+      (_db.select(_db.exerciseFamilies)..where((f) => f.deletedAt.isNull()))
+          .watch()
+          .map((families) => {for (final f in families) f.id: f});
+
+  /// Variantes actives de la famille [familyId] (D69), dans le désordre
+  /// (`sortVariants` les range).
+  Stream<List<Exercise>> watchFamilyVariants(String familyId) => (_db.select(
+    _db.exercises,
+  )..where((e) => e.familyId.equals(familyId) & e.deletedAt.isNull())).watch();
+
   /// L'exercice [id], y compris s'il est archivé ; `null` s'il n'existe pas.
   Future<Exercise?> findById(String id) => _byId(id).getSingleOrNull();
 
@@ -72,7 +85,9 @@ class ExerciseRepository {
             nameNormalized: normalizeForSearch(cleanName),
             equipment: equipment,
             bodyPart: bodyPart,
-            secondaryMuscles: Value(secondaryMuscles),
+            muscleWeights: Value(
+              weightsFromMainAndSecondary(bodyPart, secondaryMuscles),
+            ),
             trackingType: trackingType,
             instructions: Value(instructions),
             isCustom: const Value(true),
@@ -101,7 +116,9 @@ class ExerciseRepository {
         nameNormalized: Value(normalizeForSearch(cleanName)),
         equipment: Value(equipment),
         bodyPart: Value(bodyPart),
-        secondaryMuscles: Value(secondaryMuscles),
+        muscleWeights: Value(
+          weightsFromMainAndSecondary(bodyPart, secondaryMuscles),
+        ),
         trackingType: Value(trackingType),
         instructions: Value(instructions),
         updatedAt: Value(clock.now()),

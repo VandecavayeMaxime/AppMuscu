@@ -4,6 +4,7 @@ import '../../../core/database/app_database.dart';
 import '../../workout/data/workout_repository.dart';
 import '../data/exercise_repository.dart';
 import '../domain/exercise_enums.dart';
+import '../domain/exercise_families.dart';
 
 /// Critères de la liste d'exercices : texte recherché et filtres (EX-02,
 /// EX-03). Plusieurs valeurs à la fois par catégorie (groupe musculaire,
@@ -59,18 +60,65 @@ final exerciseFilterProvider = NotifierProvider.autoDispose
       (mode) => ExerciseFilterNotifier(),
     );
 
-/// Exercices correspondant aux critères, mis à jour en direct.
-final exerciseListProvider = StreamProvider.autoDispose
+/// Familles d'exercices (D69), par identifiant, mises à jour en direct.
+final exerciseFamiliesProvider = StreamProvider<Map<String, ExerciseFamily>>(
+  (ref) => ref.watch(exerciseRepositoryProvider).watchFamilies(),
+);
+
+/// Nom de chaque famille par identifiant, pour nommer une variante
+/// « Famille · Libellé » partout dans l'app (D77, `exerciseTitle`). Vide
+/// tant que les familles ne sont pas lues : on affiche alors le nom complet.
+final familyNamesProvider = Provider<Map<String, String>>((ref) {
+  final families = ref.watch(exerciseFamiliesProvider).value ?? const {};
+  return {for (final f in families.values) f.id: f.name};
+});
+
+/// Exercices filtrés (groupe musculaire, équipement), sans la recherche,
+/// mis à jour en direct.
+final _filteredExercisesProvider = StreamProvider.autoDispose
     .family<List<Exercise>, ExerciseListMode>((ref, mode) {
       final filter = ref.watch(exerciseFilterProvider(mode));
       return ref
           .watch(exerciseRepositoryProvider)
           .watchExercises(
-            search: filter.search,
             bodyParts: filter.bodyParts,
             equipment: filter.equipment,
           );
     });
+
+/// Lignes de la bibliothèque (EX-02, D69) : une par famille ou exercice seul,
+/// correspondant aux critères, mises à jour en direct.
+final exerciseListProvider = Provider.autoDispose
+    .family<AsyncValue<List<LibraryRow>>, ExerciseListMode>((ref, mode) {
+      final search = ref.watch(
+        exerciseFilterProvider(mode).select((f) => f.search),
+      );
+      final exercises = ref.watch(_filteredExercisesProvider(mode));
+      final families = ref.watch(exerciseFamiliesProvider);
+      // `.value` garde la liste précédente pendant un rechargement (filtre
+      // changé) : pas de clignotement.
+      final list = exercises.value;
+      final byId = families.value;
+      if (list != null && byId != null) {
+        return AsyncData(libraryRows(list, byId, search: search));
+      }
+      if (exercises case AsyncError(:final error, :final stackTrace)) {
+        return AsyncError(error, stackTrace);
+      }
+      if (families case AsyncError(:final error, :final stackTrace)) {
+        return AsyncError(error, stackTrace);
+      }
+      return const AsyncLoading();
+    });
+
+/// Variantes d'une famille, dans l'ordre de la famille (fiche, D77).
+final familyVariantsProvider = StreamProvider.autoDispose
+    .family<List<Exercise>, String>(
+      (ref, familyId) => ref
+          .watch(exerciseRepositoryProvider)
+          .watchFamilyVariants(familyId)
+          .map(sortVariants),
+    );
 
 /// Un exercice précis, mis à jour en direct (fiche, formulaire).
 ///

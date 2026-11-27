@@ -61,8 +61,8 @@ void main() {
 
     await addExercises(tester, ['Squat (Barbell)', 'Pull-Up']);
 
-    expect(find.text('Squat (Barbell)'), findsOneWidget);
-    expect(find.text('Pull-Up'), findsOneWidget);
+    expect(find.text(shownName('Squat (Barbell)')), findsOneWidget);
+    expect(find.text(shownName('Pull-Up')), findsOneWidget);
     expect(find.text('kg'), findsOneWidget); // colonnes du squat
     expect(find.text('Reps'), findsNWidgets(2)); // squat + tractions
     expect(find.byTooltip('Valider la série'), findsNWidgets(2));
@@ -281,7 +281,7 @@ void main() {
       expect(stat('Séries', '2'), findsOneWidget);
       // Volume : 100 × 5 + 100 × 4 = 900 kg
       expect(stat('Volume', '900 kg'), findsOneWidget);
-      expect(find.text('Squat (Barbell)'), findsOneWidget);
+      expect(find.text(shownName('Squat (Barbell)')), findsOneWidget);
       expect(find.text('100 kg × 5'), findsOneWidget);
       expect(find.text('100 kg × 4'), findsOneWidget);
       expect(find.textContaining(' → '), findsOneWidget); // horaires
@@ -360,7 +360,7 @@ void main() {
 
       // La note est attachée à l'exercice : on la retrouve dans sa fiche,
       // ouverte depuis la séance comme depuis l'onglet Exercices (EX-11).
-      await tester.tap(find.text('Squat (Barbell)'));
+      await tester.tap(find.text(shownName('Squat (Barbell)')));
       await tester.pumpAndSettle();
       expect(find.text('Pieds un peu plus écartés'), findsOneWidget);
       await tester.tap(find.byType(BackButton));
@@ -373,8 +373,8 @@ void main() {
       await tester.tap(inDialog('Retirer'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Squat (Barbell)'), findsNothing);
-      expect(find.text('Pull-Up'), findsOneWidget);
+      expect(find.text(shownName('Squat (Barbell)')), findsNothing);
+      expect(find.text(shownName('Pull-Up')), findsOneWidget);
     });
 
     testWorkout(
@@ -394,8 +394,8 @@ void main() {
         await tester.tap(find.textContaining('Ajouter ('));
         await tester.pumpAndSettle();
 
-        expect(find.text('Squat (Barbell)'), findsNothing);
-        expect(find.text('Bench Press (Barbell)'), findsOneWidget);
+        expect(find.text(shownName('Squat (Barbell)')), findsNothing);
+        expect(find.text(shownName('Bench Press (Barbell)')), findsOneWidget);
         expect(field(0), findsOneWidget);
         expect(tester.widget<TextField>(field(0)).controller!.text, '100');
       },
@@ -417,15 +417,15 @@ void main() {
         await tester.tap(find.textContaining('Ajouter ('));
         await tester.pumpAndSettle();
 
-        expect(find.text('Squat (Barbell)'), findsNothing);
+        expect(find.text(shownName('Squat (Barbell)')), findsNothing);
         // Les deux choisis, dans l'ordre, là où était Squat : avant Arnold
         // Press (déjà dans la séance), pas après.
         expect(
-          tester.getTopLeft(find.text('Bench Press (Barbell)')).dy,
-          lessThan(tester.getTopLeft(find.text('Pull-Up')).dy),
+          tester.getTopLeft(find.text(shownName('Bench Press (Barbell)'))).dy,
+          lessThan(tester.getTopLeft(find.text(shownName('Pull-Up'))).dy),
         );
         expect(
-          tester.getTopLeft(find.text('Pull-Up')).dy,
+          tester.getTopLeft(find.text(shownName('Pull-Up'))).dy,
           lessThan(tester.getTopLeft(find.text('Arnold Press')).dy),
         );
       },
@@ -482,7 +482,7 @@ void main() {
       await tester.tap(find.byTooltip('Reprendre la séance'));
       await tester.pumpAndSettle();
       expect(find.text('Terminer'), findsOneWidget);
-      expect(find.text('Squat (Barbell)'), findsOneWidget);
+      expect(find.text(shownName('Squat (Barbell)')), findsOneWidget);
     });
 
     testWorkout('pendant un repos, la barre affiche le compteur', (
@@ -549,11 +549,11 @@ void main() {
       await startWorkout(tester);
       await addExercises(tester, ['Bench Press (Barbell)']);
 
-      await tester.tap(find.text('Bench Press (Barbell)'));
+      await tester.tap(find.text(shownName('Bench Press (Barbell)')));
       await tester.pumpAndSettle();
 
       expect(
-        find.widgetWithText(AppBar, 'Bench Press (Barbell)'),
+        find.widgetWithText(AppBar, listedName('Bench Press (Barbell)')),
         findsOneWidget,
       );
       expect(find.byTooltip("Plus d'options"), findsNothing);
@@ -577,7 +577,10 @@ void main() {
     await checkExercise(tester, 'Pull-Up');
 
     await openExerciseFiche(tester, 'Squat (Barbell)');
-    expect(find.widgetWithText(AppBar, 'Squat (Barbell)'), findsOneWidget);
+    expect(
+      find.widgetWithText(AppBar, listedName('Squat (Barbell)')),
+      findsOneWidget,
+    );
     expect(find.text('À propos'), findsOneWidget);
 
     await tester.tap(find.byType(BackButton));
@@ -586,8 +589,8 @@ void main() {
 
     await tester.tap(find.text('Ajouter (1)'));
     await tester.pumpAndSettle();
-    expect(find.text('Pull-Up'), findsOneWidget);
-    expect(find.text('Squat (Barbell)'), findsNothing);
+    expect(find.text(shownName('Pull-Up')), findsOneWidget);
+    expect(find.text(shownName('Squat (Barbell)')), findsNothing);
   });
 
   testWorkout('le sélecteur est l’onglet Exercices : mêmes filtres, et un '
@@ -607,7 +610,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilterChip, 'Dorsaux'));
     await tester.pumpAndSettle();
-    expect(find.text('Squat (Barbell)'), findsNothing);
+    expect(find.text(shownName('Squat (Barbell)')), findsNothing);
     // Liste triée par ordre alphabétique : seul le début est construit
     // (liste paresseuse), d'où une vérification sur le tout premier.
     expect(find.text('Archer Pull Ups'), findsOneWidget);
@@ -651,7 +654,7 @@ void main() {
     await startWorkout(tester);
     await addExercises(tester, ['Squat (Barbell)', 'Pull-Up']);
 
-    await tester.longPress(find.text('Pull-Up'));
+    await tester.longPress(find.text(shownName('Pull-Up')));
     await tester.pumpAndSettle();
     expect(
       find.text('Glisse les exercices pour changer leur ordre'),
@@ -664,8 +667,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.getTopLeft(find.text('Pull-Up')).dy,
-      lessThan(tester.getTopLeft(find.text('Squat (Barbell)')).dy),
+      tester.getTopLeft(find.text(shownName('Pull-Up'))).dy,
+      lessThan(tester.getTopLeft(find.text(shownName('Squat (Barbell)'))).dy),
     );
     expect(find.byType(TextField), findsNWidgets(3)); // séries revenues
   });

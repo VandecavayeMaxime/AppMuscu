@@ -117,7 +117,7 @@ void main() {
 
     expect(runningBar(), findsOneWidget);
     final scheduled = notificationsOf(tester).scheduled;
-    expect(scheduled.single.nextExercise, 'Squat (Barbell)');
+    expect(scheduled.single.nextExercise, shownName('Squat (Barbell)'));
   });
 
   testWorkout('dévalider la série arrête le repos', (tester) async {
@@ -175,7 +175,7 @@ void main() {
     expect(find.text('1:30'), findsOneWidget);
 
     // La fiche de l'exercice a bien le nouveau temps par défaut.
-    await tester.tap(find.text('Squat (Barbell)'));
+    await tester.tap(find.text(shownName('Squat (Barbell)')));
     await tester.pumpAndSettle();
     expect(
       find.descendant(

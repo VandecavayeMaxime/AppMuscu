@@ -152,7 +152,7 @@ class _MusclesTabState extends ConsumerState<MusclesTab>
       for (final u in usage)
         if (!u.workoutStartedAt.isBefore(week) &&
             u.workoutStartedAt.isBefore(weekEnd))
-          (main: u.main, secondary: u.secondary),
+          (muscles: u.muscles),
     ];
     return muscleLoad(counted);
   }

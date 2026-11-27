@@ -15,6 +15,8 @@ import '../../workout/presentation/workout_providers.dart';
 import '../data/template_repository.dart';
 import '../domain/template_preview.dart';
 import 'template_providers.dart';
+import '../../exercises/presentation/exercise_providers.dart';
+import '../../exercises/domain/exercise_families.dart';
 
 /// Les modèles de l'onglet Séance (TP-02) : une carte par modèle et un
 /// bouton pour en créer un. Un appui long sur une carte (ou ⋯ →
@@ -189,7 +191,10 @@ class _TemplateCard extends ConsumerWidget {
                   ),
                 ],
               ),
-              for (final line in templatePreview(details))
+              for (final line in templatePreview(
+                details,
+                ref.watch(familyNamesProvider),
+              ))
                 Padding(
                   padding: const EdgeInsets.only(right: 12),
                   child: Text(
@@ -257,13 +262,13 @@ class _TemplateCard extends ConsumerWidget {
 
 /// Aperçu d'un modèle, en bas de l'écran : ses exercices et le bouton
 /// « Démarrer la séance ». Renvoie `true` si on veut démarrer.
-class _TemplatePreview extends StatelessWidget {
+class _TemplatePreview extends ConsumerWidget {
   const _TemplatePreview(this.details);
 
   final TemplateDetails details;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
     return SafeArea(
@@ -297,7 +302,14 @@ class _TemplatePreview extends StatelessWidget {
                               style: theme.textTheme.titleSmall,
                             ),
                           ),
-                          Expanded(child: Text(item.exercise.name)),
+                          Expanded(
+                            child: Text(
+                              exerciseTitle(
+                                item.exercise,
+                                ref.watch(familyNamesProvider),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),

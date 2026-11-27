@@ -12,10 +12,10 @@ void main() {
   tearDown(() => db.close());
 
   group('bibliothèque initiale (EX-01)', () {
-    test('contient les 528 exercices de base', () async {
+    test('contient les 523 exercices de base', () async {
       final exercises = await db.select(db.exercises).get();
 
-      expect(exercises, hasLength(528));
+      expect(exercises, hasLength(523));
       expect(
         exercises.every((e) => !e.isCustom && e.deletedAt == null),
         isTrue,
@@ -30,6 +30,49 @@ void main() {
         ]),
       );
     });
+
+    test(
+      'muscles pondérés : chaque exercice a son groupe à 100 % (D76)',
+      () async {
+        final exercises = await db.select(db.exercises).get();
+
+        for (final e in exercises) {
+          expect(e.muscleWeights[e.bodyPart], 100, reason: e.name);
+        }
+        final bench = exercises.firstWhere(
+          (e) => e.name == 'Bench Press (Barbell)',
+        );
+        expect(bench.muscleWeights.values.toSet(), {100, 50});
+      },
+    );
+
+    test(
+      'familles (D69) : variantes rattachées, doublons absents (D72)',
+      () async {
+        final families = await db.select(db.exerciseFamilies).get();
+        final exercises = await db.select(db.exercises).get();
+        final names = {for (final e in exercises) e.name};
+
+        expect(families, hasLength(78));
+        final pushdown = families.firstWhere(
+          (f) => f.name == 'Tricep Pushdown',
+        );
+        expect(
+          exercises.where((e) => e.familyId == pushdown.id).map((e) => e.name),
+          unorderedEquals(['Tricep Pushdown (Cable)', 'V-Bar Tricep Pushdown']),
+        );
+        expect(names, isNot(contains('Preacher Curl')));
+        expect(names, isNot(contains('Dumbbell Sumo Squat')));
+        // Chaque famille a au moins deux variantes.
+        for (final family in families) {
+          expect(
+            exercises.where((e) => e.familyId == family.id).length,
+            greaterThanOrEqualTo(2),
+            reason: family.name,
+          );
+        }
+      },
+    );
 
     test('couvre les trois types de suivi', () async {
       final exercises = await db.select(db.exercises).get();

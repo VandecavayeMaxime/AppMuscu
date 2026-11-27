@@ -67,7 +67,10 @@ void main() {
       await tapAndSettle(tester, find.text('Enregistrer'));
 
       expect(find.text('Push'), findsOneWidget);
-      expect(find.text('2 × Bench Press (Barbell)'), findsOneWidget);
+      expect(
+        find.text('2 × ${shownName('Bench Press (Barbell)')}'),
+        findsOneWidget,
+      );
       expect(find.text('Jamais utilisé'), findsOneWidget);
     });
 
@@ -133,7 +136,7 @@ void main() {
         await addExercises(tester, ['Squat (Barbell)', 'Pull-Up']);
 
         // Appui long sur un nom : exercices réduits, à faire glisser.
-        await tester.longPress(find.text('Squat (Barbell)'));
+        await tester.longPress(find.text(shownName('Squat (Barbell)')));
         await tester.pumpAndSettle();
         await dragUp(tester, 'Squat (Barbell)');
         await tapAndSettle(tester, find.text('OK'));
@@ -146,11 +149,11 @@ void main() {
         await tapAndSettle(tester, find.text('Enregistrer'));
 
         // Carte : un exercice par ligne, dans le nouvel ordre.
-        final squat = find.text('1 × Squat (Barbell)');
-        final bench = find.text('1 × Bench Press (Barbell)');
+        final squat = find.text('1 × ${shownName('Squat (Barbell)')}');
+        final bench = find.text('1 × ${shownName('Bench Press (Barbell)')}');
         expect(squat, findsOneWidget);
         expect(bench, findsOneWidget);
-        expect(find.text('1 × Pull-Up'), findsNothing);
+        expect(find.text('1 × ${shownName('Pull-Up')}'), findsNothing);
         expect(
           tester.getTopLeft(squat).dy,
           lessThan(tester.getTopLeft(bench).dy),
@@ -173,7 +176,7 @@ void main() {
         await checkExercise(tester, 'Squat (Barbell)');
         await tapAndSettle(tester, find.textContaining('Ajouter ('));
 
-        expect(find.text('Bench Press (Barbell)'), findsNothing);
+        expect(find.text(shownName('Bench Press (Barbell)')), findsNothing);
         expect(text(tester, 0), 'Push'); // le nom du modèle, pas touché
         // Pull-Up ne suit que les reps : la série gardée n'affiche plus que
         // ce champ, avec sa valeur d'origine (8).
@@ -181,8 +184,11 @@ void main() {
 
         await tapAndSettle(tester, find.text('Enregistrer'));
 
-        expect(find.text('1 × Pull-Up'), findsOneWidget);
-        expect(find.text('1 × Squat (Barbell)'), findsOneWidget);
+        expect(find.text('1 × ${shownName('Pull-Up')}'), findsOneWidget);
+        expect(
+          find.text('1 × ${shownName('Squat (Barbell)')}'),
+          findsOneWidget,
+        );
       },
     );
 

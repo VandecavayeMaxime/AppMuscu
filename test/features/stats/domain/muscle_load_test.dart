@@ -1,12 +1,31 @@
 import 'package:app_muscu/features/exercises/domain/exercise_enums.dart';
+import 'package:app_muscu/features/exercises/domain/muscle_weights.dart';
 import 'package:app_muscu/features/stats/domain/muscle_load.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CountedSet _set(BodyPart main, [List<BodyPart> secondary = const []]) =>
-    (main: main, secondary: secondary);
+    (muscles: weightsFromMainAndSecondary(main, secondary));
 
 void main() {
   group('muscleLoad (RG-17)', () {
+    test('chaque muscle compte son implication (D76)', () {
+      final load = muscleLoad([
+        (
+          muscles: {
+            BodyPart.lats: 100,
+            BodyPart.biceps: 75,
+            BodyPart.forearms: 25,
+            BodyPart.abs: 0,
+          },
+        ),
+      ]);
+      expect(load, {
+        BodyPart.lats: 1.0,
+        BodyPart.biceps: 0.75,
+        BodyPart.forearms: 0.25,
+      });
+    });
+
     test('1 par série pour le muscle principal', () {
       final load = muscleLoad([_set(BodyPart.chest), _set(BodyPart.chest)]);
       expect(load, {BodyPart.chest: 2});
@@ -90,8 +109,10 @@ void main() {
       DateTime workoutStartedAt,
       BodyPart main, [
       List<BodyPart> secondary = const [],
-    ]) =>
-        (workoutStartedAt: workoutStartedAt, main: main, secondary: secondary);
+    ]) => (
+      workoutStartedAt: workoutStartedAt,
+      muscles: weightsFromMainAndSecondary(main, secondary),
+    );
 
     test('au moins 12 semaines, sans trou, la semaine en cours en dernier', () {
       final points = weeklySetCounts(const [], now);

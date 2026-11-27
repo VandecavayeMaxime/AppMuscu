@@ -14,6 +14,8 @@ import '../../rest_timer/presentation/rest_timer_providers.dart';
 import '../../settings/data/settings_repository.dart';
 import '../data/workout_repository.dart';
 import '../domain/set_rules.dart';
+import '../../exercises/presentation/exercise_providers.dart';
+import '../../exercises/domain/exercise_families.dart';
 
 /// Fond d'une série validée (WO-08), repris par sa ligne de repos une fois
 /// le repos terminé : les deux forment un seul bloc coloré.
@@ -391,7 +393,10 @@ class _SetRowState extends ConsumerState<SetRow> {
             exerciseRest: widget.exercise.defaultRestSeconds,
             globalRest: globalRest,
           ),
-          nextExercise: widget.exercise.name,
+          nextExercise: exerciseTitle(
+            widget.exercise,
+            ref.read(familyNamesProvider),
+          ),
         );
 
     await _repository.completeSet(

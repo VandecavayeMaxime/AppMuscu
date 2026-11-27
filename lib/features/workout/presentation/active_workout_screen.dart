@@ -20,6 +20,8 @@ import '../domain/set_rules.dart';
 import 'elapsed_time.dart';
 import 'set_row.dart';
 import 'workout_providers.dart';
+import '../../exercises/presentation/exercise_providers.dart';
+import '../../exercises/domain/exercise_families.dart';
 
 /// Choix face à des séries remplies mais pas validées en terminant (WO-17).
 enum _ReadySetsChoice { complete, discard, abandon }
@@ -224,7 +226,13 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     return ReorderList(
       items: [
         for (final id in order)
-          (key: ValueKey(id), name: byId[id]!.exercise.name),
+          (
+            key: ValueKey(id),
+            name: exerciseTitle(
+              byId[id]!.exercise,
+              ref.watch(familyNamesProvider),
+            ),
+          ),
       ],
       onMove: (from, to) {
         order.insert(to, order.removeAt(from));
@@ -463,7 +471,7 @@ class _ExerciseSectionState extends ConsumerState<_ExerciseSection> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 20, 8, 8),
                   child: Text(
-                    exercise.name,
+                    exerciseTitle(exercise, ref.watch(familyNamesProvider)),
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: theme.colorScheme.primary,
                     ),
@@ -575,7 +583,9 @@ class _ExerciseSectionState extends ConsumerState<_ExerciseSection> {
         final l10n = AppLocalizations.of(context)!;
         final confirmed = await showConfirmDialog(
           context,
-          title: l10n.removeExerciseTitle(item.exercise.name),
+          title: l10n.removeExerciseTitle(
+            exerciseTitle(item.exercise, ref.read(familyNamesProvider)),
+          ),
           message: l10n.removeExerciseMessage,
           confirm: l10n.removeAction,
         );

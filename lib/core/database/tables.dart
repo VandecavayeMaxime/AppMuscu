@@ -37,6 +37,32 @@ class BodyPartListConverter extends TypeConverter<List<BodyPart>, String> {
       value.map((part) => part.name).join(',');
 }
 
+/// Muscles pondérés d'un exercice (D76) : implication de chaque muscle en
+/// pourcentage (25, 50, 75 ou 100 ; un muscle absent vaut 0). Stocké
+/// « chest:100,triceps:50 », du plus au moins sollicité.
+class MuscleWeightsConverter extends TypeConverter<Map<BodyPart, int>, String> {
+  const MuscleWeightsConverter();
+
+  @override
+  Map<BodyPart, int> fromSql(String fromDb) => {
+    if (fromDb.isNotEmpty)
+      for (final pair in fromDb.split(','))
+        BodyPart.values.byName(pair.split(':')[0]): int.parse(
+          pair.split(':')[1],
+        ),
+  };
+
+  @override
+  String toSql(Map<BodyPart, int> value) {
+    final entries = value.entries.where((e) => e.value > 0).toList()
+      ..sort((a, b) {
+        final byWeight = b.value.compareTo(a.value);
+        return byWeight != 0 ? byWeight : a.key.index.compareTo(b.key.index);
+      });
+    return entries.map((e) => '${e.key.name}:${e.value}').join(',');
+  }
+}
+
 /// Clé primaire : un UUID généré sur l'appareil (NF-07, prêt pour la sync).
 mixin UuidPrimaryKey on Table {
   TextColumn get id => text().clientDefault(newId)();
@@ -85,11 +111,29 @@ class Exercises extends Table with UuidPrimaryKey, Timestamps {
   /// qu'on la saisisse : fiche, séance, modèle (EX-11). *Ajoutée en v4.*
   TextColumn get note => text().nullable()();
 
-  /// Muscles travaillés en plus du groupe musculaire principal (EX-04, EX-09,
-  /// RG-17). *Ajoutée en v5.*
+  /// Plus utilisée depuis la v20 : remplacée par [muscleWeights], où la
+  /// migration a converti ces muscles (50 %). *Ajoutée en v5.*
   TextColumn get secondaryMuscles => text()
       .map(const BodyPartListConverter())
       .withDefault(const Constant(''))();
+
+  /// Muscles pondérés (D76, RG-17) : implication de chaque muscle, le groupe
+  /// [bodyPart] compris (100 % pour le principal). Source de vérité des
+  /// muscles d'un exercice. *Ajoutée en v20.*
+  TextColumn get muscleWeights => text()
+      .map(const MuscleWeightsConverter())
+      .withDefault(const Constant(''))();
+
+  /// Famille de l'exercice (D69) : `null` s'il n'en a pas. Les variantes d'une
+  /// famille ne diffèrent que par la prise et/ou le matériel (D74).
+  /// *Ajoutée en v20.*
+  TextColumn get familyId =>
+      text().nullable().references(ExerciseFamilies, #id)();
+
+  /// Libellé court de la variante dans sa famille (D77) : ce qui la distingue
+  /// (matériel, prise), ex. « Haltères ». Affiché « Famille · Libellé ».
+  /// `null` hors famille. *Ajoutée en v21.*
+  TextColumn get variantLabel => text().nullable()();
 
   /// `false` pour les exercices livrés avec l'app.
   BoolColumn get isCustom => boolean().withDefault(const Constant(false))();
@@ -98,6 +142,20 @@ class Exercises extends Table with UuidPrimaryKey, Timestamps {
   /// à la place de l'image générique. Chemin d'un fichier sur l'appareil,
   /// `null` si aucune photo. *Ajoutée en v17.*
   TextColumn get photoPath => text().nullable()();
+}
+
+/// Famille d'exercices (D69) : regroupe à l'affichage des variantes qui ne
+/// diffèrent que par la prise et/ou le matériel (D74). Chaque variante reste
+/// un exercice à part (historique, records, vidéo, muscles). *Ajoutée en v20.*
+class ExerciseFamilies extends Table with UuidPrimaryKey, Timestamps {
+  TextColumn get name => text().withLength(min: 1, max: 100)();
+
+  /// Nom en minuscules sans accents, pour la recherche (EX-02).
+  TextColumn get nameNormalized => text()();
+
+  /// `false` pour les familles livrées avec l'app (D71 : l'utilisateur peut
+  /// créer les siennes).
+  BoolColumn get isCustom => boolean().withDefault(const Constant(false))();
 }
 
 // ─── Modèles ─────────────────────────────────────────────────────────────────

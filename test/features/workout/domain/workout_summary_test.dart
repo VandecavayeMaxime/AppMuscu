@@ -36,6 +36,7 @@ Exercise _exercise(TrackingType type) => Exercise(
   equipment: Equipment.barbell,
   bodyPart: BodyPart.chest,
   secondaryMuscles: const [],
+  muscleWeights: const {BodyPart.chest: 100},
   trackingType: type,
   weightUnit: WeightUnit.kg,
   isCustom: false,

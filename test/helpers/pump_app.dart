@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:app_muscu/app/app.dart';
 import 'package:app_muscu/core/database/app_database.dart';
 import 'package:app_muscu/core/database/database_provider.dart';
+import 'package:app_muscu/core/database/seed/built_in_exercises.dart';
+import 'package:app_muscu/core/database/seed/exercise_families.dart';
 import 'package:app_muscu/core/platform/barcode_scanner.dart';
 import 'package:app_muscu/core/platform/gemini_client.dart';
 import 'package:app_muscu/core/platform/health_data.dart';
@@ -146,13 +148,43 @@ Future<void> _scrollExerciseListToTop(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Exercice intégré rangé dans une famille (D69) : la liste affiche la
+/// famille, la variante se choisit dedans par son libellé (D77).
+typedef _Variant = ({String family, String label});
+
+final Map<String, _Variant> _variantsByName = () {
+  final familyNames = {for (final f in builtInFamilies) f.id: f.name};
+  return {
+    for (final e in builtInExercises)
+      if (builtInExerciseFamily[e.id.value] case final familyId?)
+        e.name.value: (
+          family: familyNames[familyId]!,
+          label: builtInVariantLabel[e.id.value]!,
+        ),
+  };
+}();
+
+/// Nom affiché partout ailleurs que dans la bibliothèque (séance, modèles…) :
+/// « Bench Press · Barre » pour une variante (D77), le nom sinon.
+String shownName(String name) => switch (_variantsByName[name]) {
+  final v? => '${v.family} · ${v.label}',
+  null => name,
+};
+
+/// Nom affiché dans la bibliothèque et en titre de la fiche : celui de la
+/// famille pour une variante (D69), le nom sinon.
+String listedName(String name) => _variantsByName[name]?.family ?? name;
+
 /// Trouve l'exercice [name] dans une liste paresseuse (bibliothèque ou
 /// sélecteur), en faisant défiler jusqu'à lui si besoin. Sert aussi bien à
 /// vérifier sa présence (`expect(await findExerciseTile(...), findsOneWidget)`)
-/// qu'à le toucher.
+/// qu'à le toucher. Pour une variante, c'est la ligne de sa famille.
 Future<Finder> findExerciseTile(WidgetTester tester, String name) async {
   await _scrollExerciseListToTop(tester);
-  final tile = find.widgetWithText(ListTile, name);
+  final tile = find.widgetWithText(
+    ListTile,
+    _variantsByName[name]?.family ?? name,
+  );
   // `ensureVisible` ne suffit pas : dans une liste paresseuse, un exercice
   // trop loin n'a pas encore de widget tant qu'on n'a pas défilé jusqu'à
   // lui. `scrollUntilVisible` fait défiler par petits pas et reconstruit la
@@ -166,29 +198,65 @@ Future<Finder> findExerciseTile(WidgetTester tester, String name) async {
     // maximal d'essais, sinon chaque recherche devient très lente.
     maxScrolls: 100,
   );
-  return tile;
+  return tile.first;
+}
+
+/// Fiche ouverte sur une variante : touche la puce de [name] si ce n'est pas
+/// déjà elle (la famille s'ouvre sur sa variante la plus faite).
+Future<void> _showVariant(WidgetTester tester, String name) async {
+  final variant = _variantsByName[name];
+  if (variant == null) return;
+  final chip = find.widgetWithText(ChoiceChip, variant.label);
+  await tester.ensureVisible(chip);
+  await tester.pumpAndSettle();
+  if (!tester.widget<ChoiceChip>(chip).selected) {
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Dans le sélecteur d'exercices, sélectionne l'exercice [name] (toucher la
-/// ligne), en faisant d'abord défiler la liste jusqu'à lui.
+/// ligne), en faisant d'abord défiler la liste jusqu'à lui. Pour une
+/// variante : la feuille de sa famille s'ouvre, on coche son libellé, puis on
+/// la referme.
 Future<void> checkExercise(WidgetTester tester, String name) async {
   final tile = await findExerciseTile(tester, name);
   await tester.ensureVisible(tile);
   await tester.pumpAndSettle();
   await tester.tap(tile);
   await tester.pump();
+  final variant = _variantsByName[name];
+  if (variant == null) return;
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(CheckboxListTile, variant.label));
+  await tester.pumpAndSettle();
+  await tester.tapAt(const Offset(20, 20)); // ferme la feuille
+  await tester.pumpAndSettle();
 }
 
 /// Touche l'exercice [name] dans une liste (bibliothèque, sélecteur…), en
 /// faisant d'abord défiler jusqu'à lui (voir [checkExercise]). Dans la
-/// bibliothèque, ouvre sa fiche ; dans le sélecteur, le sélectionne (voir
-/// [openExerciseFiche] pour ouvrir sa fiche depuis le sélecteur).
+/// bibliothèque, ouvre sa fiche (sur la bonne variante) ; dans le sélecteur,
+/// le sélectionne (voir [openExerciseFiche] pour ouvrir sa fiche depuis le
+/// sélecteur).
 Future<void> tapExercise(WidgetTester tester, String name) async {
   final tile = await findExerciseTile(tester, name);
   await tester.ensureVisible(tile);
   await tester.pumpAndSettle();
   await tester.tap(tile);
   await tester.pumpAndSettle();
+  final variant = _variantsByName[name];
+  if (variant == null) return;
+  final sheetOption = find.widgetWithText(CheckboxListTile, variant.label);
+  if (sheetOption.evaluate().isNotEmpty) {
+    // Sélecteur : la feuille de la famille.
+    await tester.tap(sheetOption);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+  } else {
+    await _showVariant(tester, name);
+  }
 }
 
 /// Dans le sélecteur d'exercices, ouvre la fiche de [name] par un appui long
@@ -199,13 +267,14 @@ Future<void> openExerciseFiche(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
   await tester.longPress(tile);
   await tester.pumpAndSettle();
+  await _showVariant(tester, name);
 }
 
 /// En mode « réorganiser », fait glisser l'exercice [name] par sa poignée
 /// jusqu'en haut de la liste.
 Future<void> dragUp(WidgetTester tester, String name) async {
   final handle = find.descendant(
-    of: find.widgetWithText(ListTile, name),
+    of: find.widgetWithText(ListTile, shownName(name)),
     matching: find.byIcon(Icons.drag_handle),
   );
   final gesture = await tester.startGesture(tester.getCenter(handle));

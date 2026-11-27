@@ -33,7 +33,7 @@ void main() {
   Finder nameField() => find.widgetWithText(TextFormField, 'Nom');
 
   group('liste (EX-02, EX-03)', () {
-    testApp('affiche les 528 exercices de base par ordre alphabétique', (
+    testApp('affiche les 523 exercices de base par ordre alphabétique', (
       tester,
     ) async {
       await openExercisesTab(tester);
@@ -41,13 +41,13 @@ void main() {
       // La bibliothèque est grande : seul le début de la liste est construit
       // (liste paresseuse), d'où des vérifications sur les tout premiers.
       expect(
-        tester.getTopLeft(find.text('Ab Wheel Rollout')).dy,
+        tester.getTopLeft(find.text(listedName('Ab Wheel Rollout'))).dy,
         lessThan(tester.getTopLeft(find.text('Arnold Press')).dy),
       );
       expect(
         find.descendant(
-          of: find.widgetWithText(ListTile, 'Ab Wheel Rollout'),
-          matching: find.text('Abdos · Autre'),
+          of: find.widgetWithText(ListTile, listedName('Ab Wheel Rollout')),
+          matching: find.text('Abdos · Roue, Barre'),
         ),
         findsOneWidget,
       );
@@ -67,9 +67,9 @@ void main() {
       // Liste triée par ordre alphabétique : seul le début est construit
       // (liste paresseuse), d'où des vérifications sur les tout premiers.
       expect(find.text('Arnold Press'), findsOneWidget);
-      expect(find.text('Bench Press (Barbell)'), findsOneWidget);
+      expect(find.text(listedName('Bench Press (Barbell)')), findsOneWidget);
       // Retiré par le filtre : ne contient pas « press ».
-      expect(find.text('Ab Wheel Rollout'), findsNothing);
+      expect(find.text(listedName('Ab Wheel Rollout')), findsNothing);
     });
 
     testApp(
@@ -92,7 +92,10 @@ void main() {
 
         expect(
           find.descendant(
-            of: find.widgetWithText(ListTile, 'Bench Press (Barbell)'),
+            of: find.widgetWithText(
+              ListTile,
+              listedName('Bench Press (Barbell)'),
+            ),
             matching: find.text('2'),
           ),
           findsOneWidget,
@@ -109,6 +112,33 @@ void main() {
         );
       },
     );
+
+    testApp('une famille : une seule ligne, ses variantes en puces dans la '
+        'fiche (D69, D77)', (tester) async {
+      await openExercisesTab(tester);
+      final tile = await findExerciseTile(tester, 'Bench Press (Barbell)');
+
+      expect(
+        find.descendant(
+          of: tile,
+          matching: find.textContaining('Barre, Haltères'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+
+      // Jamais faite : la fiche s'ouvre sur la variante principale.
+      expect(find.widgetWithText(AppBar, 'Bench Press'), findsOneWidget);
+      ChoiceChip chip(String label) =>
+          tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
+      expect(chip('Barre').selected, isTrue);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Haltères'));
+      await tester.pumpAndSettle();
+      expect(chip('Haltères').selected, isTrue);
+      expect(chip('Barre').selected, isFalse);
+    });
 
     testApp('affiche un message quand rien ne correspond', (tester) async {
       await openExercisesTab(tester);
@@ -134,7 +164,7 @@ void main() {
       // démonte pas l'écran en dessous.
       expect(find.text('Archer Pull Ups'), findsOneWidget);
       // Retiré par le filtre : pas un exercice de dos.
-      expect(find.text('Ab Wheel Rollout'), findsNothing);
+      expect(find.text(listedName('Ab Wheel Rollout')), findsNothing);
 
       // Un deuxième groupe musculaire s'ajoute, ne remplace pas le premier.
       await tester.tap(find.widgetWithText(FilterChip, 'Quadriceps'));
@@ -152,7 +182,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Premier de la liste complète, revenu en tête.
-      expect(find.text('Ab Wheel Rollout'), findsOneWidget);
+      expect(find.text(listedName('Ab Wheel Rollout')), findsOneWidget);
     });
   });
 
@@ -247,7 +277,7 @@ void main() {
         find.widgetWithText(ListTile, 'Muscles secondaires'),
         findsOneWidget,
       );
-      expect(find.text('Ischios'), findsOneWidget);
+      expect(find.text('Ischios 50 %'), findsOneWidget);
     });
 
     testApp('refuse un nom déjà pris', (tester) async {
@@ -391,7 +421,10 @@ void main() {
 
       await tapExercise(tester, 'Squat (Barbell)');
 
-      expect(find.widgetWithText(AppBar, 'Squat (Barbell)'), findsOneWidget);
+      expect(
+        find.widgetWithText(AppBar, listedName('Squat (Barbell)')),
+        findsOneWidget,
+      );
       expect(find.byTooltip("Plus d'options"), findsNothing);
     });
   });

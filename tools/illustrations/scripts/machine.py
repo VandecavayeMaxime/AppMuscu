@@ -762,6 +762,74 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
                 i = size.index(max(size))
                 pack_axis[f][s] = (o.matrix_world.to_3x3() @ Vector([1.0 if j == i else 0.0 for j in range(3)])).normalized()
     stack_t = _stack_progress(push, start, end)
+    # mcfg.mocap : mouvement filmé (tools/mocap) — avancée et direction des coudes
+    # d'une vraie répétition, rééchantillonnées sur les images de l'animation
+    mocap = None
+    if mcfg.get("mocap"):
+        import json as _json
+        mc = mcfg["mocap"]
+        data = _json.load(open(mc["file"], encoding="utf8"))
+        nm = len(data["progress"])
+
+        def sample(key, f):
+            u = (f - start) / max(end - start, 1) * (nm - 1)
+            i = min(int(u), nm - 2)
+            a = u - i
+            v0, v1 = data[key][i], data[key][i + 1]
+            if isinstance(v0, list):
+                return Vector([x0 * (1 - a) + x1 * a for x0, x1 in zip(v0, v1)])
+            return v0 * (1 - a) + v1 * a
+        mocap = {"elbow": {f: sample("elbow", f).normalized() for f in range(start, end + 1)},
+                 "reach": mc.get("pole", 0.6), "fwd": mc.get("fwd", 1.0)}
+        stack_t = {f: sample("progress", f) for f in range(start, end + 1)}
+        print("MOCAP", mc["file"], nm, "échantillons →", end - start + 1, "images")
+
+    def elbow_of(f, grips):
+        """Décalage du pôle du coude (gauche ; le droit en miroir) : direction filmée
+        du coude, exprimée dans le repère du buste du personnage."""
+        if mcfg.get("forearm") == "cable":
+            # avant-bras dans le prolongement du câble (vu de profil ; vertical vu de
+            # face) : pôle à l'opposé de cette direction, perpendiculairement à l'axe
+            # épaule → main ; en haut (bras presque tendus) pôle "elbow_top"
+            sk = skel.matrix_world
+            shl = sk @ skel.pose.bones["LeftUpperArm"].head
+            centre = sum(grips.values(), Vector()) / len(grips)
+            d = arm.matrix_world @ arm.pose.bones[drive["cable_top"]].head - centre
+            d.x = 0.0
+            d.normalize()
+            n = (grips["L"] - shl).normalized()
+            perp = d - n * d.dot(n)
+            pole = (shl + grips["L"]) / 2 - perp.normalized() * 0.6
+            # mcfg.elbow_out : pôle poussé vers l'extérieur (m) — coudes plus écartés
+            el = pole - grips["L"] + Vector((mcfg.get("elbow_out", 0.0), 0.0, 0.0))
+            if "elbow_top" in mcfg:
+                k = min(stack_t[f] / mcfg.get("forearm_from", 0.35), 1.0)
+                k = k * k * (3 - 2 * k)
+                el = Vector(mcfg["elbow_top"]) * (1 - k) + el * k
+            return (el.x, el.y, el.z)
+        if not mocap or not mcfg["mocap"].get("elbow", True):
+            el = mcfg.get("elbow", (0.3, 0.2, -0.3))
+            if "elbow_top" in mcfg:
+                # bras levés : pôle vers l'extérieur (sinon, sous la main, le coude
+                # plie vers l'intérieur, « à l'envers ») → "elbow" au point le plus loin
+                k = stack_t[f]
+                el = tuple(a * (1 - k) + b * k for a, b in zip(mcfg["elbow_top"], el))
+            return el
+        sk = skel.matrix_world
+        shl = sk @ skel.pose.bones["LeftUpperArm"].head
+        shr = sk @ skel.pose.bones["RightUpperArm"].head
+        lat = (shl - shr).normalized()                       # vers l'extérieur (gauche)
+        up = sk @ skel.pose.bones["UpperChest"].head - sk @ skel.pose.bones["Hips"].head
+        up = (up - lat * up.dot(lat)).normalized()
+        fwd = lat.cross(up)
+        if fwd.y > 0:                                         # le personnage regarde vers -y
+            fwd = -fwd
+        e = mocap["elbow"][f]
+        # mocap.fwd : part de l'avant/arrière gardée (profondeur peu fiable de dos)
+        d = (lat * e.x + up * e.y + fwd * e.z * mocap["fwd"]).normalized()
+        pole = shl + d * mocap["reach"]
+        off = pole - grips["L"]
+        return (off.x, off.y, off.z)
     # drive.grip_flip : poing retourné (pouce de l'autre côté de la poignée)
     flip = -1.0 if drive.get("grip_flip") else 1.0
     _steady_axes(pack_axis, start, {s: flip * (arms[s].matrix_world.to_3x3() @ local_ax[s]).normalized() for s in arms})
@@ -804,7 +872,21 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
     if drive.get("start_reach"):
         # départ : poignée à bout de bras (bras tendus vers elle)
         t_min = solve(grip_dist, drive["start_reach"], 0.0, 1.0)
-    if drive.get("end_at"):
+    if mocap and "wrist_far" in data:
+        # fin du mouvement filmée : poignet au plus loin, en longueurs de bras sous
+        # (ou au-dessus de) l'épaule
+        sk = skel.matrix_world
+        sh = sk @ skel.pose.bones["LeftUpperArm"].head
+        arm_len = ((sk @ skel.pose.bones["LeftLowerArm"].head) - sh).length + \
+            ((sk @ skel.pose.bones["LeftHand"].head) - (sk @ skel.pose.bones["LeftLowerArm"].head)).length
+        zt = sh.z + data["wrist_far"][1] * arm_len + mcfg["mocap"].get("dz", 0.0)
+        print("MOCAP fin du mouvement : poignet à", round(zt - sh.z, 3), "m de l'épaule")
+
+        def grip_z(t):
+            stack(t); bpy.context.view_layer.update()
+            return (arms["L"].matrix_world @ local["L"]).z
+        t_max = solve(grip_z, zt, t_min, 1.0)
+    elif drive.get("end_at"):
         # fin du mouvement : poignée à la hauteur d'un repère du corps (+ décalage)
         bone, dz = drive["end_at"]
         zt = (skel.matrix_world @ skel.pose.bones[bone].head).z + dz
@@ -814,26 +896,133 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
             return (arms["L"].matrix_world @ local["L"]).z
         t_max = solve(grip_z, zt, t_min, 1.0)
     print("LEVIER course", round(t_min, 2), "→", round(t_max, 2))
+    # drive.end_y = [os, dy] : la barre est aussi ramenée vers le corps (axe avant/
+    # arrière) pour finir devant ce repère (+ dy, m) — le câble s'incline depuis la
+    # poulie. Le contrôle de la machine, d'ordinaire bloqué sur sa course, est
+    # libéré et décalé en plus de sa course normale.
+    pull = drive.get("end_y")
+    if pull:
+        ctrl_pb = arm.pose.bones[mcfg["stack"]]
+        for c in ctrl_pb.constraints:
+            if c.type == "LIMIT_LOCATION":
+                c.mute = True
+        to_local = (arm.matrix_world.to_3x3() @ ctrl_pb.bone.matrix_local.to_3x3()).inverted()
+        stack(t_max); bpy.context.view_layer.update()
+        nat_y = sum((arms[s].matrix_world @ local[s] for s in arms), Vector()).y / len(arms)
+
+    def pull_bar(f):
+        if not pull:
+            return
+        bone, dy = pull
+        ty = (skel.matrix_world @ skel.pose.bones[bone].head).y + dy
+        ctrl_pb.location = ctrl_pb.location + to_local @ Vector((0.0, stack_t[f] * (ty - nat_y), 0.0))
+        bpy.context.view_layer.update()
     lock = drive.get("lock_hands", True)   # True : bloquée sur la poignée ; "world" : figée
     lock_rel, lock_world = {}, {}
 
     lean = mcfg.get("lean", 0.0)
+    # mocap.lean_pull : inclinaison en arrière ajoutée au fil de la traction (degrés
+    # au point le plus loin, même sens que "lean") — poitrine sortie en bas
+    lean_pull = mcfg["mocap"].get("lean_pull", 0.0) if mocap else 0.0
     chest_animated = any('"chest"' in fc.data_path for fc in _fcurves(action))
     chest_base = rig.pose.bones["chest"].rotation_quaternion.copy()
+    chest_q = {}
+    if mocap and chest_animated:
+        # rotation d'origine gardée image par image, puis piste coupée : sinon le
+        # rendu réapplique l'animation par-dessus notre inclinaison
+        for f in range(start, end + 1):
+            sc.frame_set(f)
+            chest_q[f] = rig.pose.bones["chest"].rotation_quaternion.copy()
+        for fc in _fcurves(action):
+            if fc.data_path == 'pose.bones["chest"].rotation_quaternion':
+                fc.mute = True
+
+    # mcfg.scapula = [abaissement, recul] (degrés au point le plus loin) : épaules
+    # abaissées et omoplates serrées au fil de la traction (contrôles shoulder.L/R,
+    # valeurs d'origine gardées image par image puis pistes coupées, comme le buste)
+    # mcfg.shoulders_fixed : épaules immobiles (position de départ de l'animation)
+    scap = mcfg.get("scapula") or ((0.0, 0.0) if mcfg.get("shoulders_fixed") else None)
+    scap_e = {}
+    if scap:
+        for f in range(start, end + 1):
+            sc.frame_set(f)
+            scap_e[f] = {s: rig.pose.bones[f"shoulder.{s}"].rotation_euler.copy() for s in ("L", "R")}
+        for fc in _fcurves(action):
+            if fc.data_path in ('pose.bones["shoulder.L"].rotation_euler', 'pose.bones["shoulder.R"].rotation_euler'):
+                fc.mute = True
+
+    def apply_scapula(f):
+        if not scap:
+            return
+        for s, sx in (("L", 1), ("R", -1)):
+            pb = rig.pose.bones[f"shoulder.{s}"]
+            pb.rotation_euler = scap_e[start if mcfg.get("shoulders_fixed") else f][s]
+        bpy.context.view_layer.update()
+        k = stack_t[f]
+        if not any(scap):
+            return
+        for s, sx in (("L", 1), ("R", -1)):
+            pb = rig.pose.bones[f"shoulder.{s}"]
+            mw = rig.matrix_world @ pb.matrix
+            h = mw.to_translation()
+            # bout de l'épaule vers le bas (autour de l'axe avant/arrière), puis vers
+            # l'arrière (+y : le personnage regarde vers -y) autour de la verticale
+            r = Matrix.Rotation(math.radians(sx * scap[1] * k), 4, "Z") @ \
+                Matrix.Rotation(math.radians(sx * scap[0] * k), 4, "Y")
+            pb.matrix = rig.matrix_world.inverted() @ (Matrix.Translation(h) @ r @ Matrix.Translation(-h) @ mw)
+        bpy.context.view_layer.update()
+
+    def apply_lean(f):
+        if lean or lean_pull:
+            # buste incliné en arrière (degrés) depuis le milieu du dos : rotation
+            # ajoutée à celle de l'animation sur le contrôle de la poitrine
+            pb = rig.pose.bones["chest"]
+            base = chest_q[f] if chest_q else (pb.rotation_quaternion.copy() if chest_animated else chest_base)
+            pb.rotation_quaternion = Quaternion((1, 0, 0), math.radians(lean + lean_pull * stack_t[f])) @ base
+            bpy.context.view_layer.update()
+
+    # drive.bar_line = {"to": os, "offset": [x, y, z], "reach": r} : la barre va en
+    # ligne droite de la poulie (drive.cable_top) vers ce repère du corps (+ décalage,
+    # m, pris dans la pose de fin de mouvement) — la corde garde la même inclinaison
+    # et ne fait que raccourcir. Départ : poignée à r (m) de l'épaule (bras tendus).
+    line = drive.get("bar_line")
+    if line:
+        ctrl_pb = arm.pose.bones[mcfg["stack"]]
+        for c in ctrl_pb.constraints:
+            if c.type == "LIMIT_LOCATION":
+                c.mute = True
+        to_local = (arm.matrix_world.to_3x3() @ ctrl_pb.bone.matrix_local.to_3x3()).inverted()
+        ctrl_pb.location = (0.0, 0.0, 0.0)
+        bpy.context.view_layer.update()
+        c0 = sum((arms[s].matrix_world @ local[s] for s in arms), Vector()) / len(arms)
+        grip_l0 = arms["L"].matrix_world @ local["L"] - c0
+        pulley = arm.matrix_world @ arm.pose.bones[drive["cable_top"]].head
+        fe = max(stack_t, key=lambda k: stack_t[k])
+        sc.frame_set(fe); apply_lean(fe); apply_scapula(fe)
+        goal = skel.matrix_world @ skel.pose.bones[line["to"]].head + Vector(line.get("offset", (0, 0, 0)))
+        sc.frame_set(start); apply_lean(start); apply_scapula(start)
+        sh0 = skel.matrix_world @ skel.pose.bones["LeftUpperArm"].head
+        s0 = solve(lambda s: (pulley + (goal - pulley) * s + grip_l0 - sh0).length, line["reach"], 0.0, 1.0)
+        print("LIGNE barre : poulie", tuple(round(x, 2) for x in pulley), "→", tuple(round(x, 2) for x in goal),
+              "départ à", round(s0, 2), "inclinaison", round(math.degrees((pulley - goal).angle(Vector((0, 0, 1)))), 1), "°")
+
+    def place_line(f):
+        s = s0 + stack_t[f] * (1.0 - s0)
+        ctrl_pb.location = to_local @ (pulley + (goal - pulley) * s - c0)
+        bpy.context.view_layer.update()
 
     def per_frame(f):
         f = min(max(int(f), start), end)
-        if lean:
-            # buste incliné en arrière (degrés) depuis le milieu du dos : rotation
-            # ajoutée à celle de l'animation sur le contrôle de la poitrine (sans
-            # cumul d'un appel à l'autre si la poitrine n'est pas animée)
-            pb = rig.pose.bones["chest"]
-            base = pb.rotation_quaternion.copy() if chest_animated else chest_base
-            pb.rotation_quaternion = Quaternion((1, 0, 0), math.radians(lean)) @ base
+        apply_lean(f)
+        apply_scapula(f)
+        if line:
+            place_line(f)
+            t = stack_t[f]
+        else:
+            t = t_min + stack_t[f] * (t_max - t_min)
+            stack(t)
             bpy.context.view_layer.update()
-        t = t_min + stack_t[f] * (t_max - t_min)
-        stack(t)
-        bpy.context.view_layer.update()
+            pull_bar(f)
         grips = {s: arms[s].matrix_world @ local[s] for s in arms}
         axes = {s: (arms[s].matrix_world.to_3x3() @ local_ax[s]).normalized() for s in arms}
         feet_fix(f)
@@ -851,15 +1040,21 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
         if lock:
             if not lock_rel:
                 sc_f = sc.frame_current
-                stack(t_min); bpy.context.view_layer.update()
+                if line:
+                    place_line(start)
+                else:
+                    stack(t_min); bpy.context.view_layer.update()
                 g0 = {s: arms[s].matrix_world @ local[s] for s in arms}
                 a0 = {s: (arms[s].matrix_world.to_3x3() @ local_ax[s]).normalized() for s in arms}
                 done = _grip_hands(sc, rig, skel, drive, order, g0, hand_rot[start], pack_axis[start], a0,
-                                   mcfg.get("elbow", (0.3, 0.2, -0.3)))
+                                   elbow_of(start, g0))
                 for s in arms:
                     lock_rel[s] = arms[s].matrix_world.to_3x3().normalized().inverted() @ done[s]
                     lock_world[s] = done[s].copy()
-                stack(t); bpy.context.view_layer.update()
+                if line:
+                    place_line(f)
+                else:
+                    stack(t); bpy.context.view_layer.update()
             if lock == "world":
                 # orientation figée dans la scène : le poignet ne tourne pas du tout,
                 # même si la poignée s'incline un peu avec le levier
@@ -867,7 +1062,35 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
             else:
                 fixed = {s: arms[s].matrix_world.to_3x3().normalized() @ lock_rel[s] for s in arms}
         _grip_hands(sc, rig, skel, drive, order, grips, hand_rot[f], pack_axis[f], axes,
-                    mcfg.get("elbow", (0.3, 0.2, -0.3)), fixed)
+                    elbow_of(f, grips), fixed)
+        if mcfg.get("debug_elbows") and f in (1, 5, 9, 13, 17, 23, 46, 70, 80):
+            bpy.context.view_layer.update()
+            sk = skel.matrix_world
+            e = sk @ skel.pose.bones["LeftLowerArm"].head
+            sh = sk @ skel.pose.bones["LeftUpperArm"].head
+            w = sk @ skel.pose.bones["LeftHand"].head
+            hips = sk @ skel.pose.bones["Hips"].head
+            print("COUDES", f, "coude-épaule", tuple(round(x, 3) for x in e - sh), "main-épaule",
+                  tuple(round(x, 3) for x in w - sh), "épaule x", round(sh.x - hips.x, 3), "épaule z", round(sh.z, 3), "épaule-hanches y", round(sh.y - hips.y, 3),
+                  "avant-bras/verticale", round(math.degrees((w - e).angle(Vector((0, 0, 1)))), 1), "°")
+            if drive.get("cable_top"):
+                g = sum(grips.values(), Vector()) / len(grips)
+                cd = arm.matrix_world @ arm.pose.bones[drive["cable_top"]].head - g
+                fa = w - e
+                print("CABLE", f, "câble/verticale", round(math.degrees(cd.angle(Vector((0, 0, 1)))), 1),
+                      "avant-bras/câble (profil)", round(math.degrees(Vector((0, fa.y, fa.z)).angle(Vector((0, cd.y, cd.z)))), 1),
+                      "coude-dos y", round(e.y - max((sk @ skel.pose.bones[b].head).y for b in ("Chest", "UpperChest")), 3),
+                      "coude-épaule y", round(e.y - sh.y, 3))
+                shr = sk @ skel.pose.bones["RightUpperArm"].head
+                lat = (sh - shr).normalized()
+                tup = sk @ skel.pose.bones["UpperChest"].head - sk @ skel.pose.bones["Hips"].head
+                tup = (tup - lat * tup.dot(lat)).normalized()
+                tfw = lat.cross(tup)
+                if tfw.y > 0:
+                    tfw = -tfw
+                print("BUSTE", f, "inclinaison", round(math.degrees(tup.angle(Vector((0, 0, 1)))), 1),
+                      "coude devant l'épaule (repère du buste)", round((e - sh).dot(tfw), 3),
+                      "main devant", round((w - sh).dot(tfw), 3))
         if vbar:
             # poignées neutres du pack au creux des poings (axe de la poignée), sangles
             # tendues de chaque poignée au point d'accroche du câble (barre masquée)

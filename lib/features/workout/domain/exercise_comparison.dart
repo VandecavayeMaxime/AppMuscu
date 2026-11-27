@@ -2,6 +2,7 @@ import '../../../core/database/app_database.dart';
 import '../../exercises/domain/exercise_enums.dart';
 import 'best_set.dart';
 import 'workout_summary.dart';
+import 'set_reps.dart';
 
 /// Évolution d'une valeur par rapport à la dernière fois.
 enum Trend { up, down, same }
@@ -22,7 +23,7 @@ double exerciseTotal(List<WorkoutSet> sets, TrackingType trackingType) {
     if (set.completedAt == null) continue;
     total += switch (trackingType) {
       TrackingType.weightReps => setVolumeKg(set, trackingType),
-      TrackingType.reps => (set.reps ?? 0).toDouble(),
+      TrackingType.reps => repsTotal(set).toDouble(),
       TrackingType.duration => (set.durationSeconds ?? 0).toDouble(),
     };
   }

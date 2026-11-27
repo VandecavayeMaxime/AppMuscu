@@ -649,6 +649,27 @@ void main() {
     expect(find.byTooltip('Annuler la validation'), findsOneWidget);
   });
 
+  testWorkout('un côté à la fois : colonnes G et D, les deux côtés requis '
+      '(D73)', (tester) async {
+    await startWorkout(tester);
+    await addExercises(tester, ['One-Arm Dumbbell Row']);
+
+    expect(find.text('G'), findsOneWidget);
+    expect(find.text('D'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(3)); // poids, G, D
+
+    await tester.enterText(field(0), '20');
+    await tester.enterText(field(1), '10');
+    await validateSet(tester);
+    // Côté droit manquant : pas validée.
+    expect(find.text('Saisis le poids et les reps'), findsOneWidget);
+    expect(find.byTooltip('Annuler la validation'), findsNothing);
+
+    await tester.enterText(field(2), '9');
+    await validateSet(tester);
+    expect(find.byTooltip('Annuler la validation'), findsOneWidget);
+  });
+
   testWorkout('appui long sur un exercice : le faire glisser pour changer '
       'l’ordre (WO-15)', (tester) async {
     await startWorkout(tester);

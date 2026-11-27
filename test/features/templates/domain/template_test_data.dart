@@ -20,6 +20,7 @@ Exercise exercise(String name, [TrackingType type = TrackingType.weightReps]) =>
       muscleWeights: const {BodyPart.chest: 100},
       trackingType: type,
       weightUnit: WeightUnit.kg,
+      isUnilateral: false,
       isCustom: false,
     );
 

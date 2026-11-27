@@ -136,6 +136,7 @@ erDiagram
 | muscle_weights | TEXT | muscles pondérés (D76, RG-17, SA-04) : implication de chaque muscle en % (25, 50, 75, 100 ; absent = 0), `'chest:100,triceps:50'` du plus au moins sollicité, via `MuscleWeightsConverter` (`TypeConverter<Map<BodyPart, int>, String>`, tables.dart). `body_part` y figure à 100 %. *Ajoutée en v20* |
 | family_id | TEXT NULL → exercise_families | famille de l'exercice (D69, règle D74), NULL si aucune. *Ajoutée en v20* |
 | variant_label | TEXT NULL | libellé court de la variante dans sa famille (D77), ex. `Haltères` ; affiché « Famille · Libellé » (`exerciseTitle`, features/exercises/domain/exercise_families.dart). Intégrés : générés par `tools/families/labels.py`. *Ajoutée en v21* |
+| is_unilateral | BOOLEAN | un côté à la fois (D73) : séries saisies « poids \| G \| D ». Intégrés : `builtInUnilateral` (un bras / une jambe, fentes sur place, pistol…). *Ajoutée en v22* |
 | is_custom | BOOLEAN | intégré ou créé par l'utilisateur |
 | created_at, updated_at, deleted_at | INTEGER | `deleted_at` = archivé (EX-05) |
 
@@ -146,7 +147,7 @@ erDiagram
 
 **template_exercises** : `id`, `template_id` → templates, `exercise_id` → exercises, `position`, `notes`.
 
-**template_sets** : `id`, `template_exercise_id` → template_exercises, `position`, `set_type`, `weight_kg` REAL NULL, `reps` INTEGER NULL, `duration_seconds` INTEGER NULL, `rest_seconds` INTEGER NULL.
+**template_sets** : `id`, `template_exercise_id` → template_exercises, `position`, `set_type`, `weight_kg` REAL NULL, `reps` INTEGER NULL (côté gauche si un côté à la fois), `reps_right` INTEGER NULL (côté droit, D73, *v23*), `duration_seconds` INTEGER NULL, `rest_seconds` INTEGER NULL.
 
 **workouts**
 
@@ -171,11 +172,13 @@ erDiagram
 | position | INTEGER | ordre dans l'exercice |
 | set_type | TEXT | toujours `normal` depuis le retrait des types de série (SPEC D12). Les valeurs `warmup`, `dropset` et `failure` restent prévues dans l'enum |
 | weight_kg | REAL NULL | |
-| reps | INTEGER NULL | |
+| reps | INTEGER NULL | côté gauche pour un exercice fait un côté à la fois (D73) |
+| reps_right | INTEGER NULL | côté droit pour un exercice fait un côté à la fois (D73), NULL sinon ; volume et total de reps additionnent les deux côtés, records et 1RM prennent le meilleur (`workout/domain/set_reps.dart`). *Ajoutée en v22* |
 | duration_seconds | INTEGER NULL | |
 | rest_seconds | INTEGER NULL | temps de repos propre à la série. NULL → défaut de l'exercice → réglage global (RG-09) |
 | completed_at | INTEGER NULL | **NULL = non validée** |
 | planned_weight_kg, planned_reps, planned_duration_seconds | REAL / INTEGER NULL | valeurs prévues par le modèle, copiées au démarrage (TP-05) : placeholders (RG-11). *Ajoutées en v3* |
+| planned_reps_right | INTEGER NULL | reps prévues du côté droit (D73), copiées de `template_sets.reps_right`. *Ajoutée en v23* |
 
 **settings** (clé/valeur) : réglages (`default_rest_seconds`, `rest_sound`, `rest_vibration`, `keep_screen_on`, `theme` ; clé absente = valeur par défaut) **et** état du minuteur (`rest_set_id`, `rest_ends_at`, `rest_total_seconds`) pour qu'il survive à l'arrêt de l'app et se réaffiche sous la bonne série (RT-03, RT-06).
 
@@ -344,6 +347,8 @@ Configuration dans `build.yaml`. Historique des versions :
 | v19 | Close Grip et V-Bar Lat Pulldown, même geste (poignée en V, prise neutre), mêmes muscles secondaires (D68) : **aucune colonne ajoutée**, `secondary_muscles` réécrit pour les identifiants de `builtInSecondaryMusclesFixedInV19` (biceps, épaules, trapèze milieu/bas), jamais pour un exercice perso |
 | v20 | Familles et muscles pondérés (D69, D72, D76) : table `exercise_families` (78 familles intégrées), `exercises.muscle_weights` (converti de `body_part` à 100 % + `secondary_muscles` à 50 %, exercices perso compris) et `exercises.family_id` (exercices intégrés rattachés). Les 5 doublons de `builtInMergedDuplicates` sont fusionnés : séances et modèles rattachés à l'exercice gardé, note reprise, doublon supprimé. Une nouvelle installation n'a plus ces doublons (523 exercices) |
 | v21 | Libellé court des variantes (D77) : ajout de `exercises.variant_label`, rempli pour les exercices intégrés depuis `builtInVariantLabel` |
+| v22 | Un côté à la fois (D73) : `exercises.is_unilateral` (cochée pour les 47 exercices intégrés de `builtInUnilateral`) et `workout_sets.reps_right` ; libellés des variantes intégrées réappliqués (« Câble » → « Poulie », comme le matériel) |
+| v23 | Un modèle prévoit aussi le côté droit (D73) : `template_sets.reps_right` et `workout_sets.planned_reps_right` |
 
 ### Bibliothèque initiale (EX-01)
 - `lib/core/database/seed/built_in_exercises.dart` contient les 528 exercices intégrés (10 du MVP + 73 de plus en D21 + 445 de plus en D30) de [SPEC §5.1](SPEC.md#51-bibliothèque-dexercices-ex), insérés au premier lancement (`onCreate`). On a choisi un fichier Dart plutôt que JSON : les valeurs d'enum sont vérifiées à la compilation, et il n'y a aucun fichier à charger. Chaque exercice a un **UUID fixe**, ce qui permet aux versions suivantes d'ajouter ou corriger des exercices intégrés, par une migration, sans créer de doublons.

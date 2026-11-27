@@ -742,6 +742,30 @@ abstract class AppLocalizations {
   /// **'Standard'**
   String get standardVariantLabel;
 
+  /// No description provided for @leftSideShort.
+  ///
+  /// In fr, this message translates to:
+  /// **'G'**
+  String get leftSideShort;
+
+  /// No description provided for @rightSideShort.
+  ///
+  /// In fr, this message translates to:
+  /// **'D'**
+  String get rightSideShort;
+
+  /// No description provided for @unilateralSwitchLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un côté à la fois'**
+  String get unilateralSwitchLabel;
+
+  /// No description provided for @unilateralSwitchHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un bras ou une jambe : chaque série se note poids | G | D'**
+  String get unilateralSwitchHint;
+
   /// No description provided for @musclesSectionTitle.
   ///
   /// In fr, this message translates to:

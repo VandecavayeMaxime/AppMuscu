@@ -664,6 +664,21 @@ class $ExercisesTable extends Exercises
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isUnilateralMeta = const VerificationMeta(
+    'isUnilateral',
+  );
+  @override
+  late final GeneratedColumn<bool> isUnilateral = GeneratedColumn<bool>(
+    'is_unilateral',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_unilateral" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _isCustomMeta = const VerificationMeta(
     'isCustom',
   );
@@ -709,6 +724,7 @@ class $ExercisesTable extends Exercises
     muscleWeights,
     familyId,
     variantLabel,
+    isUnilateral,
     isCustom,
     photoPath,
   ];
@@ -800,6 +816,15 @@ class $ExercisesTable extends Exercises
         variantLabel.isAcceptableOrUnknown(
           data['variant_label']!,
           _variantLabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_unilateral')) {
+      context.handle(
+        _isUnilateralMeta,
+        isUnilateral.isAcceptableOrUnknown(
+          data['is_unilateral']!,
+          _isUnilateralMeta,
         ),
       );
     }
@@ -904,6 +929,10 @@ class $ExercisesTable extends Exercises
         DriftSqlType.string,
         data['${effectivePrefix}variant_label'],
       ),
+      isUnilateral: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_unilateral'],
+      )!,
       isCustom: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_custom'],
@@ -983,6 +1012,10 @@ class Exercise extends DataClass implements Insertable<Exercise> {
   /// `null` hors famille. *Ajoutée en v21.*
   final String? variantLabel;
 
+  /// Un côté à la fois (un bras, une jambe) : les séries se saisissent
+  /// « poids | reps G | reps D » (D73). *Ajoutée en v22.*
+  final bool isUnilateral;
+
   /// `false` pour les exercices livrés avec l'app.
   final bool isCustom;
 
@@ -1008,6 +1041,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     required this.muscleWeights,
     this.familyId,
     this.variantLabel,
+    required this.isUnilateral,
     required this.isCustom,
     this.photoPath,
   });
@@ -1067,6 +1101,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     if (!nullToAbsent || variantLabel != null) {
       map['variant_label'] = Variable<String>(variantLabel);
     }
+    map['is_unilateral'] = Variable<bool>(isUnilateral);
     map['is_custom'] = Variable<bool>(isCustom);
     if (!nullToAbsent || photoPath != null) {
       map['photo_path'] = Variable<String>(photoPath);
@@ -1103,6 +1138,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       variantLabel: variantLabel == null && nullToAbsent
           ? const Value.absent()
           : Value(variantLabel),
+      isUnilateral: Value(isUnilateral),
       isCustom: Value(isCustom),
       photoPath: photoPath == null && nullToAbsent
           ? const Value.absent()
@@ -1145,6 +1181,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       ),
       familyId: serializer.fromJson<String?>(json['familyId']),
       variantLabel: serializer.fromJson<String?>(json['variantLabel']),
+      isUnilateral: serializer.fromJson<bool>(json['isUnilateral']),
       isCustom: serializer.fromJson<bool>(json['isCustom']),
       photoPath: serializer.fromJson<String?>(json['photoPath']),
     );
@@ -1178,6 +1215,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       'muscleWeights': serializer.toJson<Map<BodyPart, int>>(muscleWeights),
       'familyId': serializer.toJson<String?>(familyId),
       'variantLabel': serializer.toJson<String?>(variantLabel),
+      'isUnilateral': serializer.toJson<bool>(isUnilateral),
       'isCustom': serializer.toJson<bool>(isCustom),
       'photoPath': serializer.toJson<String?>(photoPath),
     };
@@ -1201,6 +1239,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     Map<BodyPart, int>? muscleWeights,
     Value<String?> familyId = const Value.absent(),
     Value<String?> variantLabel = const Value.absent(),
+    bool? isUnilateral,
     bool? isCustom,
     Value<String?> photoPath = const Value.absent(),
   }) => Exercise(
@@ -1223,6 +1262,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     muscleWeights: muscleWeights ?? this.muscleWeights,
     familyId: familyId.present ? familyId.value : this.familyId,
     variantLabel: variantLabel.present ? variantLabel.value : this.variantLabel,
+    isUnilateral: isUnilateral ?? this.isUnilateral,
     isCustom: isCustom ?? this.isCustom,
     photoPath: photoPath.present ? photoPath.value : this.photoPath,
   );
@@ -1261,6 +1301,9 @@ class Exercise extends DataClass implements Insertable<Exercise> {
       variantLabel: data.variantLabel.present
           ? data.variantLabel.value
           : this.variantLabel,
+      isUnilateral: data.isUnilateral.present
+          ? data.isUnilateral.value
+          : this.isUnilateral,
       isCustom: data.isCustom.present ? data.isCustom.value : this.isCustom,
       photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
     );
@@ -1286,6 +1329,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           ..write('muscleWeights: $muscleWeights, ')
           ..write('familyId: $familyId, ')
           ..write('variantLabel: $variantLabel, ')
+          ..write('isUnilateral: $isUnilateral, ')
           ..write('isCustom: $isCustom, ')
           ..write('photoPath: $photoPath')
           ..write(')'))
@@ -1311,6 +1355,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
     muscleWeights,
     familyId,
     variantLabel,
+    isUnilateral,
     isCustom,
     photoPath,
   );
@@ -1335,6 +1380,7 @@ class Exercise extends DataClass implements Insertable<Exercise> {
           other.muscleWeights == this.muscleWeights &&
           other.familyId == this.familyId &&
           other.variantLabel == this.variantLabel &&
+          other.isUnilateral == this.isUnilateral &&
           other.isCustom == this.isCustom &&
           other.photoPath == this.photoPath);
 }
@@ -1357,6 +1403,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
   final Value<Map<BodyPart, int>> muscleWeights;
   final Value<String?> familyId;
   final Value<String?> variantLabel;
+  final Value<bool> isUnilateral;
   final Value<bool> isCustom;
   final Value<String?> photoPath;
   final Value<int> rowid;
@@ -1378,6 +1425,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     this.muscleWeights = const Value.absent(),
     this.familyId = const Value.absent(),
     this.variantLabel = const Value.absent(),
+    this.isUnilateral = const Value.absent(),
     this.isCustom = const Value.absent(),
     this.photoPath = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1400,6 +1448,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     this.muscleWeights = const Value.absent(),
     this.familyId = const Value.absent(),
     this.variantLabel = const Value.absent(),
+    this.isUnilateral = const Value.absent(),
     this.isCustom = const Value.absent(),
     this.photoPath = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1426,6 +1475,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     Expression<String>? muscleWeights,
     Expression<String>? familyId,
     Expression<String>? variantLabel,
+    Expression<bool>? isUnilateral,
     Expression<bool>? isCustom,
     Expression<String>? photoPath,
     Expression<int>? rowid,
@@ -1449,6 +1499,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
       if (muscleWeights != null) 'muscle_weights': muscleWeights,
       if (familyId != null) 'family_id': familyId,
       if (variantLabel != null) 'variant_label': variantLabel,
+      if (isUnilateral != null) 'is_unilateral': isUnilateral,
       if (isCustom != null) 'is_custom': isCustom,
       if (photoPath != null) 'photo_path': photoPath,
       if (rowid != null) 'rowid': rowid,
@@ -1473,6 +1524,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     Value<Map<BodyPart, int>>? muscleWeights,
     Value<String?>? familyId,
     Value<String?>? variantLabel,
+    Value<bool>? isUnilateral,
     Value<bool>? isCustom,
     Value<String?>? photoPath,
     Value<int>? rowid,
@@ -1495,6 +1547,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
       muscleWeights: muscleWeights ?? this.muscleWeights,
       familyId: familyId ?? this.familyId,
       variantLabel: variantLabel ?? this.variantLabel,
+      isUnilateral: isUnilateral ?? this.isUnilateral,
       isCustom: isCustom ?? this.isCustom,
       photoPath: photoPath ?? this.photoPath,
       rowid: rowid ?? this.rowid,
@@ -1569,6 +1622,9 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
     if (variantLabel.present) {
       map['variant_label'] = Variable<String>(variantLabel.value);
     }
+    if (isUnilateral.present) {
+      map['is_unilateral'] = Variable<bool>(isUnilateral.value);
+    }
     if (isCustom.present) {
       map['is_custom'] = Variable<bool>(isCustom.value);
     }
@@ -1601,6 +1657,7 @@ class ExercisesCompanion extends UpdateCompanion<Exercise> {
           ..write('muscleWeights: $muscleWeights, ')
           ..write('familyId: $familyId, ')
           ..write('variantLabel: $variantLabel, ')
+          ..write('isUnilateral: $isUnilateral, ')
           ..write('isCustom: $isCustom, ')
           ..write('photoPath: $photoPath, ')
           ..write('rowid: $rowid')
@@ -2501,6 +2558,17 @@ class $TemplateSetsTable extends TemplateSets
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _repsRightMeta = const VerificationMeta(
+    'repsRight',
+  );
+  @override
+  late final GeneratedColumn<int> repsRight = GeneratedColumn<int>(
+    'reps_right',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _durationSecondsMeta = const VerificationMeta(
     'durationSeconds',
   );
@@ -2531,6 +2599,7 @@ class $TemplateSetsTable extends TemplateSets
     setType,
     weightKg,
     reps,
+    repsRight,
     durationSeconds,
     restSeconds,
   ];
@@ -2578,6 +2647,12 @@ class $TemplateSetsTable extends TemplateSets
       context.handle(
         _repsMeta,
         reps.isAcceptableOrUnknown(data['reps']!, _repsMeta),
+      );
+    }
+    if (data.containsKey('reps_right')) {
+      context.handle(
+        _repsRightMeta,
+        repsRight.isAcceptableOrUnknown(data['reps_right']!, _repsRightMeta),
       );
     }
     if (data.containsKey('duration_seconds')) {
@@ -2633,6 +2708,10 @@ class $TemplateSetsTable extends TemplateSets
         DriftSqlType.int,
         data['${effectivePrefix}reps'],
       ),
+      repsRight: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reps_right'],
+      ),
       durationSeconds: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}duration_seconds'],
@@ -2660,6 +2739,10 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
   final SetType setType;
   final double? weightKg;
   final int? reps;
+
+  /// Reps prévues du côté droit, pour un exercice fait un côté à la fois
+  /// (D73) : [reps] est alors le côté gauche. *Ajoutée en v23.*
+  final int? repsRight;
   final int? durationSeconds;
 
   /// Temps de repos propre à la série ; `null` → RG-09.
@@ -2671,6 +2754,7 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
     required this.setType,
     this.weightKg,
     this.reps,
+    this.repsRight,
     this.durationSeconds,
     this.restSeconds,
   });
@@ -2691,6 +2775,9 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
     if (!nullToAbsent || reps != null) {
       map['reps'] = Variable<int>(reps);
     }
+    if (!nullToAbsent || repsRight != null) {
+      map['reps_right'] = Variable<int>(repsRight);
+    }
     if (!nullToAbsent || durationSeconds != null) {
       map['duration_seconds'] = Variable<int>(durationSeconds);
     }
@@ -2710,6 +2797,9 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
           ? const Value.absent()
           : Value(weightKg),
       reps: reps == null && nullToAbsent ? const Value.absent() : Value(reps),
+      repsRight: repsRight == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repsRight),
       durationSeconds: durationSeconds == null && nullToAbsent
           ? const Value.absent()
           : Value(durationSeconds),
@@ -2735,6 +2825,7 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
       ),
       weightKg: serializer.fromJson<double?>(json['weightKg']),
       reps: serializer.fromJson<int?>(json['reps']),
+      repsRight: serializer.fromJson<int?>(json['repsRight']),
       durationSeconds: serializer.fromJson<int?>(json['durationSeconds']),
       restSeconds: serializer.fromJson<int?>(json['restSeconds']),
     );
@@ -2751,6 +2842,7 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
       ),
       'weightKg': serializer.toJson<double?>(weightKg),
       'reps': serializer.toJson<int?>(reps),
+      'repsRight': serializer.toJson<int?>(repsRight),
       'durationSeconds': serializer.toJson<int?>(durationSeconds),
       'restSeconds': serializer.toJson<int?>(restSeconds),
     };
@@ -2763,6 +2855,7 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
     SetType? setType,
     Value<double?> weightKg = const Value.absent(),
     Value<int?> reps = const Value.absent(),
+    Value<int?> repsRight = const Value.absent(),
     Value<int?> durationSeconds = const Value.absent(),
     Value<int?> restSeconds = const Value.absent(),
   }) => TemplateSet(
@@ -2772,6 +2865,7 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
     setType: setType ?? this.setType,
     weightKg: weightKg.present ? weightKg.value : this.weightKg,
     reps: reps.present ? reps.value : this.reps,
+    repsRight: repsRight.present ? repsRight.value : this.repsRight,
     durationSeconds: durationSeconds.present
         ? durationSeconds.value
         : this.durationSeconds,
@@ -2787,6 +2881,7 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
       setType: data.setType.present ? data.setType.value : this.setType,
       weightKg: data.weightKg.present ? data.weightKg.value : this.weightKg,
       reps: data.reps.present ? data.reps.value : this.reps,
+      repsRight: data.repsRight.present ? data.repsRight.value : this.repsRight,
       durationSeconds: data.durationSeconds.present
           ? data.durationSeconds.value
           : this.durationSeconds,
@@ -2805,6 +2900,7 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
           ..write('setType: $setType, ')
           ..write('weightKg: $weightKg, ')
           ..write('reps: $reps, ')
+          ..write('repsRight: $repsRight, ')
           ..write('durationSeconds: $durationSeconds, ')
           ..write('restSeconds: $restSeconds')
           ..write(')'))
@@ -2819,6 +2915,7 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
     setType,
     weightKg,
     reps,
+    repsRight,
     durationSeconds,
     restSeconds,
   );
@@ -2832,6 +2929,7 @@ class TemplateSet extends DataClass implements Insertable<TemplateSet> {
           other.setType == this.setType &&
           other.weightKg == this.weightKg &&
           other.reps == this.reps &&
+          other.repsRight == this.repsRight &&
           other.durationSeconds == this.durationSeconds &&
           other.restSeconds == this.restSeconds);
 }
@@ -2843,6 +2941,7 @@ class TemplateSetsCompanion extends UpdateCompanion<TemplateSet> {
   final Value<SetType> setType;
   final Value<double?> weightKg;
   final Value<int?> reps;
+  final Value<int?> repsRight;
   final Value<int?> durationSeconds;
   final Value<int?> restSeconds;
   final Value<int> rowid;
@@ -2853,6 +2952,7 @@ class TemplateSetsCompanion extends UpdateCompanion<TemplateSet> {
     this.setType = const Value.absent(),
     this.weightKg = const Value.absent(),
     this.reps = const Value.absent(),
+    this.repsRight = const Value.absent(),
     this.durationSeconds = const Value.absent(),
     this.restSeconds = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2864,6 +2964,7 @@ class TemplateSetsCompanion extends UpdateCompanion<TemplateSet> {
     this.setType = const Value.absent(),
     this.weightKg = const Value.absent(),
     this.reps = const Value.absent(),
+    this.repsRight = const Value.absent(),
     this.durationSeconds = const Value.absent(),
     this.restSeconds = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2876,6 +2977,7 @@ class TemplateSetsCompanion extends UpdateCompanion<TemplateSet> {
     Expression<String>? setType,
     Expression<double>? weightKg,
     Expression<int>? reps,
+    Expression<int>? repsRight,
     Expression<int>? durationSeconds,
     Expression<int>? restSeconds,
     Expression<int>? rowid,
@@ -2888,6 +2990,7 @@ class TemplateSetsCompanion extends UpdateCompanion<TemplateSet> {
       if (setType != null) 'set_type': setType,
       if (weightKg != null) 'weight_kg': weightKg,
       if (reps != null) 'reps': reps,
+      if (repsRight != null) 'reps_right': repsRight,
       if (durationSeconds != null) 'duration_seconds': durationSeconds,
       if (restSeconds != null) 'rest_seconds': restSeconds,
       if (rowid != null) 'rowid': rowid,
@@ -2901,6 +3004,7 @@ class TemplateSetsCompanion extends UpdateCompanion<TemplateSet> {
     Value<SetType>? setType,
     Value<double?>? weightKg,
     Value<int?>? reps,
+    Value<int?>? repsRight,
     Value<int?>? durationSeconds,
     Value<int?>? restSeconds,
     Value<int>? rowid,
@@ -2912,6 +3016,7 @@ class TemplateSetsCompanion extends UpdateCompanion<TemplateSet> {
       setType: setType ?? this.setType,
       weightKg: weightKg ?? this.weightKg,
       reps: reps ?? this.reps,
+      repsRight: repsRight ?? this.repsRight,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       restSeconds: restSeconds ?? this.restSeconds,
       rowid: rowid ?? this.rowid,
@@ -2941,6 +3046,9 @@ class TemplateSetsCompanion extends UpdateCompanion<TemplateSet> {
     if (reps.present) {
       map['reps'] = Variable<int>(reps.value);
     }
+    if (repsRight.present) {
+      map['reps_right'] = Variable<int>(repsRight.value);
+    }
     if (durationSeconds.present) {
       map['duration_seconds'] = Variable<int>(durationSeconds.value);
     }
@@ -2962,6 +3070,7 @@ class TemplateSetsCompanion extends UpdateCompanion<TemplateSet> {
           ..write('setType: $setType, ')
           ..write('weightKg: $weightKg, ')
           ..write('reps: $reps, ')
+          ..write('repsRight: $repsRight, ')
           ..write('durationSeconds: $durationSeconds, ')
           ..write('restSeconds: $restSeconds, ')
           ..write('rowid: $rowid')
@@ -3974,6 +4083,17 @@ class $WorkoutSetsTable extends WorkoutSets
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _repsRightMeta = const VerificationMeta(
+    'repsRight',
+  );
+  @override
+  late final GeneratedColumn<int> repsRight = GeneratedColumn<int>(
+    'reps_right',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _durationSecondsMeta = const VerificationMeta(
     'durationSeconds',
   );
@@ -4029,6 +4149,17 @@ class $WorkoutSetsTable extends WorkoutSets
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _plannedRepsRightMeta = const VerificationMeta(
+    'plannedRepsRight',
+  );
+  @override
+  late final GeneratedColumn<int> plannedRepsRight = GeneratedColumn<int>(
+    'planned_reps_right',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _plannedDurationSecondsMeta =
       const VerificationMeta('plannedDurationSeconds');
   @override
@@ -4047,11 +4178,13 @@ class $WorkoutSetsTable extends WorkoutSets
     setType,
     weightKg,
     reps,
+    repsRight,
     durationSeconds,
     restSeconds,
     completedAt,
     plannedWeightKg,
     plannedReps,
+    plannedRepsRight,
     plannedDurationSeconds,
   ];
   @override
@@ -4100,6 +4233,12 @@ class $WorkoutSetsTable extends WorkoutSets
         reps.isAcceptableOrUnknown(data['reps']!, _repsMeta),
       );
     }
+    if (data.containsKey('reps_right')) {
+      context.handle(
+        _repsRightMeta,
+        repsRight.isAcceptableOrUnknown(data['reps_right']!, _repsRightMeta),
+      );
+    }
     if (data.containsKey('duration_seconds')) {
       context.handle(
         _durationSecondsMeta,
@@ -4142,6 +4281,15 @@ class $WorkoutSetsTable extends WorkoutSets
         plannedReps.isAcceptableOrUnknown(
           data['planned_reps']!,
           _plannedRepsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('planned_reps_right')) {
+      context.handle(
+        _plannedRepsRightMeta,
+        plannedRepsRight.isAcceptableOrUnknown(
+          data['planned_reps_right']!,
+          _plannedRepsRightMeta,
         ),
       );
     }
@@ -4189,6 +4337,10 @@ class $WorkoutSetsTable extends WorkoutSets
         DriftSqlType.int,
         data['${effectivePrefix}reps'],
       ),
+      repsRight: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reps_right'],
+      ),
       durationSeconds: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}duration_seconds'],
@@ -4208,6 +4360,10 @@ class $WorkoutSetsTable extends WorkoutSets
       plannedReps: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}planned_reps'],
+      ),
+      plannedRepsRight: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}planned_reps_right'],
       ),
       plannedDurationSeconds: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -4231,7 +4387,14 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
   final int position;
   final SetType setType;
   final double? weightKg;
+
+  /// Reps ; pour un exercice fait un côté à la fois (D73), celles du côté
+  /// gauche.
   final int? reps;
+
+  /// Reps du côté droit, pour un exercice fait un côté à la fois (D73) ;
+  /// `null` sinon. *Ajoutée en v22.*
+  final int? repsRight;
   final int? durationSeconds;
 
   /// Temps de repos propre à la série ; `null` → RG-09.
@@ -4241,6 +4404,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
   final DateTime? completedAt;
   final double? plannedWeightKg;
   final int? plannedReps;
+
+  /// Reps prévues du côté droit (D73), copiées du modèle. *Ajoutée en v23.*
+  final int? plannedRepsRight;
   final int? plannedDurationSeconds;
   const WorkoutSet({
     required this.id,
@@ -4249,11 +4415,13 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     required this.setType,
     this.weightKg,
     this.reps,
+    this.repsRight,
     this.durationSeconds,
     this.restSeconds,
     this.completedAt,
     this.plannedWeightKg,
     this.plannedReps,
+    this.plannedRepsRight,
     this.plannedDurationSeconds,
   });
   @override
@@ -4273,6 +4441,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     if (!nullToAbsent || reps != null) {
       map['reps'] = Variable<int>(reps);
     }
+    if (!nullToAbsent || repsRight != null) {
+      map['reps_right'] = Variable<int>(repsRight);
+    }
     if (!nullToAbsent || durationSeconds != null) {
       map['duration_seconds'] = Variable<int>(durationSeconds);
     }
@@ -4287,6 +4458,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     }
     if (!nullToAbsent || plannedReps != null) {
       map['planned_reps'] = Variable<int>(plannedReps);
+    }
+    if (!nullToAbsent || plannedRepsRight != null) {
+      map['planned_reps_right'] = Variable<int>(plannedRepsRight);
     }
     if (!nullToAbsent || plannedDurationSeconds != null) {
       map['planned_duration_seconds'] = Variable<int>(plannedDurationSeconds);
@@ -4304,6 +4478,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
           ? const Value.absent()
           : Value(weightKg),
       reps: reps == null && nullToAbsent ? const Value.absent() : Value(reps),
+      repsRight: repsRight == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repsRight),
       durationSeconds: durationSeconds == null && nullToAbsent
           ? const Value.absent()
           : Value(durationSeconds),
@@ -4319,6 +4496,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
       plannedReps: plannedReps == null && nullToAbsent
           ? const Value.absent()
           : Value(plannedReps),
+      plannedRepsRight: plannedRepsRight == null && nullToAbsent
+          ? const Value.absent()
+          : Value(plannedRepsRight),
       plannedDurationSeconds: plannedDurationSeconds == null && nullToAbsent
           ? const Value.absent()
           : Value(plannedDurationSeconds),
@@ -4339,11 +4519,13 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
       ),
       weightKg: serializer.fromJson<double?>(json['weightKg']),
       reps: serializer.fromJson<int?>(json['reps']),
+      repsRight: serializer.fromJson<int?>(json['repsRight']),
       durationSeconds: serializer.fromJson<int?>(json['durationSeconds']),
       restSeconds: serializer.fromJson<int?>(json['restSeconds']),
       completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
       plannedWeightKg: serializer.fromJson<double?>(json['plannedWeightKg']),
       plannedReps: serializer.fromJson<int?>(json['plannedReps']),
+      plannedRepsRight: serializer.fromJson<int?>(json['plannedRepsRight']),
       plannedDurationSeconds: serializer.fromJson<int?>(
         json['plannedDurationSeconds'],
       ),
@@ -4361,11 +4543,13 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
       ),
       'weightKg': serializer.toJson<double?>(weightKg),
       'reps': serializer.toJson<int?>(reps),
+      'repsRight': serializer.toJson<int?>(repsRight),
       'durationSeconds': serializer.toJson<int?>(durationSeconds),
       'restSeconds': serializer.toJson<int?>(restSeconds),
       'completedAt': serializer.toJson<DateTime?>(completedAt),
       'plannedWeightKg': serializer.toJson<double?>(plannedWeightKg),
       'plannedReps': serializer.toJson<int?>(plannedReps),
+      'plannedRepsRight': serializer.toJson<int?>(plannedRepsRight),
       'plannedDurationSeconds': serializer.toJson<int?>(plannedDurationSeconds),
     };
   }
@@ -4377,11 +4561,13 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     SetType? setType,
     Value<double?> weightKg = const Value.absent(),
     Value<int?> reps = const Value.absent(),
+    Value<int?> repsRight = const Value.absent(),
     Value<int?> durationSeconds = const Value.absent(),
     Value<int?> restSeconds = const Value.absent(),
     Value<DateTime?> completedAt = const Value.absent(),
     Value<double?> plannedWeightKg = const Value.absent(),
     Value<int?> plannedReps = const Value.absent(),
+    Value<int?> plannedRepsRight = const Value.absent(),
     Value<int?> plannedDurationSeconds = const Value.absent(),
   }) => WorkoutSet(
     id: id ?? this.id,
@@ -4390,6 +4576,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     setType: setType ?? this.setType,
     weightKg: weightKg.present ? weightKg.value : this.weightKg,
     reps: reps.present ? reps.value : this.reps,
+    repsRight: repsRight.present ? repsRight.value : this.repsRight,
     durationSeconds: durationSeconds.present
         ? durationSeconds.value
         : this.durationSeconds,
@@ -4399,6 +4586,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
         ? plannedWeightKg.value
         : this.plannedWeightKg,
     plannedReps: plannedReps.present ? plannedReps.value : this.plannedReps,
+    plannedRepsRight: plannedRepsRight.present
+        ? plannedRepsRight.value
+        : this.plannedRepsRight,
     plannedDurationSeconds: plannedDurationSeconds.present
         ? plannedDurationSeconds.value
         : this.plannedDurationSeconds,
@@ -4413,6 +4603,7 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
       setType: data.setType.present ? data.setType.value : this.setType,
       weightKg: data.weightKg.present ? data.weightKg.value : this.weightKg,
       reps: data.reps.present ? data.reps.value : this.reps,
+      repsRight: data.repsRight.present ? data.repsRight.value : this.repsRight,
       durationSeconds: data.durationSeconds.present
           ? data.durationSeconds.value
           : this.durationSeconds,
@@ -4428,6 +4619,9 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
       plannedReps: data.plannedReps.present
           ? data.plannedReps.value
           : this.plannedReps,
+      plannedRepsRight: data.plannedRepsRight.present
+          ? data.plannedRepsRight.value
+          : this.plannedRepsRight,
       plannedDurationSeconds: data.plannedDurationSeconds.present
           ? data.plannedDurationSeconds.value
           : this.plannedDurationSeconds,
@@ -4443,11 +4637,13 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
           ..write('setType: $setType, ')
           ..write('weightKg: $weightKg, ')
           ..write('reps: $reps, ')
+          ..write('repsRight: $repsRight, ')
           ..write('durationSeconds: $durationSeconds, ')
           ..write('restSeconds: $restSeconds, ')
           ..write('completedAt: $completedAt, ')
           ..write('plannedWeightKg: $plannedWeightKg, ')
           ..write('plannedReps: $plannedReps, ')
+          ..write('plannedRepsRight: $plannedRepsRight, ')
           ..write('plannedDurationSeconds: $plannedDurationSeconds')
           ..write(')'))
         .toString();
@@ -4461,11 +4657,13 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
     setType,
     weightKg,
     reps,
+    repsRight,
     durationSeconds,
     restSeconds,
     completedAt,
     plannedWeightKg,
     plannedReps,
+    plannedRepsRight,
     plannedDurationSeconds,
   );
   @override
@@ -4478,11 +4676,13 @@ class WorkoutSet extends DataClass implements Insertable<WorkoutSet> {
           other.setType == this.setType &&
           other.weightKg == this.weightKg &&
           other.reps == this.reps &&
+          other.repsRight == this.repsRight &&
           other.durationSeconds == this.durationSeconds &&
           other.restSeconds == this.restSeconds &&
           other.completedAt == this.completedAt &&
           other.plannedWeightKg == this.plannedWeightKg &&
           other.plannedReps == this.plannedReps &&
+          other.plannedRepsRight == this.plannedRepsRight &&
           other.plannedDurationSeconds == this.plannedDurationSeconds);
 }
 
@@ -4493,11 +4693,13 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
   final Value<SetType> setType;
   final Value<double?> weightKg;
   final Value<int?> reps;
+  final Value<int?> repsRight;
   final Value<int?> durationSeconds;
   final Value<int?> restSeconds;
   final Value<DateTime?> completedAt;
   final Value<double?> plannedWeightKg;
   final Value<int?> plannedReps;
+  final Value<int?> plannedRepsRight;
   final Value<int?> plannedDurationSeconds;
   final Value<int> rowid;
   const WorkoutSetsCompanion({
@@ -4507,11 +4709,13 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     this.setType = const Value.absent(),
     this.weightKg = const Value.absent(),
     this.reps = const Value.absent(),
+    this.repsRight = const Value.absent(),
     this.durationSeconds = const Value.absent(),
     this.restSeconds = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.plannedWeightKg = const Value.absent(),
     this.plannedReps = const Value.absent(),
+    this.plannedRepsRight = const Value.absent(),
     this.plannedDurationSeconds = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -4522,11 +4726,13 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     this.setType = const Value.absent(),
     this.weightKg = const Value.absent(),
     this.reps = const Value.absent(),
+    this.repsRight = const Value.absent(),
     this.durationSeconds = const Value.absent(),
     this.restSeconds = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.plannedWeightKg = const Value.absent(),
     this.plannedReps = const Value.absent(),
+    this.plannedRepsRight = const Value.absent(),
     this.plannedDurationSeconds = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : workoutExerciseId = Value(workoutExerciseId),
@@ -4538,11 +4744,13 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     Expression<String>? setType,
     Expression<double>? weightKg,
     Expression<int>? reps,
+    Expression<int>? repsRight,
     Expression<int>? durationSeconds,
     Expression<int>? restSeconds,
     Expression<DateTime>? completedAt,
     Expression<double>? plannedWeightKg,
     Expression<int>? plannedReps,
+    Expression<int>? plannedRepsRight,
     Expression<int>? plannedDurationSeconds,
     Expression<int>? rowid,
   }) {
@@ -4553,11 +4761,13 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
       if (setType != null) 'set_type': setType,
       if (weightKg != null) 'weight_kg': weightKg,
       if (reps != null) 'reps': reps,
+      if (repsRight != null) 'reps_right': repsRight,
       if (durationSeconds != null) 'duration_seconds': durationSeconds,
       if (restSeconds != null) 'rest_seconds': restSeconds,
       if (completedAt != null) 'completed_at': completedAt,
       if (plannedWeightKg != null) 'planned_weight_kg': plannedWeightKg,
       if (plannedReps != null) 'planned_reps': plannedReps,
+      if (plannedRepsRight != null) 'planned_reps_right': plannedRepsRight,
       if (plannedDurationSeconds != null)
         'planned_duration_seconds': plannedDurationSeconds,
       if (rowid != null) 'rowid': rowid,
@@ -4571,11 +4781,13 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     Value<SetType>? setType,
     Value<double?>? weightKg,
     Value<int?>? reps,
+    Value<int?>? repsRight,
     Value<int?>? durationSeconds,
     Value<int?>? restSeconds,
     Value<DateTime?>? completedAt,
     Value<double?>? plannedWeightKg,
     Value<int?>? plannedReps,
+    Value<int?>? plannedRepsRight,
     Value<int?>? plannedDurationSeconds,
     Value<int>? rowid,
   }) {
@@ -4586,11 +4798,13 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
       setType: setType ?? this.setType,
       weightKg: weightKg ?? this.weightKg,
       reps: reps ?? this.reps,
+      repsRight: repsRight ?? this.repsRight,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       restSeconds: restSeconds ?? this.restSeconds,
       completedAt: completedAt ?? this.completedAt,
       plannedWeightKg: plannedWeightKg ?? this.plannedWeightKg,
       plannedReps: plannedReps ?? this.plannedReps,
+      plannedRepsRight: plannedRepsRight ?? this.plannedRepsRight,
       plannedDurationSeconds:
           plannedDurationSeconds ?? this.plannedDurationSeconds,
       rowid: rowid ?? this.rowid,
@@ -4620,6 +4834,9 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     if (reps.present) {
       map['reps'] = Variable<int>(reps.value);
     }
+    if (repsRight.present) {
+      map['reps_right'] = Variable<int>(repsRight.value);
+    }
     if (durationSeconds.present) {
       map['duration_seconds'] = Variable<int>(durationSeconds.value);
     }
@@ -4634,6 +4851,9 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
     }
     if (plannedReps.present) {
       map['planned_reps'] = Variable<int>(plannedReps.value);
+    }
+    if (plannedRepsRight.present) {
+      map['planned_reps_right'] = Variable<int>(plannedRepsRight.value);
     }
     if (plannedDurationSeconds.present) {
       map['planned_duration_seconds'] = Variable<int>(
@@ -4655,11 +4875,13 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSet> {
           ..write('setType: $setType, ')
           ..write('weightKg: $weightKg, ')
           ..write('reps: $reps, ')
+          ..write('repsRight: $repsRight, ')
           ..write('durationSeconds: $durationSeconds, ')
           ..write('restSeconds: $restSeconds, ')
           ..write('completedAt: $completedAt, ')
           ..write('plannedWeightKg: $plannedWeightKg, ')
           ..write('plannedReps: $plannedReps, ')
+          ..write('plannedRepsRight: $plannedRepsRight, ')
           ..write('plannedDurationSeconds: $plannedDurationSeconds, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -7354,6 +7576,7 @@ typedef $$ExercisesTableCreateCompanionBuilder = ExercisesCompanion Function({
   Value<Map<BodyPart, int>> muscleWeights,
   Value<String?> familyId,
   Value<String?> variantLabel,
+  Value<bool> isUnilateral,
   Value<bool> isCustom,
   Value<String?> photoPath,
   Value<int> rowid,
@@ -7376,6 +7599,7 @@ typedef $$ExercisesTableUpdateCompanionBuilder = ExercisesCompanion Function({
   Value<Map<BodyPart, int>> muscleWeights,
   Value<String?> familyId,
   Value<String?> variantLabel,
+  Value<bool> isUnilateral,
   Value<bool> isCustom,
   Value<String?> photoPath,
   Value<int> rowid,
@@ -7537,6 +7761,11 @@ class $$ExercisesTableFilterComposer
 
   ColumnFilters<String> get variantLabel => $composableBuilder(
     column: $table.variantLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isUnilateral => $composableBuilder(
+    column: $table.isUnilateral,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7713,6 +7942,11 @@ class $$ExercisesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isUnilateral => $composableBuilder(
+    column: $table.isUnilateral,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isCustom => $composableBuilder(
     column: $table.isCustom,
     builder: (column) => ColumnOrderings(column),
@@ -7821,6 +8055,11 @@ class $$ExercisesTableAnnotationComposer
 
   GeneratedColumn<String> get variantLabel => $composableBuilder(
     column: $table.variantLabel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isUnilateral => $composableBuilder(
+    column: $table.isUnilateral,
     builder: (column) => column,
   );
 
@@ -7954,6 +8193,7 @@ class $$ExercisesTableTableManager
                 Value<Map<BodyPart, int>> muscleWeights = const Value.absent(),
                 Value<String?> familyId = const Value.absent(),
                 Value<String?> variantLabel = const Value.absent(),
+                Value<bool> isUnilateral = const Value.absent(),
                 Value<bool> isCustom = const Value.absent(),
                 Value<String?> photoPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -7975,6 +8215,7 @@ class $$ExercisesTableTableManager
                 muscleWeights: muscleWeights,
                 familyId: familyId,
                 variantLabel: variantLabel,
+                isUnilateral: isUnilateral,
                 isCustom: isCustom,
                 photoPath: photoPath,
                 rowid: rowid,
@@ -7998,6 +8239,7 @@ class $$ExercisesTableTableManager
                 Value<Map<BodyPart, int>> muscleWeights = const Value.absent(),
                 Value<String?> familyId = const Value.absent(),
                 Value<String?> variantLabel = const Value.absent(),
+                Value<bool> isUnilateral = const Value.absent(),
                 Value<bool> isCustom = const Value.absent(),
                 Value<String?> photoPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -8019,6 +8261,7 @@ class $$ExercisesTableTableManager
                 muscleWeights: muscleWeights,
                 familyId: familyId,
                 variantLabel: variantLabel,
+                isUnilateral: isUnilateral,
                 isCustom: isCustom,
                 photoPath: photoPath,
                 rowid: rowid,
@@ -9109,6 +9352,7 @@ typedef $$TemplateSetsTableCreateCompanionBuilder =
       Value<SetType> setType,
       Value<double?> weightKg,
       Value<int?> reps,
+      Value<int?> repsRight,
       Value<int?> durationSeconds,
       Value<int?> restSeconds,
       Value<int> rowid,
@@ -9121,6 +9365,7 @@ typedef $$TemplateSetsTableUpdateCompanionBuilder =
       Value<SetType> setType,
       Value<double?> weightKg,
       Value<int?> reps,
+      Value<int?> repsRight,
       Value<int?> durationSeconds,
       Value<int?> restSeconds,
       Value<int> rowid,
@@ -9182,6 +9427,11 @@ class $$TemplateSetsTableFilterComposer
 
   ColumnFilters<int> get reps => $composableBuilder(
     column: $table.reps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get repsRight => $composableBuilder(
+    column: $table.repsRight,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9253,6 +9503,11 @@ class $$TemplateSetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get repsRight => $composableBuilder(
+    column: $table.repsRight,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get durationSeconds => $composableBuilder(
     column: $table.durationSeconds,
     builder: (column) => ColumnOrderings(column),
@@ -9310,6 +9565,9 @@ class $$TemplateSetsTableAnnotationComposer
 
   GeneratedColumn<int> get reps =>
       $composableBuilder(column: $table.reps, builder: (column) => column);
+
+  GeneratedColumn<int> get repsRight =>
+      $composableBuilder(column: $table.repsRight, builder: (column) => column);
 
   GeneratedColumn<int> get durationSeconds => $composableBuilder(
     column: $table.durationSeconds,
@@ -9380,6 +9638,7 @@ class $$TemplateSetsTableTableManager
                 Value<SetType> setType = const Value.absent(),
                 Value<double?> weightKg = const Value.absent(),
                 Value<int?> reps = const Value.absent(),
+                Value<int?> repsRight = const Value.absent(),
                 Value<int?> durationSeconds = const Value.absent(),
                 Value<int?> restSeconds = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -9390,6 +9649,7 @@ class $$TemplateSetsTableTableManager
                 setType: setType,
                 weightKg: weightKg,
                 reps: reps,
+                repsRight: repsRight,
                 durationSeconds: durationSeconds,
                 restSeconds: restSeconds,
                 rowid: rowid,
@@ -9402,6 +9662,7 @@ class $$TemplateSetsTableTableManager
                 Value<SetType> setType = const Value.absent(),
                 Value<double?> weightKg = const Value.absent(),
                 Value<int?> reps = const Value.absent(),
+                Value<int?> repsRight = const Value.absent(),
                 Value<int?> durationSeconds = const Value.absent(),
                 Value<int?> restSeconds = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -9412,6 +9673,7 @@ class $$TemplateSetsTableTableManager
                 setType: setType,
                 weightKg: weightKg,
                 reps: reps,
+                repsRight: repsRight,
                 durationSeconds: durationSeconds,
                 restSeconds: restSeconds,
                 rowid: rowid,
@@ -10484,11 +10746,13 @@ typedef $$WorkoutSetsTableCreateCompanionBuilder =
       Value<SetType> setType,
       Value<double?> weightKg,
       Value<int?> reps,
+      Value<int?> repsRight,
       Value<int?> durationSeconds,
       Value<int?> restSeconds,
       Value<DateTime?> completedAt,
       Value<double?> plannedWeightKg,
       Value<int?> plannedReps,
+      Value<int?> plannedRepsRight,
       Value<int?> plannedDurationSeconds,
       Value<int> rowid,
     });
@@ -10500,11 +10764,13 @@ typedef $$WorkoutSetsTableUpdateCompanionBuilder =
       Value<SetType> setType,
       Value<double?> weightKg,
       Value<int?> reps,
+      Value<int?> repsRight,
       Value<int?> durationSeconds,
       Value<int?> restSeconds,
       Value<DateTime?> completedAt,
       Value<double?> plannedWeightKg,
       Value<int?> plannedReps,
+      Value<int?> plannedRepsRight,
       Value<int?> plannedDurationSeconds,
       Value<int> rowid,
     });
@@ -10567,6 +10833,11 @@ class $$WorkoutSetsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get repsRight => $composableBuilder(
+    column: $table.repsRight,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get durationSeconds => $composableBuilder(
     column: $table.durationSeconds,
     builder: (column) => ColumnFilters(column),
@@ -10589,6 +10860,11 @@ class $$WorkoutSetsTableFilterComposer
 
   ColumnFilters<int> get plannedReps => $composableBuilder(
     column: $table.plannedReps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get plannedRepsRight => $composableBuilder(
+    column: $table.plannedRepsRight,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10655,6 +10931,11 @@ class $$WorkoutSetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get repsRight => $composableBuilder(
+    column: $table.repsRight,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get durationSeconds => $composableBuilder(
     column: $table.durationSeconds,
     builder: (column) => ColumnOrderings(column),
@@ -10677,6 +10958,11 @@ class $$WorkoutSetsTableOrderingComposer
 
   ColumnOrderings<int> get plannedReps => $composableBuilder(
     column: $table.plannedReps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get plannedRepsRight => $composableBuilder(
+    column: $table.plannedRepsRight,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -10733,6 +11019,9 @@ class $$WorkoutSetsTableAnnotationComposer
   GeneratedColumn<int> get reps =>
       $composableBuilder(column: $table.reps, builder: (column) => column);
 
+  GeneratedColumn<int> get repsRight =>
+      $composableBuilder(column: $table.repsRight, builder: (column) => column);
+
   GeneratedColumn<int> get durationSeconds => $composableBuilder(
     column: $table.durationSeconds,
     builder: (column) => column,
@@ -10755,6 +11044,11 @@ class $$WorkoutSetsTableAnnotationComposer
 
   GeneratedColumn<int> get plannedReps => $composableBuilder(
     column: $table.plannedReps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get plannedRepsRight => $composableBuilder(
+    column: $table.plannedRepsRight,
     builder: (column) => column,
   );
 
@@ -10821,11 +11115,13 @@ class $$WorkoutSetsTableTableManager
                 Value<SetType> setType = const Value.absent(),
                 Value<double?> weightKg = const Value.absent(),
                 Value<int?> reps = const Value.absent(),
+                Value<int?> repsRight = const Value.absent(),
                 Value<int?> durationSeconds = const Value.absent(),
                 Value<int?> restSeconds = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<double?> plannedWeightKg = const Value.absent(),
                 Value<int?> plannedReps = const Value.absent(),
+                Value<int?> plannedRepsRight = const Value.absent(),
                 Value<int?> plannedDurationSeconds = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutSetsCompanion(
@@ -10835,11 +11131,13 @@ class $$WorkoutSetsTableTableManager
                 setType: setType,
                 weightKg: weightKg,
                 reps: reps,
+                repsRight: repsRight,
                 durationSeconds: durationSeconds,
                 restSeconds: restSeconds,
                 completedAt: completedAt,
                 plannedWeightKg: plannedWeightKg,
                 plannedReps: plannedReps,
+                plannedRepsRight: plannedRepsRight,
                 plannedDurationSeconds: plannedDurationSeconds,
                 rowid: rowid,
               ),
@@ -10851,11 +11149,13 @@ class $$WorkoutSetsTableTableManager
                 Value<SetType> setType = const Value.absent(),
                 Value<double?> weightKg = const Value.absent(),
                 Value<int?> reps = const Value.absent(),
+                Value<int?> repsRight = const Value.absent(),
                 Value<int?> durationSeconds = const Value.absent(),
                 Value<int?> restSeconds = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<double?> plannedWeightKg = const Value.absent(),
                 Value<int?> plannedReps = const Value.absent(),
+                Value<int?> plannedRepsRight = const Value.absent(),
                 Value<int?> plannedDurationSeconds = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutSetsCompanion.insert(
@@ -10865,11 +11165,13 @@ class $$WorkoutSetsTableTableManager
                 setType: setType,
                 weightKg: weightKg,
                 reps: reps,
+                repsRight: repsRight,
                 durationSeconds: durationSeconds,
                 restSeconds: restSeconds,
                 completedAt: completedAt,
                 plannedWeightKg: plannedWeightKg,
                 plannedReps: plannedReps,
+                plannedRepsRight: plannedRepsRight,
                 plannedDurationSeconds: plannedDurationSeconds,
                 rowid: rowid,
               ),

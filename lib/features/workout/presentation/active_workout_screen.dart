@@ -289,7 +289,11 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       for (final set in item.sets) {
         if (set.completedAt != null) {
           completed++;
-        } else if (isSetReady(set, item.exercise.trackingType)) {
+        } else if (isSetReady(
+          set,
+          item.exercise.trackingType,
+          unilateral: item.exercise.isUnilateral,
+        )) {
           ready++;
         }
       }
@@ -515,7 +519,11 @@ class _ExerciseSectionState extends ConsumerState<_ExerciseSection> {
             textAlign: TextAlign.center,
           ),
           inputs: [
-            for (final title in inputTitles(context, exercise))
+            for (final title in inputTitles(
+              context,
+              exercise,
+              bySide: exercise.isUnilateral,
+            ))
               Text(title, style: headerStyle, textAlign: TextAlign.center),
           ],
           check: Icon(Icons.check, size: 18, color: headerStyle?.color),

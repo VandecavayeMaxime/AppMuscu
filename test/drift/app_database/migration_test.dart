@@ -25,6 +25,8 @@ import 'generated/schema_v18.dart' as v18;
 import 'generated/schema_v19.dart' as v19;
 import 'generated/schema_v20.dart' as v20;
 import 'generated/schema_v21.dart' as v21;
+import 'generated/schema_v22.dart' as v22;
+import 'generated/schema_v23.dart' as v23;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -881,6 +883,68 @@ void main() {
         };
         expect(rows[benchId]!.variantLabel, builtInVariantLabel[benchId]);
         expect(rows['perso']!.variantLabel, equals(null));
+      },
+    );
+  });
+
+  test('v21 → v22 : exercices faits un côté à la fois, libellés « Poulie » '
+      '(D73)', () async {
+    final oneArm = builtInUnilateral.first;
+    final cableLabel = builtInVariantLabel.entries.firstWhere(
+      (e) => e.value == 'Poulie',
+    );
+    v21.ExercisesData exercise(String id, {String? label, int isCustom = 0}) =>
+        v21.ExercisesData(
+          id: id,
+          createdAt: 0,
+          updatedAt: 0,
+          name: id,
+          nameNormalized: id,
+          equipment: 'dumbbell',
+          bodyPart: 'lats',
+          trackingType: 'weightReps',
+          weightUnit: 'kg',
+          secondaryMuscles: '',
+          muscleWeights: 'lats:100',
+          variantLabel: label,
+          isCustom: isCustom,
+        );
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 21,
+      newVersion: 22,
+      createOld: v21.DatabaseAtV21.new,
+      createNew: v22.DatabaseAtV22.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.exercises, [
+          exercise(oneArm),
+          exercise(cableLabel.key, label: 'Câble'),
+          exercise('perso', isCustom: 1),
+        ]);
+      },
+      validateItems: (newDb) async {
+        final rows = {
+          for (final row in await newDb.select(newDb.exercises).get())
+            row.id: row,
+        };
+        expect(rows[oneArm]!.isUnilateral, 1);
+        expect(rows['perso']!.isUnilateral, 0);
+        expect(rows[cableLabel.key]!.variantLabel, 'Poulie');
+      },
+    );
+  });
+
+  test('v22 → v23 : reps prévues du côté droit (D73)', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 22,
+      newVersion: 23,
+      createOld: v22.DatabaseAtV22.new,
+      createNew: v23.DatabaseAtV23.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {},
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.templateSets).get(), isEmpty);
       },
     );
   });

@@ -21,6 +21,7 @@ class TemplateDraft {
             DraftSet(
               weightKg: set.weightKg,
               reps: set.reps,
+              repsRight: set.repsRight,
               durationSeconds: set.durationSeconds,
               restSeconds: set.restSeconds,
             ),
@@ -39,6 +40,7 @@ class TemplateDraft {
             DraftSet(
               weightKg: set.weightKg,
               reps: set.reps,
+              repsRight: set.repsRight,
               durationSeconds: set.durationSeconds,
               restSeconds: set.restSeconds,
             ),
@@ -86,10 +88,21 @@ class DraftExercise {
 
 /// Une série prévue du brouillon ; chaque valeur est facultative.
 class DraftSet {
-  DraftSet({this.weightKg, this.reps, this.durationSeconds, this.restSeconds});
+  DraftSet({
+    this.weightKg,
+    this.reps,
+    this.repsRight,
+    this.durationSeconds,
+    this.restSeconds,
+  });
 
   double? weightKg;
+
+  /// Reps ; côté gauche pour un exercice fait un côté à la fois (D73).
   int? reps;
+
+  /// Reps du côté droit (D73), `null` sinon.
+  int? repsRight;
   int? durationSeconds;
 
   /// Temps de repos propre à la série ; `null` → RG-09.
@@ -98,6 +111,7 @@ class DraftSet {
   DraftSet copy() => DraftSet(
     weightKg: weightKg,
     reps: reps,
+    repsRight: repsRight,
     durationSeconds: durationSeconds,
     restSeconds: restSeconds,
   );

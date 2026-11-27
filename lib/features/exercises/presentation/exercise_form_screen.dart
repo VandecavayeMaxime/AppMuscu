@@ -113,6 +113,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
   late Equipment? _equipment = _source?.equipment;
   late TrackingType _trackingType =
       _source?.trackingType ?? TrackingType.weightReps;
+  late bool _isUnilateral = _source?.isUnilateral ?? false;
 
   /// Photo déjà enregistrée (`null` si aucune, ou si retirée) ; une nouvelle
   /// photo prise reste en mémoire (`_pendingPhoto`) jusqu'à l'enregistrement.
@@ -253,6 +254,15 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
               onSelectionChanged: (selection) =>
                   setState(() => _trackingType = selection.single),
             ),
+            // Un côté à la fois (D73) : sans objet pour une durée.
+            if (_trackingType != TrackingType.duration)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.unilateralSwitchLabel),
+                subtitle: Text(l10n.unilateralSwitchHint),
+                value: _isUnilateral,
+                onChanged: (value) => setState(() => _isUnilateral = value),
+              ),
             const SizedBox(height: 24),
             TextFormField(
               controller: _instructionsController,
@@ -400,6 +410,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
           secondaryMuscles: _secondaryMuscles.toList(),
           trackingType: _trackingType,
           instructions: instructions,
+          isUnilateral: _trackingType != TrackingType.duration && _isUnilateral,
         );
         await _savePhoto(created.id);
         if (mounted) context.pop(created.id);
@@ -413,6 +424,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
           secondaryMuscles: _secondaryMuscles.toList(),
           trackingType: _trackingType,
           instructions: instructions,
+          isUnilateral: _trackingType != TrackingType.duration && _isUnilateral,
         );
         if (initial.familyId != null &&
             _labelController.text.trim() != initial.variantLabel) {
@@ -430,6 +442,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
           secondaryMuscles: _secondaryMuscles.toList(),
           trackingType: _trackingType,
           instructions: instructions,
+          isUnilateral: _trackingType != TrackingType.duration && _isUnilateral,
         );
         await _savePhoto(created.id);
         if (mounted) context.pop(created.id);

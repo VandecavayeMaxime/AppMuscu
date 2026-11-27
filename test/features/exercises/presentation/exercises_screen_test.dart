@@ -138,6 +138,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(chip('Haltères').selected, isTrue);
       expect(chip('Barre').selected, isFalse);
+
+      // Sur l'onglet Historique, changer de variante y reste.
+      await tester.tap(find.text('Historique'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Barre'));
+      await tester.pumpAndSettle();
+      expect(chip('Barre').selected, isTrue);
+      expect(find.text("Pas encore d'historique"), findsOneWidget);
     });
 
     testApp('la puce « + » de la fiche ajoute une variante ; un exercice seul '

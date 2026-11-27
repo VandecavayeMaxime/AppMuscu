@@ -389,7 +389,11 @@ class _DraftExerciseSection extends ConsumerWidget {
         SetColumns(
           label: Text(l10n.setColumnHeader, style: headerStyle),
           inputs: [
-            for (final title in inputTitles(context, exercise))
+            for (final title in inputTitles(
+              context,
+              exercise,
+              bySide: exercise.isUnilateral,
+            ))
               Text(title, style: headerStyle, textAlign: TextAlign.center),
           ],
         ),
@@ -459,6 +463,9 @@ class _DraftSetRowState extends State<_DraftSetRow> {
     text: _set.weightKg == null ? '' : formatWeight(_set.weightKg!, _unit),
   );
   late final _reps = TextEditingController(text: _set.reps?.toString() ?? '');
+  late final _repsRight = TextEditingController(
+    text: _set.repsRight?.toString() ?? '',
+  );
   late final _duration = TextEditingController(
     text: _set.durationSeconds == null
         ? ''
@@ -469,6 +476,7 @@ class _DraftSetRowState extends State<_DraftSetRow> {
   void dispose() {
     _weight.dispose();
     _reps.dispose();
+    _repsRight.dispose();
     _duration.dispose();
     super.dispose();
   }
@@ -483,7 +491,10 @@ class _DraftSetRowState extends State<_DraftSetRow> {
           style: Theme.of(context).textTheme.labelLarge,
         ),
         inputs: [
-          for (final field in setFieldsOf(widget.exercise.trackingType))
+          for (final field in setFieldsOf(
+            widget.exercise.trackingType,
+            bySide: widget.exercise.isUnilateral,
+          ))
             switch (field) {
               SetField.weight => SetInputField(
                 field: field,
@@ -507,6 +518,15 @@ class _DraftSetRowState extends State<_DraftSetRow> {
                 controller: _duration,
                 onChanged: (text) {
                   _set.durationSeconds = parseDuration(text);
+                  widget.onChanged();
+                },
+              ),
+              // Un côté à la fois (D73) : côté droit, comme en séance.
+              SetField.repsRight => SetInputField(
+                field: field,
+                controller: _repsRight,
+                onChanged: (text) {
+                  _set.repsRight = parseInteger(text);
                   widget.onChanged();
                 },
               ),

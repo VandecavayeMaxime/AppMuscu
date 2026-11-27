@@ -2,6 +2,7 @@ import '../../../core/database/app_database.dart';
 import '../../exercises/domain/exercise_enums.dart';
 import '../data/workout_repository.dart';
 import 'set_type.dart';
+import 'set_reps.dart';
 
 /// Volume d'une série en kg (RG-01) : kg × reps si elle est validée, de type
 /// poids + reps, et pas un échauffement ; 0 sinon.
@@ -11,7 +12,8 @@ double setVolumeKg(WorkoutSet set, TrackingType trackingType) {
       set.setType == SetType.warmup) {
     return 0;
   }
-  return (set.weightKg ?? 0) * (set.reps ?? 0);
+  // Un côté à la fois (D73) : les deux côtés comptent.
+  return (set.weightKg ?? 0) * repsTotal(set);
 }
 
 /// Chiffres du résumé de fin de séance (WO-18).

@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   /// 2. `dart run build_runner build` puis `dart run drift_dev make-migrations` ;
   /// 3. écrire l'étape `fromXToY` ci-dessous et compléter test/drift/.
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -370,6 +370,35 @@ class AppDatabase extends _$AppDatabase {
             variables: [Variable(label), Variable(id)],
           );
         }
+      },
+      // v22 : un côté à la fois (D73) — exercices unilatéraux et reps du
+      // côté droit ; libellés des variantes intégrées « Câble » → « Poulie ».
+      from21To22: (m, schema) async {
+        await m.addColumn(schema.exercises, schema.exercises.isUnilateral);
+        await m.addColumn(schema.workoutSets, schema.workoutSets.repsRight);
+        for (final id in builtInUnilateral) {
+          await customUpdate(
+            'UPDATE exercises SET is_unilateral = 1 '
+            'WHERE id = ? AND is_custom = 0',
+            variables: [Variable(id)],
+          );
+        }
+        for (final MapEntry(key: id, value: label)
+            in builtInVariantLabel.entries) {
+          await customUpdate(
+            'UPDATE exercises SET variant_label = ? '
+            'WHERE id = ? AND is_custom = 0',
+            variables: [Variable(label), Variable(id)],
+          );
+        }
+      },
+      // v23 : un modèle prévoit aussi les reps de chaque côté (D73).
+      from22To23: (m, schema) async {
+        await m.addColumn(schema.templateSets, schema.templateSets.repsRight);
+        await m.addColumn(
+          schema.workoutSets,
+          schema.workoutSets.plannedRepsRight,
+        );
       },
     ),
     // À chaque ouverture : SQLite n'applique les clés étrangères que si on le demande.

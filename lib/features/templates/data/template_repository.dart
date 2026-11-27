@@ -163,6 +163,7 @@ class TemplateRepository {
                   position: setPosition,
                   weightKg: Value(set.weightKg),
                   reps: Value(set.reps),
+                  repsRight: Value(set.repsRight),
                   durationSeconds: Value(set.durationSeconds),
                   restSeconds: Value(set.restSeconds),
                 ),

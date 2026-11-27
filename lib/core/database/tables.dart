@@ -135,6 +135,10 @@ class Exercises extends Table with UuidPrimaryKey, Timestamps {
   /// `null` hors famille. *Ajoutée en v21.*
   TextColumn get variantLabel => text().nullable()();
 
+  /// Un côté à la fois (un bras, une jambe) : les séries se saisissent
+  /// « poids | reps G | reps D » (D73). *Ajoutée en v22.*
+  BoolColumn get isUnilateral => boolean().withDefault(const Constant(false))();
+
   /// `false` pour les exercices livrés avec l'app.
   BoolColumn get isCustom => boolean().withDefault(const Constant(false))();
 
@@ -183,7 +187,12 @@ class TemplateSets extends Table with UuidPrimaryKey {
   TextColumn get setType =>
       textEnum<SetType>().withDefault(const Constant('normal'))();
   RealColumn get weightKg => real().nullable()();
+
   IntColumn get reps => integer().nullable()();
+
+  /// Reps prévues du côté droit, pour un exercice fait un côté à la fois
+  /// (D73) : [reps] est alors le côté gauche. *Ajoutée en v23.*
+  IntColumn get repsRight => integer().nullable()();
   IntColumn get durationSeconds => integer().nullable()();
 
   /// Temps de repos propre à la série ; `null` → RG-09.
@@ -239,7 +248,14 @@ class WorkoutSets extends Table with UuidPrimaryKey {
   TextColumn get setType =>
       textEnum<SetType>().withDefault(const Constant('normal'))();
   RealColumn get weightKg => real().nullable()();
+
+  /// Reps ; pour un exercice fait un côté à la fois (D73), celles du côté
+  /// gauche.
   IntColumn get reps => integer().nullable()();
+
+  /// Reps du côté droit, pour un exercice fait un côté à la fois (D73) ;
+  /// `null` sinon. *Ajoutée en v22.*
+  IntColumn get repsRight => integer().nullable()();
   IntColumn get durationSeconds => integer().nullable()();
 
   /// Temps de repos propre à la série ; `null` → RG-09.
@@ -253,6 +269,9 @@ class WorkoutSets extends Table with UuidPrimaryKey {
   // supprimer le modèle ensuite ne change donc pas la séance.
   RealColumn get plannedWeightKg => real().nullable()();
   IntColumn get plannedReps => integer().nullable()();
+
+  /// Reps prévues du côté droit (D73), copiées du modèle. *Ajoutée en v23.*
+  IntColumn get plannedRepsRight => integer().nullable()();
   IntColumn get plannedDurationSeconds => integer().nullable()();
 }
 

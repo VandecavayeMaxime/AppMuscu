@@ -6800,6 +6800,7 @@ List<ExercisesCompanion> get builtInExercises => [
         muscleWeights: Value(builtInMuscleWeights[e.id]!),
         familyId: Value(builtInExerciseFamily[e.id]),
         variantLabel: Value(builtInVariantLabel[e.id]),
+        isUnilateral: Value(builtInUnilateral.contains(e.id)),
         trackingType: e.trackingType,
         instructions: Value(e.instructions),
       ),
@@ -7448,3 +7449,56 @@ List<ExercisesCompanion> get builtInExercisesAddedInV13 => [
         instructions: Value(e.instructions),
       ),
 ];
+
+/// Exercices intégrés faits un côté à la fois (D73, migration v21 → v22) :
+/// un bras ou une jambe, fentes sur place, pistol… Leurs séries se saisissent
+/// « poids | reps G | reps D ».
+const builtInUnilateral = <String>{
+  '55bcf59a-8db9-458d-82de-c5311ab9e540', // Archer Pull Ups
+  '105db7bb-9081-41c7-b1fa-dbeb4a8f6d8e', // Archer Push Ups
+  '1c1f27ab-1bc0-4cca-a2bb-efcbdb90210c', // Bulgarian Split Squat
+  '5c1a1069-dcce-4766-bf32-9ea9b41364ad', // Concentration Curl
+  '4524d98c-e548-4741-bdc3-f38904e4595f', // Double Dumbbell Kickstand Deadlift
+  '9e753f77-c697-46c6-8d6f-8d33d96c0a06', // Dumbbell Kickstand Deadlift
+  'a62ed0d6-7a74-4003-8e06-69e572b2ca07', // Dumbbell Pistol Squat
+  '7242b72f-4541-4d92-b394-e72c2155c770', // Dumbbell Split Squat
+  'a677b733-3844-4bd5-9522-e75d1a3846bb', // Kettlebell Bulgarian Split Squat
+  'cd926638-36f1-4496-aebe-788409097716', // Kettlebell Concentration Curl
+  '56436b4f-0725-44ec-8e1d-8cd969b45c08', // Kettlebell Kickstand Deadlift
+  '6165d627-7009-4bc3-a1d7-5e0d85f483b6', // Kettlebell Pistol Squat
+  '9284fb9c-7bcc-4813-88d5-4f4e4a643bfc', // Kettlebell Single Leg Deadlift
+  '863382f5-9dd8-4d2f-8ab6-526878d0cb3d', // One Arm Kettlebell Bicep Curl
+  '0b529620-69f1-4b11-ac06-acb22f616bbd', // One Arm Kettlebell Floor Glute Bridge Press
+  '89e61fef-2dd8-4f9b-8768-4aed08491ae8', // One Arm Kettlebell Floor Press
+  '912ad2a0-2851-4c0e-864a-17dfbd0165f2', // One Arm Kettlebell Front Squat
+  '66357519-2fe0-4e1f-b9ed-56f4e0107865', // One Arm Kettlebell Push Press
+  'ab998327-fd55-4e07-8b58-decafc29b0db', // One Arm Kettlebell Row
+  'e038aaab-ddbc-4f03-a1d2-05ec0e438d3e', // One Arm Kettlebell Shoulder Press
+  '078292f9-3799-409c-ae6e-509ab3ac1475', // One Arm Kettlebell Swing
+  'e7ea1afd-d808-42ac-a9d1-59ff2e3a55da', // One-Arm Dumbbell Push Press
+  '5179741d-05aa-4990-ad16-9665a20dbd92', // One-Arm Dumbbell Row
+  '56f03156-90a3-4d69-baa3-5e9a60f35dbb', // One-Arm Dumbbell Swing
+  '2108ca80-a34d-43b2-b6d5-0f4960509214', // One-Arm Kettlebell Bottoms-Up Press
+  '151646b6-751b-447f-baa5-87e5048320bf', // One-Arm Kettlebell Tricep Kickback
+  'e51980b5-9ca9-46bc-ab67-d60be87b2708', // One-Arm Landmine Press
+  'f0bb6adf-81c9-405f-bd73-f6006f59da15', // One-Arm Lat Pulldown
+  '3c0747e5-9862-430b-a867-87f9e9a56db8', // One-Arm Single-Leg Dumbbell Romanian Deadlift
+  '9ae2ef55-a2ba-4cc6-9f07-bdc5bfc9198f', // One-Arm Single-Leg Kettlebell Romanian Deadlift
+  '362282f4-2385-49e4-a4b9-fefdd78c2773', // Pistol Squat
+  '95cd4bba-a3cf-4a09-8c11-d43d1f637026', // Single Arm Tricep Pushdown
+  'c7227e3b-1cb6-4a1a-9dc5-12012ea75a58', // Single Leg Extension
+  '4d679a6c-0141-4c89-b637-1ae251a71e46', // Single Leg Glute Bridge
+  '46b9e7fc-a130-4c2b-8590-7c0142efe8ef', // Single Leg Lying Leg Curl
+  '0caad64d-69c5-4f52-83b8-7d17461191db', // Single Leg Press
+  'f848d2ed-4d87-4039-acd1-78ad88945c80', // Single Leg Romanian Deadlift
+  'de610412-aee6-46e3-9759-375b81e73496', // Single-Arm Chest-Supported Dumbbell Row
+  '550cbd1d-a4db-415a-879f-fde291fbd0bc', // Single-Arm Dumbbell Overhead Tricep Extension
+  '2c497cdc-ed65-4232-a3bb-30daf8f8085d', // Single-Arm Hammer Curl
+  'fdb3fc0c-4fc5-4ad4-8b0c-b48159aea5f2', // Single-Arm Machine Shoulder Press
+  '16b15846-8bb6-486d-be3b-cbc5ea49f277', // Single-Arm Plate-Loaded Lateral Raise
+  'a886b5f2-b265-4f4f-89fb-b24e63e6848d', // Single-Leg Calf Raise
+  'd0139cb3-a609-4e0f-950e-6e3b96aff444', // Smith Machine Bulgarian Split Squat
+  '0828be13-92f2-4aed-9da0-e871b66b4abf', // Smith Machine Split Squat
+  '96bcd91c-78f9-40b6-b7e2-11d8e11fb343', // Split Squat
+  'd22df6fc-da6f-4994-89ce-4553dc0f65f2', // TRX Pistol Squat
+};

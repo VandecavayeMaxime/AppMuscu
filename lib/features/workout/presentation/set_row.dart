@@ -69,6 +69,9 @@ class SetColumns extends StatelessWidget {
 enum SetField {
   weight(TextInputType.numberWithOptions(decimal: true), '[0-9.,]'),
   reps(TextInputType.number, '[0-9]'),
+
+  /// Reps du côté droit (D73) ; [reps] est alors le côté gauche.
+  repsRight(TextInputType.number, '[0-9]'),
   duration(TextInputType.datetime, '[0-9:]');
 
   const SetField(this.keyboard, this.allowedCharacters);
@@ -77,21 +80,33 @@ enum SetField {
   final String allowedCharacters;
 }
 
-/// Champs de saisie selon le type de suivi.
-List<SetField> setFieldsOf(TrackingType type) => switch (type) {
-  TrackingType.weightReps => [SetField.weight, SetField.reps],
-  TrackingType.reps => [SetField.reps],
-  TrackingType.duration => [SetField.duration],
-};
+/// Champs de saisie selon le type de suivi. [bySide] : un côté à la fois
+/// (D73), des reps pour chaque côté (gauche puis droite).
+List<SetField> setFieldsOf(TrackingType type, {bool bySide = false}) =>
+    switch (type) {
+      TrackingType.weightReps => [
+        SetField.weight,
+        SetField.reps,
+        if (bySide) SetField.repsRight,
+      ],
+      TrackingType.reps => [SetField.reps, if (bySide) SetField.repsRight],
+      TrackingType.duration => [SetField.duration],
+    };
 
-/// Titres des colonnes de saisie selon le type de suivi.
-List<String> inputTitles(BuildContext context, Exercise exercise) {
+/// Titres des colonnes de saisie selon le type de suivi : « G » et « D »
+/// à la place de « reps » si [bySide] (D73).
+List<String> inputTitles(
+  BuildContext context,
+  Exercise exercise, {
+  bool bySide = false,
+}) {
   final l10n = AppLocalizations.of(context)!;
   return [
-    for (final field in setFieldsOf(exercise.trackingType))
+    for (final field in setFieldsOf(exercise.trackingType, bySide: bySide))
       switch (field) {
         SetField.weight => exercise.weightUnit.label,
-        SetField.reps => l10n.repsUnit,
+        SetField.reps => bySide ? l10n.leftSideShort : l10n.repsUnit,
+        SetField.repsRight => l10n.rightSideShort,
         SetField.duration => l10n.durationColumnHeader,
       },
   ];
@@ -181,10 +196,15 @@ class SetRow extends ConsumerStatefulWidget {
 class _SetRowState extends ConsumerState<SetRow> {
   final _weight = TextEditingController();
   final _reps = TextEditingController();
+  final _repsRight = TextEditingController();
   final _duration = TextEditingController();
   final _weightFocus = FocusNode();
   final _repsFocus = FocusNode();
+  final _repsRightFocus = FocusNode();
   final _durationFocus = FocusNode();
+
+  /// Un côté à la fois (D73) : reps gauche et droite.
+  bool get _bySide => widget.exercise.isUnilateral;
 
   WeightUnit get _unit => widget.exercise.weightUnit;
   WorkoutRepository get _repository => ref.read(workoutRepositoryProvider);
@@ -203,10 +223,15 @@ class _SetRowState extends ConsumerState<SetRow> {
 
   @override
   void dispose() {
-    for (final controller in [_weight, _reps, _duration]) {
+    for (final controller in [_weight, _reps, _repsRight, _duration]) {
       controller.dispose();
     }
-    for (final focus in [_weightFocus, _repsFocus, _durationFocus]) {
+    for (final focus in [
+      _weightFocus,
+      _repsFocus,
+      _repsRightFocus,
+      _durationFocus,
+    ]) {
       focus.dispose();
     }
     super.dispose();
@@ -226,6 +251,7 @@ class _SetRowState extends ConsumerState<SetRow> {
       set.weightKg == null ? '' : formatWeight(set.weightKg!, _unit),
     );
     sync(_reps, _repsFocus, set.reps?.toString() ?? '');
+    sync(_repsRight, _repsRightFocus, set.repsRight?.toString() ?? '');
     sync(
       _duration,
       _durationFocus,
@@ -262,7 +288,10 @@ class _SetRowState extends ConsumerState<SetRow> {
           ),
         ),
         inputs: [
-          for (final field in setFieldsOf(widget.exercise.trackingType))
+          for (final field in setFieldsOf(
+            widget.exercise.trackingType,
+            bySide: _bySide,
+          ))
             switch (field) {
               SetField.weight => SetInputField(
                 field: field,
@@ -287,6 +316,16 @@ class _SetRowState extends ConsumerState<SetRow> {
                 onChanged: (text) => _repository.updateSet(
                   widget.set.id,
                   reps: Value(parseInteger(text)),
+                ),
+              ),
+              SetField.repsRight => SetInputField(
+                field: field,
+                controller: _repsRight,
+                focusNode: _repsRightFocus,
+                hint: placeholders.repsRight?.toString(),
+                onChanged: (text) => _repository.updateSet(
+                  widget.set.id,
+                  repsRight: Value(parseInteger(text)),
                 ),
               ),
               SetField.duration => SetInputField(
@@ -323,10 +362,15 @@ class _SetRowState extends ConsumerState<SetRow> {
   }
 
   String _previousText(WorkoutSet previous) {
+    // Un côté à la fois (D73) : « 20 × 10/9 » (gauche/droite).
+    final right = previous.repsRight;
+    final reps = right == null
+        ? '${previous.reps ?? 0}'
+        : '${previous.reps ?? 0}/$right';
     return switch (widget.exercise.trackingType) {
       TrackingType.weightReps =>
-        '${formatWeight(previous.weightKg ?? 0, _unit)} × ${previous.reps ?? 0}',
-      TrackingType.reps => '${previous.reps ?? 0}',
+        '${formatWeight(previous.weightKg ?? 0, _unit)} × $reps',
+      TrackingType.reps => reps,
       TrackingType.duration => formatDuration(previous.durationSeconds ?? 0),
     };
   }
@@ -339,6 +383,7 @@ class _SetRowState extends ConsumerState<SetRow> {
       widget.set.id,
       weightKg: Value(previous.weightKg),
       reps: Value(previous.reps),
+      repsRight: Value(previous.repsRight ?? (_bySide ? previous.reps : null)),
       durationSeconds: Value(previous.durationSeconds),
     );
   }
@@ -359,15 +404,19 @@ class _SetRowState extends ConsumerState<SetRow> {
         ? _unit.toKg(typedWeight)
         : placeholders.weightKg;
     final reps = parseInteger(_reps.text) ?? placeholders.reps;
+    final repsRight = _bySide
+        ? parseInteger(_repsRight.text) ?? placeholders.repsRight
+        : null;
     final duration =
         parseDuration(_duration.text) ?? placeholders.durationSeconds;
 
     final l10n = AppLocalizations.of(context)!;
     final trackingType = widget.exercise.trackingType;
+    final repsMissing = reps == null || (_bySide && repsRight == null);
     final missing = switch (trackingType) {
-      TrackingType.weightReps when weightKg == null || reps == null =>
+      TrackingType.weightReps when weightKg == null || repsMissing =>
         l10n.missingWeightAndRepsError,
-      TrackingType.reps when reps == null => l10n.missingRepsError,
+      TrackingType.reps when repsMissing => l10n.missingRepsError,
       TrackingType.duration when duration == null => l10n.missingDurationError,
       _ => null,
     };
@@ -403,6 +452,7 @@ class _SetRowState extends ConsumerState<SetRow> {
       widget.set.id,
       weightKg: trackingType == TrackingType.weightReps ? weightKg : null,
       reps: trackingType == TrackingType.duration ? null : reps,
+      repsRight: trackingType == TrackingType.duration ? null : repsRight,
       durationSeconds: trackingType == TrackingType.duration ? duration : null,
     );
   }

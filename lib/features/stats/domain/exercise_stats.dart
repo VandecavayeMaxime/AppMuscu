@@ -9,6 +9,7 @@ import '../../workout/domain/best_set.dart';
 import '../../workout/domain/set_type.dart';
 import '../../workout/domain/workout_details.dart';
 import 'chart_point.dart';
+import '../../workout/domain/set_reps.dart';
 
 /// Écart en dessous duquel deux valeurs sont égales (arrondis des décimales).
 const _tolerance = 1e-9;
@@ -20,7 +21,11 @@ Iterable<WorkoutSet> _counted(List<WorkoutSet> sets) =>
     sets.where((set) => set.setType != SetType.warmup);
 
 double _kg(WorkoutSet set) => set.weightKg ?? 0;
-int _reps(WorkoutSet set) => set.reps ?? 0;
+
+/// Un côté à la fois (D73) : le meilleur côté pour les records et le 1RM,
+/// les deux côtés additionnés pour le volume et le total de reps.
+int _reps(WorkoutSet set) => repsBest(set);
+int _repsBoth(WorkoutSet set) => repsTotal(set);
 int _seconds(WorkoutSet set) => set.durationSeconds ?? 0;
 
 /// Séances de la plus ancienne à la plus récente (l'historique est dans
@@ -67,9 +72,9 @@ enum ExerciseMetric {
     return switch (this) {
       oneRepMax => best((s) => estimatedOneRepMax(_kg(s), _reps(s))),
       maxWeight => best((s) => _reps(s) > 0 ? _kg(s) : 0),
-      volume => sum((s) => _kg(s) * _reps(s)),
+      volume => sum((s) => _kg(s) * _repsBoth(s)),
       maxReps => best((s) => _reps(s).toDouble()),
-      totalReps => sum((s) => _reps(s).toDouble()),
+      totalReps => sum((s) => _repsBoth(s).toDouble()),
       maxDuration => best((s) => _seconds(s).toDouble()),
       totalDuration => sum((s) => _seconds(s).toDouble()),
     };
@@ -146,7 +151,12 @@ List<ExerciseRecord> exerciseRecords(
           if (_reps(set) > 0) {
             consider(RecordKind.maxWeight, _kg(set), date, set);
           }
-          consider(RecordKind.bestSetVolume, _kg(set) * _reps(set), date, set);
+          consider(
+            RecordKind.bestSetVolume,
+            _kg(set) * _repsBoth(set),
+            date,
+            set,
+          );
         case TrackingType.reps:
           consider(RecordKind.maxReps, _reps(set).toDouble(), date, set);
         case TrackingType.duration:

@@ -25,8 +25,9 @@ import 'exercise_note.dart';
 const _restChoices = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 
 /// Fiche d'un exercice : onglets « À propos », « Historique » et
-/// « Statistiques » (EX-07).
-class ExerciseDetailScreen extends ConsumerWidget {
+/// « Statistiques » (EX-07). Pour une famille, les puces des variantes
+/// changent l'exercice affiché dans la même page (D77).
+class ExerciseDetailScreen extends ConsumerStatefulWidget {
   const ExerciseDetailScreen({
     super.key,
     required this.exerciseId,
@@ -40,10 +41,43 @@ class ExerciseDetailScreen extends ConsumerWidget {
   final bool allowEditing;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ExerciseDetailScreen> createState() =>
+      _ExerciseDetailScreenState();
+}
+
+class _ExerciseDetailScreenState extends ConsumerState<ExerciseDetailScreen> {
+  /// Exercice affiché : celui de la route, puis la variante choisie.
+  late String _id = widget.exerciseId;
+
+  /// Passe à la variante [id] dans la même page, sans changer de route :
+  /// l'onglet affiché reste le même. Ses données (fiche, historique) sont
+  /// lues avant de l'afficher, pour ne pas faire clignoter la page.
+  Future<void> _showVariant(String id) async {
+    if (id == _id) return;
+    final providers = [exerciseProvider(id), exerciseHistoryProvider(id)];
+    // Écoutés le temps de la lecture : sinon (`.autoDispose`), ils seraient
+    // libérés aussitôt lus, et relus une fois affichés.
+    final subscriptions = [
+      for (final provider in providers) ref.listenManual(provider, (_, _) {}),
+    ];
+    try {
+      await ref.read(exerciseProvider(id).future);
+      await ref.read(exerciseHistoryProvider(id).future);
+      if (mounted) setState(() => _id = id);
+    } finally {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final subscription in subscriptions) {
+          subscription.close();
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return ref
-        .watch(exerciseProvider(exerciseId))
+        .watch(exerciseProvider(_id))
         .when(
           skipLoadingOnReload: true,
           data: (exercise) => exercise == null
@@ -54,7 +88,11 @@ class ExerciseDetailScreen extends ConsumerWidget {
                     title: l10n.exerciseNotFoundTitle,
                   ),
                 )
-              : _ExerciseDetail(exercise, allowEditing: allowEditing),
+              : _ExerciseDetail(
+                  exercise,
+                  allowEditing: widget.allowEditing,
+                  onShowVariant: _showVariant,
+                ),
           loading: () =>
               const Scaffold(body: Center(child: CircularProgressIndicator())),
           error: (error, _) => Scaffold(
@@ -72,7 +110,14 @@ class ExerciseDetailScreen extends ConsumerWidget {
 enum _MenuAction { edit, delete }
 
 class _ExerciseDetail extends ConsumerWidget {
-  const _ExerciseDetail(this.exercise, {required this.allowEditing});
+  const _ExerciseDetail(
+    this.exercise, {
+    required this.allowEditing,
+    required this.onShowVariant,
+  });
+
+  /// Affiche une autre variante de la famille dans la même page.
+  final ValueChanged<String> onShowVariant;
 
   final Exercise exercise;
   final bool allowEditing;
@@ -135,6 +180,7 @@ class _ExerciseDetail extends ConsumerWidget {
                         familyId: familyName == null ? null : familyId,
                         current: exercise,
                         allowAdding: allowEditing,
+                        onShowVariant: onShowVariant,
                       ),
                       tabBar,
                     ],
@@ -186,6 +232,7 @@ class _VariantChips extends ConsumerWidget {
     required this.familyId,
     required this.current,
     required this.allowAdding,
+    required this.onShowVariant,
   });
 
   static const height = 52.0;
@@ -194,6 +241,7 @@ class _VariantChips extends ConsumerWidget {
   final String? familyId;
   final Exercise current;
   final bool allowAdding;
+  final ValueChanged<String> onShowVariant;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -213,15 +261,7 @@ class _VariantChips extends ConsumerWidget {
               child: ChoiceChip(
                 label: Text(variant.variantChipLabel(context)),
                 selected: variant.id == current.id,
-                onSelected: (_) {
-                  if (variant.id == current.id) return;
-                  // Même chemin, dernier segment remplacé : marche depuis
-                  // l'onglet comme depuis une séance ou un modèle.
-                  final path = GoRouterState.of(context).uri.path;
-                  context.replace(
-                    path.replaceFirst(RegExp('${current.id}\$'), variant.id),
-                  );
-                },
+                onSelected: (_) => onShowVariant(variant.id),
               ),
             ),
           if (allowAdding)
@@ -233,9 +273,7 @@ class _VariantChips extends ConsumerWidget {
                   '/exercices/${current.id}/variante',
                 );
                 // La nouvelle variante s'affiche à la place.
-                if (id != null && context.mounted) {
-                  context.replace('/exercices/$id');
-                }
+                if (id != null) onShowVariant(id);
               },
             ),
         ],

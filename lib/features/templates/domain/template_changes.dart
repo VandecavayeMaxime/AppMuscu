@@ -36,8 +36,10 @@ bool workoutDiffersFromTemplate(
       final sameValues = switch (type) {
         TrackingType.weightReps =>
           _sameWeight(set.weightKg, plannedSet.weightKg) &&
-              set.reps == plannedSet.reps,
-        TrackingType.reps => set.reps == plannedSet.reps,
+              set.reps == plannedSet.reps &&
+              set.repsRight == plannedSet.repsRight,
+        TrackingType.reps =>
+          set.reps == plannedSet.reps && set.repsRight == plannedSet.repsRight,
         TrackingType.duration =>
           set.durationSeconds == plannedSet.durationSeconds,
       };

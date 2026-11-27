@@ -523,7 +523,7 @@ const builtInVariantLabel = <String, String>{
   '284cc910-fad0-4a3b-9df5-d9bc22f4eece':
       'Barre EZ, prise inversée', // EZ Bar Reverse Grip Row
   '68f9d01d-7732-404a-a9a5-471f7114a513': 'Haltères', // Bent-Over Dumbbell Row
-  'c3409eab-add7-475b-9b6f-a8d1dbc170bc': 'Câble', // Cable Bent-Over Row
+  'c3409eab-add7-475b-9b6f-a8d1dbc170bc': 'Poulie', // Cable Bent-Over Row
   '6e199077-7d2b-4b45-9870-dcfb52ba6efe':
       '2 kettlebells', // Double Kettlebell Row
   'e8ccdf4c-c05e-4a4e-9dbe-c51fd2c0b965':
@@ -593,13 +593,14 @@ const builtInVariantLabel = <String, String>{
       '2 kettlebells', // Double Kettlebell Split Jerk
   '9a930805-d3a8-4ec7-8bd7-e56d102526f6':
       'Haltères', // Lateral Raise (Dumbbell)
-  'a4557387-0d8b-4bcf-a076-073f5bd0fa42': 'Câble', // Lateral Raise (Cable)
+  'a4557387-0d8b-4bcf-a076-073f5bd0fa42': 'Poulie', // Lateral Raise (Cable)
   '180bde98-3580-4f1b-9590-6d3da06a3545': 'Haltères', // Front Raise (Dumbbell)
   '9290f2aa-6d82-4832-a63f-8b3fcb8001bd': 'Barre', // Barbell Front Raise
   '3cc261d6-4763-49f5-8cd1-36d299c8015e': 'Barre EZ', // EZ-Bar Front Raise
-  'c3b01bdc-ccac-4048-bfa1-111496207740': 'Câble, poignée', // Cable Front Raise
+  'c3b01bdc-ccac-4048-bfa1-111496207740':
+      'Poulie, poignée', // Cable Front Raise
   '589b501a-bf0a-474a-860f-21bdf67dfbfb':
-      'Câble, barre droite', // Straight-Bar Cable Front Raise
+      'Poulie, barre droite', // Straight-Bar Cable Front Raise
   'f578ac63-1318-4cc9-9b1f-6af6e3ae1996': 'Barre', // Barbell Rear Delt Row
   'd08a5f9a-dc61-4c81-9bb5-855e2b04126b':
       '2 kettlebells', // Double Kettlebell Rear Delt Row
@@ -607,7 +608,7 @@ const builtInVariantLabel = <String, String>{
   '217ff03b-60a4-4cc4-8f8a-008331733b97': 'TRX', // TRX Face Pull
   '03d4a6fc-2db5-4dc5-8d44-a2a259a69adb': 'Barre', // Upright Row (Barbell)
   '42ef9127-a691-4616-9636-25f15b4959c8': 'Haltères', // Dumbbell Upright Row
-  'f838b38a-98e5-475b-a87a-dea7e2ad6331': 'Câble', // Cable Upright Row
+  'f838b38a-98e5-475b-a87a-dea7e2ad6331': 'Poulie', // Cable Upright Row
   'c1b193cd-bd5f-4d4d-b026-e34d115c8145': 'Barre EZ', // EZ-Bar Upright Row
   '7b478788-9fd5-4a30-b9c6-88409aa29a7e': 'Smith', // Smith Machine Upright Row
   '7ab07103-9606-4546-a5bb-64f177a69d9d': 'Barre', // Shrug (Barbell)
@@ -629,7 +630,7 @@ const builtInVariantLabel = <String, String>{
       'Kettlebell', // Kettlebell Farmer's Walk
   '958cebc1-cc66-46a3-8953-e5165f3aab3b': 'Barre', // Bicep Curl (Barbell)
   'eba26f67-c29f-44b6-99c6-0de4a0f8538c': 'Haltères', // Bicep Curl (Dumbbell)
-  '92727fe7-e5ff-45c1-b78b-49167e10f597': 'Câble', // Cable Curl
+  '92727fe7-e5ff-45c1-b78b-49167e10f597': 'Poulie', // Cable Curl
   '60c3e4aa-da42-4379-93ec-4b5b683ec331': 'Barre EZ', // EZ-Bar Curl
   '83d912ef-2dee-4256-9a56-627b918885b2':
       'Barre, prise serrée', // Close-Grip Barbell Curl
@@ -638,7 +639,7 @@ const builtInVariantLabel = <String, String>{
   '0bfa393d-dfcf-44c9-840a-242f9d26f750':
       '2 kettlebells', // Double Kettlebell Bicep Curl
   '43fda7d6-f669-4451-b8b8-c35ad7f78de2': 'Haltères', // Hammer Curl
-  'fb0dd56c-7ed0-4379-836f-55aa717289a1': 'Câble', // Cable Hammer Curl
+  'fb0dd56c-7ed0-4379-836f-55aa717289a1': 'Poulie', // Cable Hammer Curl
   'aa08d0f9-9995-4ac7-8fb5-002029ba20ec':
       'Kettlebell', // Kettlebell Hammer Curl
   '0799de68-e598-417c-94b5-6337886ff79e': 'Barre', // Reverse Curl (Barbell)
@@ -671,12 +672,12 @@ const builtInVariantLabel = <String, String>{
   'fe6d974a-695e-4b53-a609-ebb80444a520':
       'Kettlebell', // Kettlebell Overhead Tricep Extension
   'dfea8e4c-893a-4cb5-8169-b2c760909197': 'Haltère', // Tricep Kickback
-  '4b34345c-89d3-47fd-b797-81e69ed6b7ed': 'Câble', // Cable Tricep Kickback
+  '4b34345c-89d3-47fd-b797-81e69ed6b7ed': 'Poulie', // Cable Tricep Kickback
   '2a3695a8-e321-41e8-b813-8d670d4e6d9a': 'Haltère', // Wrist Curl (Dumbbell)
   'a2afbca0-2286-4a35-8cd6-d971becf00a3': 'Barre', // Barbell Wrist Curl
   '4315fcda-cf8a-487b-b63d-85f263ba6ae4':
       'Haltères (2 mains)', // Bilateral Dumbbell Wrist Curl
-  '5749cc60-3d4d-439f-8456-17a726c14482': 'Câble', // Cable Wrist Curl
+  '5749cc60-3d4d-439f-8456-17a726c14482': 'Poulie', // Cable Wrist Curl
   '082238ea-51de-407e-94dd-8b17fe1e2ac9': 'Barre EZ', // EZ-Bar Wrist Curl
   '4abe0564-16f2-4d5a-b451-5f5bf6d90769': 'Kettlebell', // Kettlebell Wrist Curl
   '29340dd4-9001-41af-9487-497cc9d509ea':

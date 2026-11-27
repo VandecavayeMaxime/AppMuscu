@@ -248,6 +248,7 @@ class WorkoutRepository {
                   restSeconds: Value(set.restSeconds),
                   plannedWeightKg: Value(set.weightKg),
                   plannedReps: Value(set.reps),
+                  plannedRepsRight: Value(set.repsRight),
                   plannedDurationSeconds: Value(set.durationSeconds),
                 ),
               );
@@ -286,7 +287,11 @@ class WorkoutRepository {
         for (final item in details?.exercises ?? <WorkoutExerciseDetails>[]) {
           for (final set in item.sets) {
             if (set.completedAt == null &&
-                isSetReady(set, item.exercise.trackingType)) {
+                isSetReady(
+                  set,
+                  item.exercise.trackingType,
+                  unilateral: item.exercise.isUnilateral,
+                )) {
               await (_db.update(_db.workoutSets)
                     ..where((s) => s.id.equals(set.id)))
                   .write(WorkoutSetsCompanion(completedAt: Value(now)));
@@ -427,6 +432,7 @@ class WorkoutRepository {
     String setId, {
     Value<double?> weightKg = const Value.absent(),
     Value<int?> reps = const Value.absent(),
+    Value<int?> repsRight = const Value.absent(),
     Value<int?> durationSeconds = const Value.absent(),
     Value<DateTime?> completedAt = const Value.absent(),
   }) async {
@@ -434,6 +440,7 @@ class WorkoutRepository {
       WorkoutSetsCompanion(
         weightKg: weightKg,
         reps: reps,
+        repsRight: repsRight,
         durationSeconds: durationSeconds,
         completedAt: completedAt,
       ),
@@ -441,17 +448,20 @@ class WorkoutRepository {
     await _touchWorkoutOfSet(setId);
   }
 
-  /// Valide une série avec ses valeurs définitives (WO-08).
+  /// Valide une série avec ses valeurs définitives (WO-08). [repsRight] :
+  /// côté droit d'un exercice fait un côté à la fois (D73).
   Future<void> completeSet(
     String setId, {
     double? weightKg,
     int? reps,
+    int? repsRight,
     int? durationSeconds,
   }) {
     return updateSet(
       setId,
       weightKg: Value(weightKg),
       reps: Value(reps),
+      repsRight: Value(repsRight),
       durationSeconds: Value(durationSeconds),
       completedAt: Value(clock.now()),
     );

@@ -1,6 +1,7 @@
 import '../../../core/database/app_database.dart';
 import '../../exercises/domain/exercise_enums.dart';
 import 'set_type.dart';
+import 'set_reps.dart';
 
 /// 1RM estimé (formule d'Epley) : la charge qu'on pourrait soulever une fois.
 /// Permet de comparer « 100 kg × 5 » et « 90 kg × 10 ».
@@ -14,11 +15,12 @@ double estimatedOneRepMax(double kg, int reps) {
 /// nombre de reps ou durée, selon le type de suivi.
 double setScore(WorkoutSet set, TrackingType trackingType) {
   return switch (trackingType) {
+    // Un côté à la fois (D73) : le meilleur côté.
     TrackingType.weightReps => estimatedOneRepMax(
       set.weightKg ?? 0,
-      set.reps ?? 0,
+      repsBest(set),
     ),
-    TrackingType.reps => (set.reps ?? 0).toDouble(),
+    TrackingType.reps => repsBest(set).toDouble(),
     TrackingType.duration => (set.durationSeconds ?? 0).toDouble(),
   };
 }

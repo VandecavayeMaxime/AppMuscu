@@ -39,6 +39,7 @@ Exercise _exercise(TrackingType type) => Exercise(
   muscleWeights: const {BodyPart.chest: 100},
   trackingType: type,
   weightUnit: WeightUnit.kg,
+  isUnilateral: false,
   isCustom: false,
 );
 

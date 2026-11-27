@@ -74,6 +74,25 @@ void main() {
       expect(find.text('Jamais utilisé'), findsOneWidget);
     });
 
+    testApp('un côté à la fois : colonnes G et D comme en séance, reprises '
+        'en gris au démarrage (D73)', (tester) async {
+      await tapAndSettle(tester, find.text('Nouveau'));
+      await tester.enterText(nameField, 'Jambes');
+      await addExercises(tester, ['Bulgarian Split Squat']);
+
+      expect(find.text('G'), findsOneWidget);
+      expect(find.text('D'), findsOneWidget);
+      await tester.enterText(field(1), '20');
+      await tester.enterText(field(2), '10');
+      await tester.enterText(field(3), '8');
+      await tapAndSettle(tester, find.text('Enregistrer'));
+
+      await startFromTemplate(tester, 'Jambes');
+      expect(hint(tester, 0), '20');
+      expect(hint(tester, 1), '10'); // gauche
+      expect(hint(tester, 2), '8'); // droite
+    });
+
     testApp('enregistrer demande un nom et au moins un exercice', (
       tester,
     ) async {

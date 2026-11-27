@@ -344,6 +344,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get standardVariantLabel => 'Standard';
 
   @override
+  String get leftSideShort => 'G';
+
+  @override
+  String get rightSideShort => 'D';
+
+  @override
+  String get unilateralSwitchLabel => 'Un côté à la fois';
+
+  @override
+  String get unilateralSwitchHint =>
+      'Un bras ou une jambe : chaque série se note poids | G | D';
+
+  @override
   String get musclesSectionTitle => 'Muscles';
 
   @override

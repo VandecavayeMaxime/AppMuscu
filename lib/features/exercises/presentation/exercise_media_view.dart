@@ -25,14 +25,24 @@ class ExerciseMediaView extends StatelessWidget {
     // (carré à 16:9) pour qu'elle occupe tout l'espace.
     var aspectRatio = 16 / 9;
     if (photoPath case final path?) {
-      child = Image.file(File(path), fit: BoxFit.cover);
+      child = Image.file(File(path), fit: BoxFit.cover, gaplessPlayback: true);
     } else if (media?.animationAsset case final animationAsset?) {
-      child = Image.asset(animationAsset, fit: BoxFit.contain);
+      child = Image.asset(
+        animationAsset,
+        fit: BoxFit.contain,
+        // Passer d'une variante à l'autre (D77) : l'ancienne image reste
+        // affichée jusqu'à ce que la nouvelle soit prête, sans trou.
+        gaplessPlayback: true,
+      );
       aspectRatio = media!.animationAspectRatio;
     } else if (media?.imageAsset case final imageAsset?) {
       // `contain`, pas `cover` : les images RepDB sont carrées (voir
       // docs/ARCHITECTURE.md §4), un recadrage en 16:9 coupait le dessin.
-      child = Image.asset(imageAsset, fit: BoxFit.contain);
+      child = Image.asset(
+        imageAsset,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+      );
     } else {
       child = Icon(
         Icons.fitness_center,

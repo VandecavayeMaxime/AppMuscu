@@ -74,6 +74,7 @@ class ExerciseRepository {
     List<BodyPart> secondaryMuscles = const [],
     required TrackingType trackingType,
     String? instructions,
+    bool isUnilateral = false,
   }) async {
     final cleanName = _cleanName(name);
     await _ensureNameAvailable(cleanName);
@@ -90,6 +91,7 @@ class ExerciseRepository {
             ),
             trackingType: trackingType,
             instructions: Value(instructions),
+            isUnilateral: Value(isUnilateral),
             isCustom: const Value(true),
           ),
         );
@@ -112,6 +114,7 @@ class ExerciseRepository {
     List<BodyPart> secondaryMuscles = const [],
     required TrackingType trackingType,
     String? instructions,
+    bool isUnilateral = false,
   }) => _db.transaction(() async {
     final cleanLabel = _cleanName(label);
     var familyId = source.familyId;
@@ -161,6 +164,7 @@ class ExerciseRepository {
             variantLabel: Value(cleanLabel),
             trackingType: trackingType,
             instructions: Value(instructions),
+            isUnilateral: Value(isUnilateral),
             isCustom: const Value(true),
           ),
         );
@@ -219,6 +223,7 @@ class ExerciseRepository {
     List<BodyPart> secondaryMuscles = const [],
     required TrackingType trackingType,
     String? instructions,
+    bool isUnilateral = false,
   }) async {
     final cleanName = _cleanName(name);
     await _ensureNameAvailable(cleanName, exceptId: id);
@@ -235,6 +240,7 @@ class ExerciseRepository {
         ),
         trackingType: Value(trackingType),
         instructions: Value(instructions),
+        isUnilateral: Value(isUnilateral),
         updatedAt: Value(clock.now()),
       ),
     );

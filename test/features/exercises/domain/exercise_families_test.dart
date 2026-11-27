@@ -19,6 +19,7 @@ Exercise _exercise(String name, {String? family, String? label}) => Exercise(
   variantLabel: label,
   trackingType: TrackingType.weightReps,
   weightUnit: WeightUnit.kg,
+  isUnilateral: false,
   isCustom: true,
 );
 

@@ -69,7 +69,7 @@ def main():
         entry = mapping[clip]
         part, secs = exos[entry["exercises"][0]]
         job = {"clip": clip, "primary": groups([part]), "secondary": groups(secs)}
-        job.update({k: v for k, v in entry.items() if k != "exercises"})
+        job.update({k: v for k, v in entry.items() if k not in ("exercises", "hold")})
         if mode == "check":
             job.update(out=str(OUT / "unused.png"), check=True)
             res0 = subprocess.run([BLENDER, "-b", str(BLEND), "--python", str(ROOT / "scripts" / "render_pack.py"),
@@ -99,6 +99,14 @@ def main():
             for white in (False, True):
                 name = f"{clip}_apercu.webp" if white else f"{clip}.webp"
                 cmd = [sys.executable, str(ROOT / "scripts" / "make_webp.py"), str(seq), str(OUT / name), "15", "560"]
+                if "hold" in entry:
+                    # "hold": [image, secondes] ou liste de ces paires : pauses
+                    # marquées (exercices « paused », arrêt au sol du soulevé…)
+                    holds = entry["hold"]
+                    if not isinstance(holds[0], list):
+                        holds = [holds]
+                    for frame, sec in holds:
+                        cmd.append(f"--hold=f_{int(frame):03d}.png:{sec}")
                 subprocess.run(cmd + (["--white"] if white else []), check=True)
         print("OK", clip, job["primary"], job["secondary"], flush=True)
     if mode == "still":

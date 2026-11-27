@@ -62,6 +62,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Machine_Row_anim.webp',
     animationAspectRatio: 1.148,
   ),
+  // Close Grip Lat Pulldown
+  '7323de34-2cd7-4f0f-b736-b638276ae075': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Close_Grip_Lat_Pulldown.webp',
+    animationAsset: 'assets/exercises/3d/Close_Grip_Lat_Pulldown_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
   // Crunch
   'dacaab3c-a348-42ac-a10d-3af05c04217e': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Abdominal_Crunch.webp',
@@ -152,6 +158,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Lying_Leg_Raise_anim.webp',
     animationAspectRatio: 1.436,
   ),
+  // Lying Tricep Extension
+  '88886693-9386-4322-af65-694e77784898': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Lying_Tricep_Extension.webp',
+    animationAsset: 'assets/exercises/3d/Lying_Tricep_Extension_anim.webp',
+    animationAspectRatio: 1.172,
+  ),
   // Machine Calf Raise
   '2b1b79b1-6e30-4b71-b42e-af7276430cc3': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Machine_Calf_Raise.webp',
@@ -186,6 +198,30 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   '0eb0d8dd-a111-4723-829d-898eb7510e07': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension.webp',
     animationAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Pause Deadlift
+  '2f9b598b-ab0e-445a-9a3c-c90a7c401c01': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Pause_Deadlift.webp',
+    animationAsset: 'assets/exercises/3d/Pause_Deadlift_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Paused Bench Press
+  'a8b4983a-10f9-47cc-b30a-3db5a37b5a0f': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Paused_Bench_Press.webp',
+    animationAsset: 'assets/exercises/3d/Paused_Bench_Press_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Paused Incline Bench Press
+  '46514fa5-8a8e-4a5d-af99-8c76fccfdcb1': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Paused_Incline_Bench_Press.webp',
+    animationAsset: 'assets/exercises/3d/Paused_Incline_Bench_Press_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // Paused Overhead Press
+  '4444ad68-b524-40a7-b51a-06dd2976bbcb': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Paused_Overhead_Press.webp',
+    animationAsset: 'assets/exercises/3d/Paused_Overhead_Press_anim.webp',
     animationAspectRatio: 1.0,
   ),
   // Pec Deck (Machine)
@@ -260,10 +296,28 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Machine_Calf_Raise_anim.webp',
     animationAspectRatio: 1.0,
   ),
+  // Strict Curl
+  '377f2a01-e696-4ad7-bf9b-3c2471ed015c': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Barbell_Biceps_Curl.webp',
+    animationAsset: 'assets/exercises/3d/Barbell_Biceps_Curl_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
   // Tricep Pushdown (Cable)
   'd5702b62-5375-434d-a0bb-f2c807c0b16a': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Cable_Triceps_Pushdown.webp',
     animationAsset: 'assets/exercises/3d/Cable_Triceps_Pushdown_anim.webp',
     animationAspectRatio: 1.0,
+  ),
+  // V-Bar Lat Pulldown
+  'caaa25f3-7fec-4461-ae66-98848e9c3c9e': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/V_Bar_Lat_Pulldown.webp',
+    animationAsset: 'assets/exercises/3d/V_Bar_Lat_Pulldown_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
+  // V-Bar Tricep Pushdown
+  '3e66e1df-03df-49c7-ad1c-574ad80e7591': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/V_Bar_Tricep_Pushdown.webp',
+    animationAsset: 'assets/exercises/3d/V_Bar_Tricep_Pushdown_anim.webp',
+    animationAspectRatio: 1.049,
   ),
 };

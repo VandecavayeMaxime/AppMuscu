@@ -270,6 +270,23 @@ Future<void> openExerciseFiche(WidgetTester tester, String name) async {
   await _showVariant(tester, name);
 }
 
+/// Fait défiler l'onglet de la fiche d'un exercice jusqu'à [finder] : la
+/// vidéo et les silhouettes des muscles (D76) sont en haut, le reste n'est
+/// construit qu'une fois la liste défilée. La liste verticale seulement : la
+/// rangée de puces des variantes (D77) défile, elle, à l'horizontale.
+Future<void> scrollInFiche(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
+
 /// En mode « réorganiser », fait glisser l'exercice [name] par sa poignée
 /// jusqu'en haut de la liste.
 Future<void> dragUp(WidgetTester tester, String name) async {

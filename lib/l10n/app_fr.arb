@@ -125,6 +125,7 @@
   },
   "deleteExerciseMessage": "Il disparaîtra de la bibliothèque, mais restera visible dans les séances et les modèles qui l'utilisent.",
   "bodyPartFieldLabel": "Groupe musculaire",
+  "musclesSectionTitle": "Muscles",
   "secondaryMusclesLabel": "Muscles secondaires",
   "equipmentFieldLabel": "Catégorie",
   "noteSectionTitle": "Note",

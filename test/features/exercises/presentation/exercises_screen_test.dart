@@ -273,10 +273,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await tapExercise(tester, 'Exercice test');
-      expect(
-        find.widgetWithText(ListTile, 'Muscles secondaires'),
-        findsOneWidget,
-      );
+      await scrollInFiche(tester, find.text('Ischios 50 %'));
+      expect(find.text('Quadriceps 100 %'), findsOneWidget);
       expect(find.text('Ischios 50 %'), findsOneWidget);
     });
 

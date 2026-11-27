@@ -153,6 +153,7 @@ class BodySilhouette extends StatelessWidget {
     required this.load,
     this.highlighted,
     this.onTap,
+    this.colorOf,
   });
 
   final BodyView view;
@@ -165,10 +166,15 @@ class BodySilhouette extends StatelessWidget {
 
   final ValueChanged<BodyPart>? onTap;
 
+  /// Couleur de chaque muscle, à la place de celle des séries (fiche d'un
+  /// exercice : implication du muscle, D76). Ignore alors [load].
+  final Color Function(BodyPart part)? colorOf;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final onTap = this.onTap;
+    final colorOf = this.colorOf;
 
     return AspectRatio(
       aspectRatio: bodyWidth / bodyHeight,
@@ -184,8 +190,9 @@ class BodySilhouette extends StatelessWidget {
               highlighted: highlighted,
               neutral: theme.colorScheme.surfaceContainerHighest,
               highlightColor: theme.colorScheme.primary,
-              muscleColor: (part) =>
-                  muscleColor(context, part, load[part] ?? 0),
+              muscleColor:
+                  colorOf ??
+                  (part) => muscleColor(context, part, load[part] ?? 0),
             ),
           );
           if (onTap == null) return painted;

@@ -316,6 +316,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bodyPartFieldLabel => 'Muscle group';
 
   @override
+  String get musclesSectionTitle => 'Muscles';
+
+  @override
   String get secondaryMusclesLabel => 'Secondary muscles';
 
   @override

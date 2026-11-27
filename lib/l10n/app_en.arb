@@ -115,6 +115,7 @@
   "deleteExerciseTitle": "Delete “{name}”?",
   "deleteExerciseMessage": "It will disappear from the library, but stay visible in workouts and templates that use it.",
   "bodyPartFieldLabel": "Muscle group",
+  "musclesSectionTitle": "Muscles",
   "secondaryMusclesLabel": "Secondary muscles",
   "equipmentFieldLabel": "Category",
   "noteSectionTitle": "Note",

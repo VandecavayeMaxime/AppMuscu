@@ -1,5 +1,6 @@
 import 'package:app_muscu/features/exercises/domain/exercise_enums.dart';
 import 'package:app_muscu/features/workout/domain/set_type.dart';
+import 'package:app_muscu/features/stats/presentation/body_silhouette.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,19 +17,8 @@ void main() {
   // L'illustration en haut de l'onglet À propos peut être haute (mini-vidéo
   // 3D carrée, D66) : les réglages en dessous ne sont construits qu'une fois
   // la liste défilée jusqu'à eux.
-  Future<void> scrollTo(WidgetTester tester, Finder finder) async {
-    await tester.scrollUntilVisible(
-      finder,
-      200,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.pumpAndSettle();
-  }
+  Future<void> scrollTo(WidgetTester tester, Finder finder) =>
+      scrollInFiche(tester, finder);
 
   Future<void> openHistory(WidgetTester tester) async {
     await tester.tap(find.text('Historique'));
@@ -45,7 +35,13 @@ void main() {
         find.widgetWithText(AppBar, listedName('Bench Press (Barbell)')),
         findsOneWidget,
       );
-      expect(find.text('Pectoraux'), findsOneWidget);
+      // Muscles pondérés (D76) : silhouettes, puis chaque muscle et son
+      // implication.
+      await scrollTo(tester, find.text('Pectoraux 100 %'));
+      expect(find.text('Pectoraux 100 %'), findsOneWidget);
+      expect(find.text('Triceps 50 %'), findsOneWidget);
+      expect(find.byType(BodySilhouette), findsNWidgets(2));
+      await scrollTo(tester, find.widgetWithText(ListTile, 'Barre'));
       expect(find.widgetWithText(ListTile, 'Barre'), findsOneWidget);
       await scrollTo(tester, find.textContaining('Allonge-toi sur le banc'));
       expect(find.textContaining('Allonge-toi sur le banc'), findsOneWidget);
@@ -105,6 +101,7 @@ void main() {
     ) async {
       await openExercise(tester, 'Pull-Up');
 
+      await scrollTo(tester, find.text('Minuteur de repos'));
       expect(find.text('Unité'), findsNothing);
       expect(find.text('Minuteur de repos'), findsOneWidget);
     });

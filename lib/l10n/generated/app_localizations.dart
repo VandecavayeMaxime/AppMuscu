@@ -694,6 +694,12 @@ abstract class AppLocalizations {
   /// **'Groupe musculaire'**
   String get bodyPartFieldLabel;
 
+  /// No description provided for @musclesSectionTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Muscles'**
+  String get musclesSectionTitle;
+
   /// No description provided for @secondaryMusclesLabel.
   ///
   /// In fr, this message translates to:

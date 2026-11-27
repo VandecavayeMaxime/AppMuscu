@@ -115,6 +115,7 @@
   "deleteExerciseTitle": "¿Eliminar «{name}»?",
   "deleteExerciseMessage": "Desaparecerá de la biblioteca, pero seguirá visible en los entrenos y plantillas que lo usan.",
   "bodyPartFieldLabel": "Grupo muscular",
+  "musclesSectionTitle": "Músculos",
   "secondaryMusclesLabel": "Músculos secundarios",
   "equipmentFieldLabel": "Categoría",
   "noteSectionTitle": "Nota",

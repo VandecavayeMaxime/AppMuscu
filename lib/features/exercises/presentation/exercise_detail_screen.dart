@@ -15,9 +15,9 @@ import '../../workout/domain/set_numbering.dart';
 import '../../workout/presentation/set_format.dart';
 import '../data/exercise_repository.dart';
 import '../domain/exercise_enums.dart';
-import '../domain/muscle_weights.dart';
 import 'exercise_enum_labels.dart';
 import 'exercise_media_view.dart';
+import 'exercise_muscles_view.dart';
 import 'exercise_providers.dart';
 import 'exercise_note.dart';
 
@@ -239,22 +239,14 @@ class _AboutTab extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
-        ListTile(
-          title: Text(l10n.bodyPartFieldLabel),
-          trailing: Text(exercise.bodyPart.label(context)),
+        // Muscles pondérés (D76) : silhouettes coloriées selon
+        // l'implication, puis la liste avec les pourcentages.
+        SectionTitle(l10n.musclesSectionTitle),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: ExerciseMusclesView(exercise.muscleWeights),
         ),
-        if (otherMuscles(exercise.muscleWeights, exercise.bodyPart).isNotEmpty)
-          ListTile(
-            title: Text(l10n.secondaryMusclesLabel),
-            // Sous le titre : la liste avec les pourcentages est trop longue
-            // pour tenir à droite.
-            subtitle: Text(
-              otherMuscles(
-                exercise.muscleWeights,
-                exercise.bodyPart,
-              ).map((m) => '${m.key.label(context)} ${m.value} %').join(', '),
-            ),
-          ),
+        const SizedBox(height: 8),
         ListTile(
           title: Text(l10n.equipmentFieldLabel),
           trailing: Text(exercise.equipment.label(context)),

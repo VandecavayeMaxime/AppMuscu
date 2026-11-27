@@ -177,6 +177,10 @@ void main() {
     // La fiche de l'exercice a bien le nouveau temps par défaut.
     await tester.tap(find.text(shownName('Squat (Barbell)')));
     await tester.pumpAndSettle();
+    await scrollInFiche(
+      tester,
+      find.widgetWithText(ListTile, 'Minuteur de repos'),
+    );
     expect(
       find.descendant(
         of: find.widgetWithText(ListTile, 'Minuteur de repos'),

@@ -95,6 +95,120 @@ class ExerciseRepository {
         );
   }
 
+  /// Ajoute une variante perso à [source] (D71, D77), avec le libellé
+  /// [label] (« Câble ») : rangée dans la famille de [source], créée à ce
+  /// moment-là si [source] était seul (nommée comme lui, et [source] y prend
+  /// le libellé [sourceLabel], d'ordinaire son matériel). Marche aussi pour un
+  /// exercice intégré. La variante est nommée « Famille (Libellé) ».
+  ///
+  /// Lève [DuplicateVariantLabelException] si la famille a déjà ce libellé,
+  /// [DuplicateExerciseNameException] si le nom est déjà pris.
+  Future<Exercise> createVariant({
+    required Exercise source,
+    required String sourceLabel,
+    required String label,
+    required Equipment equipment,
+    required BodyPart bodyPart,
+    List<BodyPart> secondaryMuscles = const [],
+    required TrackingType trackingType,
+    String? instructions,
+  }) => _db.transaction(() async {
+    final cleanLabel = _cleanName(label);
+    var familyId = source.familyId;
+    final String familyName;
+    if (familyId == null) {
+      familyName = source.name;
+      final family = await _db
+          .into(_db.exerciseFamilies)
+          .insertReturning(
+            ExerciseFamiliesCompanion.insert(
+              name: familyName,
+              nameNormalized: normalizeForSearch(familyName),
+              isCustom: const Value(true),
+            ),
+          );
+      familyId = family.id;
+      await (_db.update(
+        _db.exercises,
+      )..where((e) => e.id.equals(source.id))).write(
+        ExercisesCompanion(
+          familyId: Value(familyId),
+          variantLabel: Value(_cleanName(sourceLabel)),
+          updatedAt: Value(clock.now()),
+        ),
+      );
+    } else {
+      final id = familyId;
+      familyName = (await (_db.select(
+        _db.exerciseFamilies,
+      )..where((f) => f.id.equals(id))).getSingle()).name;
+    }
+    await _ensureLabelAvailable(familyId, cleanLabel);
+    final name = '$familyName ($cleanLabel)';
+    await _ensureNameAvailable(name);
+    return _db
+        .into(_db.exercises)
+        .insertReturning(
+          ExercisesCompanion.insert(
+            name: name,
+            nameNormalized: normalizeForSearch(name),
+            equipment: equipment,
+            bodyPart: bodyPart,
+            muscleWeights: Value(
+              weightsFromMainAndSecondary(bodyPart, secondaryMuscles),
+            ),
+            familyId: Value(familyId),
+            variantLabel: Value(cleanLabel),
+            trackingType: trackingType,
+            instructions: Value(instructions),
+            isCustom: const Value(true),
+          ),
+        );
+  });
+
+  /// Change le libellé d'une variante perso (D77) et son nom en conséquence.
+  ///
+  /// Mêmes exceptions que [createVariant].
+  Future<void> renameVariant(Exercise variant, String label) =>
+      _db.transaction(() async {
+        final familyId = variant.familyId!;
+        final cleanLabel = _cleanName(label);
+        await _ensureLabelAvailable(familyId, cleanLabel, exceptId: variant.id);
+        final familyName = (await (_db.select(
+          _db.exerciseFamilies,
+        )..where((f) => f.id.equals(familyId))).getSingle()).name;
+        final name = '$familyName ($cleanLabel)';
+        await _ensureNameAvailable(name, exceptId: variant.id);
+        await (_db.update(_db.exercises)
+              ..where((e) => e.id.equals(variant.id) & e.isCustom.equals(true)))
+            .write(
+              ExercisesCompanion(
+                name: Value(name),
+                nameNormalized: Value(normalizeForSearch(name)),
+                variantLabel: Value(cleanLabel),
+                updatedAt: Value(clock.now()),
+              ),
+            );
+      });
+
+  Future<void> _ensureLabelAvailable(
+    String familyId,
+    String label, {
+    String? exceptId,
+  }) async {
+    final siblings = await (_db.select(
+      _db.exercises,
+    )..where((e) => e.familyId.equals(familyId) & e.deletedAt.isNull())).get();
+    final wanted = normalizeForSearch(label);
+    if (siblings.any(
+      (e) =>
+          e.id != exceptId &&
+          normalizeForSearch(e.variantLabel ?? '') == wanted,
+    )) {
+      throw DuplicateVariantLabelException(label);
+    }
+  }
+
   /// Modifie la définition d'un exercice perso (EX-05). Celle des exercices
   /// intégrés n'est pas modifiable.
   Future<void> updateCustom(
@@ -222,4 +336,14 @@ class DuplicateExerciseNameException implements Exception {
 
   @override
   String toString() => 'Un exercice nommé « $name » existe déjà.';
+}
+
+/// Une variante de ce libellé existe déjà dans la famille (D77).
+class DuplicateVariantLabelException implements Exception {
+  DuplicateVariantLabelException(this.label);
+
+  final String label;
+
+  @override
+  String toString() => 'La famille a déjà une variante « $label ».';
 }

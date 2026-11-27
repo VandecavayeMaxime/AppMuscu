@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/database/app_database.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/exercise_enums.dart';
 
@@ -58,4 +59,15 @@ extension TrackingTypeLabel on TrackingType {
       TrackingType.duration => l10n.trackingTypeDuration,
     };
   }
+}
+
+/// Libellé d'un exercice dans la rangée de puces de sa fiche (D77) : celui de
+/// sa variante ; pour un exercice seul, son matériel (« Standard » si
+/// « Autre »), qui deviendra son libellé si on lui ajoute une variante.
+extension VariantChipLabel on Exercise {
+  String variantChipLabel(BuildContext context) =>
+      variantLabel ??
+      (equipment == Equipment.other
+          ? AppLocalizations.of(context)!.standardVariantLabel
+          : equipment.label(context));
 }

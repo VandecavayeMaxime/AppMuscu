@@ -140,6 +140,34 @@ void main() {
       expect(chip('Barre').selected, isFalse);
     });
 
+    testApp('la puce « + » de la fiche ajoute une variante ; un exercice seul '
+        'devient une famille (D71, D77)', (tester) async {
+      await openExercisesTab(tester);
+      await tapExercise(tester, 'Arnold Press');
+
+      // Exercice seul : une puce (son matériel), puis « + ».
+      expect(find.widgetWithText(ChoiceChip, 'Haltères'), findsOneWidget);
+      await tester.tap(find.byTooltip('Ajouter une variante'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nouvelle variante'), findsOneWidget);
+      expect(find.text('Variante de « Arnold Press »'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Libellé de la variante'),
+        'Machine',
+      );
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+
+      // La fiche de la nouvelle variante, dans la famille « Arnold Press ».
+      expect(find.widgetWithText(AppBar, 'Arnold Press'), findsOneWidget);
+      final machine = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Machine'),
+      );
+      expect(machine.selected, isTrue);
+      expect(find.widgetWithText(ChoiceChip, 'Haltères'), findsOneWidget);
+    });
+
     testApp('affiche un message quand rien ne correspond', (tester) async {
       await openExercisesTab(tester);
 

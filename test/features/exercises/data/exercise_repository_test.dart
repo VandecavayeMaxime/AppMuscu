@@ -401,4 +401,68 @@ void main() {
       expect((await repository.findById(benchPressId))!.photoPath, isNull);
     });
   });
+
+  group('variantes perso (D71, D77)', () {
+    Future<Exercise> byName(String name) async =>
+        (await db.select(db.exercises).get()).firstWhere((e) => e.name == name);
+
+    Future<Exercise> addVariant(Exercise source, String label) =>
+        repository.createVariant(
+          source: source,
+          sourceLabel: 'Haltères',
+          label: label,
+          equipment: Equipment.machine,
+          bodyPart: source.bodyPart,
+          trackingType: source.trackingType,
+        );
+
+    test('à un exercice seul : sa famille se crée, il prend le libellé de '
+        'son matériel', () async {
+      final arnold = await byName('Arnold Press');
+      expect(arnold.familyId, isNull);
+
+      final machine = await addVariant(arnold, 'Machine');
+
+      final family = await (db.select(
+        db.exerciseFamilies,
+      )..where((f) => f.id.equals(machine.familyId!))).getSingle();
+      expect(family.name, 'Arnold Press');
+      expect(family.isCustom, isTrue);
+      expect(machine.name, 'Arnold Press (Machine)');
+      expect(machine.variantLabel, 'Machine');
+      expect(machine.isCustom, isTrue);
+      final updated = (await repository.findById(arnold.id))!;
+      expect(updated.familyId, family.id);
+      expect(updated.variantLabel, 'Haltères');
+    });
+
+    test('à une famille existante : rangée dedans, libellé unique', () async {
+      final bench = (await repository.findById(benchPressId))!;
+
+      final cable = await addVariant(bench, 'Câble');
+      expect(cable.familyId, bench.familyId);
+      expect(cable.name, 'Bench Press (Câble)');
+
+      // « barre » existe déjà dans Bench Press (sans tenir compte de la casse).
+      await expectLater(
+        addVariant(bench, 'barre'),
+        throwsA(isA<DuplicateVariantLabelException>()),
+      );
+    });
+
+    test('renommer une variante perso change son libellé et son nom', () async {
+      final bench = (await repository.findById(benchPressId))!;
+      final cable = await addVariant(bench, 'Câble');
+
+      await repository.renameVariant(cable, 'Poulie basse');
+
+      final renamed = (await repository.findById(cable.id))!;
+      expect(renamed.variantLabel, 'Poulie basse');
+      expect(renamed.name, 'Bench Press (Poulie basse)');
+      await expectLater(
+        repository.renameVariant(renamed, 'Haltères'),
+        throwsA(isA<DuplicateVariantLabelException>()),
+      );
+    });
+  });
 }

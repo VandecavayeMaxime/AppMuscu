@@ -317,6 +317,33 @@ class AppLocalizationsFr extends AppLocalizations {
   String get bodyPartFieldLabel => 'Groupe musculaire';
 
   @override
+  String get newVariantTitle => 'Nouvelle variante';
+
+  @override
+  String variantOfLabel(String name) {
+    return 'Variante de « $name »';
+  }
+
+  @override
+  String get variantLabelFieldLabel => 'Libellé de la variante';
+
+  @override
+  String get variantLabelHint => 'ex. Câble, Machine, Prise large';
+
+  @override
+  String get variantLabelRequired => 'Donne un libellé à la variante';
+
+  @override
+  String get duplicateVariantLabelError =>
+      'Cette famille a déjà une variante de ce nom';
+
+  @override
+  String get addVariantTooltip => 'Ajouter une variante';
+
+  @override
+  String get standardVariantLabel => 'Standard';
+
+  @override
   String get musclesSectionTitle => 'Muscles';
 
   @override

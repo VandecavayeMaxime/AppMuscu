@@ -121,7 +121,9 @@ class _ExerciseDetail extends ConsumerWidget {
                 ],
               ),
           ],
-          bottom: familyId == null || familyName == null
+          // Rangée des variantes : pour une famille, et pour un exercice seul
+          // dans l'onglet Exercices (sa puce « + » lui ajoute une variante).
+          bottom: (familyId == null || familyName == null) && !allowEditing
               ? tabBar
               : PreferredSize(
                   preferredSize: Size.fromHeight(
@@ -129,7 +131,11 @@ class _ExerciseDetail extends ConsumerWidget {
                   ),
                   child: Column(
                     children: [
-                      _VariantChips(familyId: familyId, current: exercise),
+                      _VariantChips(
+                        familyId: familyName == null ? null : familyId,
+                        current: exercise,
+                        allowAdding: allowEditing,
+                      ),
                       tabBar,
                     ],
                   ),
@@ -173,19 +179,28 @@ class _ExerciseDetail extends ConsumerWidget {
 }
 
 /// Les variantes de la famille (D77), une puce chacune : en toucher une
-/// affiche sa fiche à la place (même écran, autre exercice).
+/// affiche sa fiche à la place (même écran, autre exercice). Un exercice seul
+/// a sa propre puce (son matériel). La puce « + » ajoute une variante (D71).
 class _VariantChips extends ConsumerWidget {
-  const _VariantChips({required this.familyId, required this.current});
+  const _VariantChips({
+    required this.familyId,
+    required this.current,
+    required this.allowAdding,
+  });
 
   static const height = 52.0;
 
-  final String familyId;
+  /// `null` pour un exercice seul.
+  final String? familyId;
   final Exercise current;
+  final bool allowAdding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final variants =
-        ref.watch(familyVariantsProvider(familyId)).value ?? [current];
+    final familyId = this.familyId;
+    final variants = familyId == null
+        ? [current]
+        : ref.watch(familyVariantsProvider(familyId)).value ?? [current];
     return SizedBox(
       height: height,
       child: ListView(
@@ -196,7 +211,7 @@ class _VariantChips extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
-                label: Text(variant.variantLabel ?? variant.name),
+                label: Text(variant.variantChipLabel(context)),
                 selected: variant.id == current.id,
                 onSelected: (_) {
                   if (variant.id == current.id) return;
@@ -208,6 +223,20 @@ class _VariantChips extends ConsumerWidget {
                   );
                 },
               ),
+            ),
+          if (allowAdding)
+            ActionChip(
+              label: const Icon(Icons.add, size: 18),
+              tooltip: AppLocalizations.of(context)!.addVariantTooltip,
+              onPressed: () async {
+                final id = await context.push<String>(
+                  '/exercices/${current.id}/variante',
+                );
+                // La nouvelle variante s'affiche à la place.
+                if (id != null && context.mounted) {
+                  context.replace('/exercices/$id');
+                }
+              },
             ),
         ],
       ),

@@ -75,6 +75,7 @@ Toutes les routes sont déclarées dans `lib/app/router.dart`. Le routeur est fo
 | `/exercices/nouveau` | Créer un exercice | Onglet 2 |
 | `/exercices/:id` | Fiche exercice : onglets À propos / Historique / Statistiques (EX-07, EX-12 à EX-15) | Onglet 2 |
 | `/exercices/:id/modifier` | Modifier un exercice perso | Onglet 2 |
+| `/exercices/:id/variante` | Nouvelle variante de cet exercice (D71, D77), préremplie avec sa définition ; renvoie l'id créé, la fiche s'y place | Onglet 2 |
 | `/stats` | Onglet Stats : Séances / Muscles / Corps / Activité (SA-01, D37) | Onglet 3 |
 | `/stats/seance/:workoutId` | Résumé d'une séance passée, en lecture seule (SA-03) | Onglet 3 |
 | `/stats/mesure/nouvelle` | Nouvelle mesure (SA-06) | Onglet 3 |

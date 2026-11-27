@@ -98,6 +98,13 @@ GoRouter _createRouter() => GoRouter(
                         exerciseId: state.pathParameters['id'],
                       ),
                     ),
+                    // Nouvelle variante de cet exercice (D71, D77).
+                    GoRoute(
+                      path: 'variante',
+                      builder: (context, state) => ExerciseFormScreen(
+                        variantOfId: state.pathParameters['id'],
+                      ),
+                    ),
                   ],
                 ),
               ],

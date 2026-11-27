@@ -694,6 +694,54 @@ abstract class AppLocalizations {
   /// **'Groupe musculaire'**
   String get bodyPartFieldLabel;
 
+  /// No description provided for @newVariantTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouvelle variante'**
+  String get newVariantTitle;
+
+  /// No description provided for @variantOfLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Variante de « {name} »'**
+  String variantOfLabel(String name);
+
+  /// No description provided for @variantLabelFieldLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Libellé de la variante'**
+  String get variantLabelFieldLabel;
+
+  /// No description provided for @variantLabelHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'ex. Câble, Machine, Prise large'**
+  String get variantLabelHint;
+
+  /// No description provided for @variantLabelRequired.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donne un libellé à la variante'**
+  String get variantLabelRequired;
+
+  /// No description provided for @duplicateVariantLabelError.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette famille a déjà une variante de ce nom'**
+  String get duplicateVariantLabelError;
+
+  /// No description provided for @addVariantTooltip.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une variante'**
+  String get addVariantTooltip;
+
+  /// No description provided for @standardVariantLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Standard'**
+  String get standardVariantLabel;
+
   /// No description provided for @musclesSectionTitle.
   ///
   /// In fr, this message translates to:

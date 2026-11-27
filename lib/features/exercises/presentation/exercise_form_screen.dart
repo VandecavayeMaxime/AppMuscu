@@ -18,23 +18,30 @@ import 'exercise_providers.dart';
 
 /// Création ([exerciseId] `null`) ou modification de la définition d'un
 /// exercice perso (EX-04, EX-05). Les préférences se règlent dans la fiche.
+/// Avec [variantOfId] : création d'une variante de cet exercice (D71, D77),
+/// préremplie avec sa définition.
 class ExerciseFormScreen extends ConsumerWidget {
-  const ExerciseFormScreen({super.key, this.exerciseId});
+  const ExerciseFormScreen({super.key, this.exerciseId, this.variantOfId});
 
   final String? exerciseId;
+  final String? variantOfId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final id = exerciseId;
+    final id = exerciseId ?? variantOfId;
     if (id == null) return const _ExerciseForm();
     final l10n = AppLocalizations.of(context)!;
+    final isVariant = variantOfId != null;
 
     return ref
         .watch(exerciseProvider(id))
         .when(
           skipLoadingOnReload: true,
-          data: (exercise) => exercise != null && exercise.isCustom
-              ? _ExerciseForm(initial: exercise)
+          data: (exercise) =>
+              exercise != null && (isVariant || exercise.isCustom)
+              ? (isVariant
+                    ? _ExerciseForm(variantOf: exercise)
+                    : _ExerciseForm(initial: exercise))
               : Scaffold(
                   appBar: AppBar(),
                   body: EmptyState(
@@ -57,10 +64,14 @@ class ExerciseFormScreen extends ConsumerWidget {
 }
 
 class _ExerciseForm extends ConsumerStatefulWidget {
-  const _ExerciseForm({this.initial});
+  const _ExerciseForm({this.initial, this.variantOf});
 
   /// Exercice à modifier ; `null` pour une création.
   final Exercise? initial;
+
+  /// Création d'une variante de cet exercice (D77) : sa définition sert de
+  /// point de départ, et on saisit un libellé plutôt qu'un nom.
+  final Exercise? variantOf;
 
   @override
   ConsumerState<_ExerciseForm> createState() => _ExerciseFormState();
@@ -72,20 +83,36 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
     text: widget.initial?.name,
   );
   late final _instructionsController = TextEditingController(
-    text: widget.initial?.instructions,
+    text: _source?.instructions,
   );
-  late BodyPart? _bodyPart = widget.initial?.bodyPart;
+
+  /// Libellé de la variante (D77) : à la place du nom pour une nouvelle
+  /// variante, ou pour modifier une variante perso.
+  late final _labelController = TextEditingController(
+    text: widget.initial?.variantLabel,
+  );
+
+  /// Définition de départ : l'exercice modifié, ou celui dont on crée une
+  /// variante.
+  Exercise? get _source => widget.initial ?? widget.variantOf;
+
+  /// Saisie d'un libellé plutôt que d'un nom : nouvelle variante, ou
+  /// variante perso modifiée.
+  bool get _asVariant =>
+      widget.variantOf != null || widget.initial?.familyId != null;
+
+  late BodyPart? _bodyPart = _source?.bodyPart;
   late final _secondaryMuscles = {
-    if (widget.initial case final initial?)
+    if (_source case final initial?)
       for (final muscle in otherMuscles(
         initial.muscleWeights,
         initial.bodyPart,
       ))
         muscle.key,
   };
-  late Equipment? _equipment = widget.initial?.equipment;
+  late Equipment? _equipment = _source?.equipment;
   late TrackingType _trackingType =
-      widget.initial?.trackingType ?? TrackingType.weightReps;
+      _source?.trackingType ?? TrackingType.weightReps;
 
   /// Photo déjà enregistrée (`null` si aucune, ou si retirée) ; une nouvelle
   /// photo prise reste en mémoire (`_pendingPhoto`) jusqu'à l'enregistrement.
@@ -102,6 +129,7 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
   void dispose() {
     _nameController.dispose();
     _instructionsController.dispose();
+    _labelController.dispose();
     super.dispose();
   }
 
@@ -111,7 +139,11 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _isEditing ? l10n.editExerciseTitle : l10n.newExerciseTitle,
+          _isEditing
+              ? l10n.editExerciseTitle
+              : widget.variantOf != null
+              ? l10n.newVariantTitle
+              : l10n.newExerciseTitle,
         ),
         actions: [
           TextButton(
@@ -125,21 +157,24 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TextFormField(
-              controller: _nameController,
-              autofocus: !_isEditing,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: l10n.nameFieldLabel,
-                errorText: _nameError,
+            if (_asVariant)
+              ..._labelFields(l10n)
+            else
+              TextFormField(
+                controller: _nameController,
+                autofocus: !_isEditing,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  labelText: l10n.nameFieldLabel,
+                  errorText: _nameError,
+                ),
+                validator: (value) => (value == null || value.trim().isEmpty)
+                    ? l10n.nameRequired
+                    : null,
+                onChanged: (_) {
+                  if (_nameError != null) setState(() => _nameError = null);
+                },
               ),
-              validator: (value) => (value == null || value.trim().isEmpty)
-                  ? l10n.nameRequired
-                  : null,
-              onChanged: (_) {
-                if (_nameError != null) setState(() => _nameError = null);
-              },
-            ),
             const SizedBox(height: 16),
             _photoSection(),
             const SizedBox(height: 16),
@@ -235,6 +270,39 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
     );
   }
 
+  /// Variante (D77) : la famille (ou l'exercice seul) dont elle fait partie,
+  /// puis son libellé, unique dans la famille.
+  List<Widget> _labelFields(AppLocalizations l10n) {
+    final names = ref.watch(familyNamesProvider);
+    final variantOf = widget.variantOf;
+    final familyName = variantOf != null
+        ? names[variantOf.familyId] ?? variantOf.name
+        : names[widget.initial!.familyId] ?? '';
+    return [
+      Text(
+        l10n.variantOfLabel(familyName),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 8),
+      TextFormField(
+        controller: _labelController,
+        autofocus: !_isEditing,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          labelText: l10n.variantLabelFieldLabel,
+          hintText: l10n.variantLabelHint,
+          errorText: _nameError,
+        ),
+        validator: (value) => (value == null || value.trim().isEmpty)
+            ? l10n.variantLabelRequired
+            : null,
+        onChanged: (_) {
+          if (_nameError != null) setState(() => _nameError = null);
+        },
+      ),
+    ];
+  }
+
   /// Photo de l'exercice perso (EX-04, EX-05), à la place de l'image
   /// générique : un aperçu, et un bouton pour la prendre ou la retirer.
   Widget _photoSection() {
@@ -321,18 +389,36 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
     final text = _instructionsController.text.trim();
     final instructions = text.isEmpty ? null : text;
     try {
-      if (_isEditing) {
-        final id = widget.initial!.id;
-        await repository.updateCustom(
-          id,
-          name: _nameController.text,
+      final variantOf = widget.variantOf;
+      if (variantOf != null) {
+        final created = await repository.createVariant(
+          source: variantOf,
+          sourceLabel: variantOf.variantChipLabel(context),
+          label: _labelController.text,
           equipment: _equipment!,
           bodyPart: _bodyPart!,
           secondaryMuscles: _secondaryMuscles.toList(),
           trackingType: _trackingType,
           instructions: instructions,
         );
-        await _savePhoto(id);
+        await _savePhoto(created.id);
+        if (mounted) context.pop(created.id);
+      } else if (_isEditing) {
+        final initial = widget.initial!;
+        await repository.updateCustom(
+          initial.id,
+          name: initial.familyId != null ? initial.name : _nameController.text,
+          equipment: _equipment!,
+          bodyPart: _bodyPart!,
+          secondaryMuscles: _secondaryMuscles.toList(),
+          trackingType: _trackingType,
+          instructions: instructions,
+        );
+        if (initial.familyId != null &&
+            _labelController.text.trim() != initial.variantLabel) {
+          await repository.renameVariant(initial, _labelController.text);
+        }
+        await _savePhoto(initial.id);
         if (mounted) context.pop();
       } else {
         // Le nouvel identifiant est renvoyé à l'écran précédent : le
@@ -351,6 +437,11 @@ class _ExerciseFormState extends ConsumerState<_ExerciseForm> {
     } on DuplicateExerciseNameException {
       setState(() {
         _nameError = AppLocalizations.of(context)!.duplicateNameError;
+        _saving = false;
+      });
+    } on DuplicateVariantLabelException {
+      setState(() {
+        _nameError = AppLocalizations.of(context)!.duplicateVariantLabelError;
         _saving = false;
       });
     }

@@ -572,6 +572,9 @@ def _grip_hands(sc, rig, skel, drive, side_order, grips, hand_rot_f, pack_axis_f
                 A = ax if ax.z < 0 else -ax   # poignée verticale : annulaire en bas, pouce en haut
             else:
                 A = ax if ax.dot(out) > 0 else -ax
+                if drive.get("supinate"):
+                    # supination (paume vers soi) : annulaire vers l'intérieur
+                    A = -A
             B = Vector(bar) - A * Vector(bar).dot(A)
             B.normalize()
             cur = Matrix((a, b, a.cross(b))).transposed()
@@ -787,6 +790,12 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
     def elbow_of(f, grips):
         """Décalage du pôle du coude (gauche ; le droit en miroir) : direction filmée
         du coude, exprimée dans le repère du buste du personnage."""
+        if "elbow_fixed" in mcfg:
+            # pôle immobile à côté de l'épaule (m, côté gauche ; droite en miroir) :
+            # le bras plie toujours dans le même plan, le coude ne tourne pas
+            sh = skel.matrix_world @ skel.pose.bones["LeftUpperArm"].head
+            el = sh + Vector(mcfg["elbow_fixed"]) - grips["L"]
+            return (el.x, el.y, el.z)
         if mcfg.get("forearm") == "cable":
             # avant-bras dans le prolongement du câble (vu de profil ; vertical vu de
             # face) : pôle à l'opposé de cette direction, perpendiculairement à l'axe
@@ -1063,7 +1072,7 @@ def _lever_mode(sc, mcfg, col, arm, action, rig, skel):
                 fixed = {s: arms[s].matrix_world.to_3x3().normalized() @ lock_rel[s] for s in arms}
         _grip_hands(sc, rig, skel, drive, order, grips, hand_rot[f], pack_axis[f], axes,
                     elbow_of(f, grips), fixed)
-        if mcfg.get("debug_elbows") and f in (1, 5, 9, 13, 17, 23, 46, 70, 80):
+        if mcfg.get("debug_elbows") and f in mcfg.get("debug_frames", (1, 5, 9, 13, 17, 23, 46, 70, 80)):
             bpy.context.view_layer.update()
             sk = skel.matrix_world
             e = sk @ skel.pose.bones["LeftLowerArm"].head

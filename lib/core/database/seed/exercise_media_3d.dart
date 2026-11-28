@@ -14,6 +14,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Ab_Wheel_Rollout_anim.webp',
     animationAspectRatio: 1.778,
   ),
+  // Barbell Ab Rollout
+  'ddd71953-ed83-4765-8e6f-e9990aa95ec9': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Barbell_Ab_Rollout.webp',
+    animationAsset: 'assets/exercises/3d/Barbell_Ab_Rollout_anim.webp',
+    animationAspectRatio: 1.778,
+  ),
   // Barbell Row
   '8087a454-a438-4c79-be98-f6670785da3e': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Barbell_Bent_Over_Row.webp',
@@ -197,7 +203,8 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   // Overhead Tricep Extension (Dumbbell)
   '0eb0d8dd-a111-4723-829d-898eb7510e07': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension.webp',
-    animationAsset: 'assets/exercises/3d/Behind_Neck_Triceps_Extension_anim.webp',
+    animationAsset:
+        'assets/exercises/3d/Behind_Neck_Triceps_Extension_anim.webp',
     animationAspectRatio: 1.0,
   ),
   // Pause Deadlift
@@ -269,7 +276,8 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   // Seated Dumbbell Shoulder Press
   '970c33ac-e99e-403e-b52c-1a970fb3c07b': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Seated_Dumbbell_Shoulder_Press.webp',
-    animationAsset: 'assets/exercises/3d/Seated_Dumbbell_Shoulder_Press_anim.webp',
+    animationAsset:
+        'assets/exercises/3d/Seated_Dumbbell_Shoulder_Press_anim.webp',
     animationAspectRatio: 1.0,
   ),
   // Skull Crusher (Barbell)

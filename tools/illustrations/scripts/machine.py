@@ -2000,6 +2000,52 @@ def press_arms(pa, action, rig, skel):
     return per_frame
 
 
+def prop_grip(pg, action, rig, skel, prop):
+    """Barre (objet `prop`, axe = son X local) au creux des poings : les mains de
+    l'animation d'origine sont décalées (sans tourner) pour amener le creux mesuré
+    sur la peau sur l'axe de la barre ; bras en mode cible (IK), coudes orientés
+    comme dans l'animation. pg : {"hole": mode de _fist_hole ("fingers", "knuckle",
+    "mesh" ; défaut : paume + depth), "depth": m, "debug": bool}."""
+    sc = bpy.context.scene
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    names = (("L", "Left"), ("R", "Right"))
+    hand_m, elbow, shoulder, shift = {}, {}, {}, {}
+    for f in range(start, end + 1):
+        sc.frame_set(f)
+        bpy.context.view_layer.update()
+        sk = skel.matrix_world
+        pm = prop.matrix_world
+        o, ax = pm.translation, pm.to_3x3().col[0].normalized()
+        hand_m[f], elbow[f], shoulder[f], shift[f] = {}, {}, {}, {}
+        for s, n in names:
+            hand_m[f][s] = rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix
+            elbow[f][s] = sk @ skel.pose.bones[f"{n}LowerArm"].head
+            shoulder[f][s] = sk @ skel.pose.bones[f"{n}UpperArm"].head
+            hole = _fist_hole(skel, s, pg.get("depth", 0.03), pg.get("hole"))
+            on_axis = o + ax * (hole - o).dot(ax)
+            shift[f][s] = on_axis - hole
+        if pg.get("debug") and f in (start, (start + end) // 4, (start + end) // 2):
+            print("POING", f, {s: tuple(round(x, 3) for x in shift[f][s]) for s, _ in names})
+    _mute_arm_fk(rig, action)
+    inv = rig.matrix_world.inverted()
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        for s, n in names:
+            rig.pose.bones[f"hand_ik.{s}"].matrix = inv @ (Matrix.Translation(shift[f][s]) @ hand_m[f][s])
+            mid = (shoulder[f][s] + hand_m[f][s].translation) / 2
+            pole = elbow[f][s] + (elbow[f][s] - mid).normalized() * 0.4
+            rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(inv @ pole)
+        bpy.context.view_layer.update()
+        if pg.get("debug") and f in (start, (start + end) // 2):
+            pm = prop.matrix_world
+            o, ax = pm.translation, pm.to_3x3().col[0].normalized()
+            for s, _ in names:
+                hole = _fist_hole(skel, s, pg.get("depth", 0.03), pg.get("hole"))
+                print("ÉCART", f, s, round(((hole - o) - ax * (hole - o).dot(ax)).length * 100, 1), "cm")
+    return per_frame
+
+
 def vertical_bar(vb, action, rig, skel):
     """Soulevé de terre : la barre monte à la verticale, sans mouvement avant /
     arrière (demande de l'utilisateur). L'animation du pack avance les mains de

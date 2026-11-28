@@ -51,6 +51,31 @@ fix = cfg.get("fix", {})
 for suffix, (dx, dy, dz) in fix.get("move", {}).items():
     o = bpy.data.objects[f"{action.name} · {suffix}"]
     o.location = (o.location.x + dx, o.location.y + dy, o.location.z + dz)
+# "swap_prop" : remplace un objet de matériel par une copie d'un autre (variante
+#   d'un exercice du pack) — {"hide": suffixe de l'objet remplacé, "from": nom de
+#   l'objet copié, "plate_radius": m}. La copie est rattachée à l'objet caché et
+#   suit donc son trajet et sa rotation (ex. barre chargée qui roule à la place
+#   de la roue abdominale) ; les sommets éloignés de l'axe (disques) sont ramenés
+#   à plate_radius, celui de la roue : la barre roule à la même hauteur.
+if fix.get("swap_prop"):
+    sp = fix["swap_prop"]
+    old = bpy.data.objects[f"{action.name} · {sp['hide']}"]
+    new = bpy.data.objects[sp["from"]].copy()
+    new.name = f"{action.name} · swap"
+    new.data = new.data.copy()
+    new.animation_data_clear()
+    sc.collection.objects.link(new)
+    if sp.get("plate_radius"):
+        rmax = max((v.co.y ** 2 + v.co.z ** 2) ** 0.5 for v in new.data.vertices)
+        k = sp["plate_radius"] / rmax
+        for v in new.data.vertices:
+            if (v.co.y ** 2 + v.co.z ** 2) ** 0.5 > 0.1:
+                v.co.y *= k; v.co.z *= k
+    new.parent = old
+    new.matrix_parent_inverse = Matrix.Identity(4)
+    new.location = (0, 0, 0); new.rotation_mode = "QUATERNION"; new.rotation_quaternion = (1, 0, 0, 0)
+    new.hide_viewport = new.hide_render = False
+    old.hide_render = True   # caché au rendu seulement : il reste évalué (trajet suivi)
 def action_fcurves(act):
     """Courbes d'une action (format Blender 4.4+ en calques, ou ancien format)."""
     if getattr(act, "layers", None):
@@ -250,6 +275,12 @@ if fix.get("press_arms"):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import machine
     FRAME_HOOKS.append(machine.press_arms(fix["press_arms"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+if "prop_grip" in fix:
+    # barre de remplacement (swap_prop) au creux des poings — voir machine.prop_grip
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.prop_grip(fix["prop_grip"], action, rig, sc.objects["DEF_Game_Skeleton"],
+                                         bpy.data.objects[f"{action.name} · swap"]))
 if "vertical_bar" in fix:
     # soulevé de terre refait : la barre monte à la verticale (hanches et buste
     # reculés, pieds fixes) — voir machine.vertical_bar

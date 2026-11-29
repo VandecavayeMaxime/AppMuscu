@@ -135,6 +135,7 @@ void main() {
       expect(await names(bodyPart: BodyPart.lats), [
         'Archer Pull Ups',
         'Assisted Pull Ups',
+        'Back Lever',
         'Band Assisted Pull Ups',
         'Barbell Pullover',
         'Barbell Row',

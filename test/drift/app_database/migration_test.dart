@@ -27,6 +27,7 @@ import 'generated/schema_v20.dart' as v20;
 import 'generated/schema_v21.dart' as v21;
 import 'generated/schema_v22.dart' as v22;
 import 'generated/schema_v23.dart' as v23;
+import 'generated/schema_v24.dart' as v24;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -945,6 +946,59 @@ void main() {
       createItems: (batch, oldDb) {},
       validateItems: (newDb) async {
         expect(await newDb.select(newDb.templateSets).get(), isEmpty);
+      },
+    );
+  });
+
+  test('v23 → v24 : fiche Back Lever corrigée (D78)', () async {
+    v23.ExercisesData exercise(
+      String id, {
+      required String name,
+      int isCustom = 0,
+    }) => v23.ExercisesData(
+      id: id,
+      createdAt: 0,
+      updatedAt: 0,
+      name: name,
+      nameNormalized: name.toLowerCase(),
+      equipment: 'bodyweight',
+      bodyPart: 'lowerBack',
+      trackingType: 'weightReps',
+      weightUnit: 'kg',
+      secondaryMuscles: 'shoulders,glutes,abs',
+      muscleWeights: 'lowerBack:100,shoulders:50,glutes:50,abs:50',
+      isCustom: isCustom,
+      isUnilateral: 0,
+      instructions: 'dos vers le sol',
+    );
+    const leverId = 'c933a066-df8f-4161-89be-acaaed331864';
+    const customId = 'my-lever';
+    await verifier.testWithDataIntegrity(
+      oldVersion: 23,
+      newVersion: 24,
+      createOld: v23.DatabaseAtV23.new,
+      createNew: v24.DatabaseAtV24.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.exercises, [
+          exercise(leverId, name: 'Back Lever'),
+          // Un exercice perso n'est jamais modifié.
+          exercise(customId, name: 'Mon levier', isCustom: 1),
+        ]);
+      },
+      validateItems: (newDb) async {
+        final rows = {
+          for (final row in await newDb.select(newDb.exercises).get())
+            row.id: row,
+        };
+        final lever = rows[leverId]!;
+        expect(lever.bodyPart, 'lats');
+        expect(lever.muscleWeights, contains('lats:100'));
+        expect(lever.muscleWeights, contains('biceps:50'));
+        expect(lever.muscleWeights, isNot(contains('lowerBack')));
+        expect(lever.instructions, contains('ventre vers le sol'));
+        expect(rows[customId]!.bodyPart, 'lowerBack');
+        expect(rows[customId]!.instructions, 'dos vers le sol');
       },
     );
   });

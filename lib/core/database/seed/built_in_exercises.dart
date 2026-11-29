@@ -1176,14 +1176,20 @@ const _builtIns = <_BuiltIn>[
   (
     id: 'c933a066-df8f-4161-89be-acaaed331864',
     name: 'Back Lever',
-    secondaryMuscles: [BodyPart.shoulders, BodyPart.glutes, BodyPart.abs],
+    secondaryMuscles: [
+      BodyPart.shoulders,
+      BodyPart.biceps,
+      BodyPart.abs,
+      BodyPart.glutes,
+    ],
     equipment: Equipment.bodyweight,
-    bodyPart: BodyPart.lowerBack,
+    bodyPart: BodyPart.lats,
     trackingType: TrackingType.weightReps,
     instructions:
         '1. Suspends-toi à la barre, prise en pronation.\n'
-        '2. Bascule le corps à l\'horizontale, dos vers le sol, en gainant tout le corps.\n'
-        '3. Tiens la position, puis reviens en contrôle.',
+        '2. Monte les genoux en boule et bascule en arrière en passant tête en bas.\n'
+        '3. Tends les jambes pour arriver à l\'horizontale, ventre vers le sol, mains derrière les hanches, tout le corps gainé.\n'
+        '4. Tiens la position, puis reviens en contrôle.',
   ),
   (
     id: '611359a0-989a-4441-8002-8afe7dfcb074',
@@ -6982,6 +6988,13 @@ const builtInSecondaryMusclesFixedInV18 = <String>{
 const builtInSecondaryMusclesFixedInV19 = <String>{
   '7323de34-2cd7-4f0f-b736-b638276ae075', // Close Grip Lat Pulldown
   'caaa25f3-7fec-4461-ae66-98848e9c3c9e', // V-Bar Lat Pulldown
+};
+
+/// Fiches corrigées (migration v23 → v24, D78) : groupe principal, muscles
+/// et consignes repris de la bibliothèque intégrée. Back Lever : ventre vers
+/// le sol (pas le dos), dorsaux en principal (pas les lombaires).
+const builtInExercisesFixedInV24 = <String>{
+  'c933a066-df8f-4161-89be-acaaed331864', // Back Lever
 };
 
 /// Nouveaux exercices intégrés (migration v12 → v13, D30) : bibliothèque

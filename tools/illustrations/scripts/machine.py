@@ -2864,6 +2864,242 @@ def back_lever(bl, action, rig, skel):
     return per_frame
 
 
+def _ball(name, center, radius, rgb=(0.13, 0.17, 0.24)):
+    """Swiss ball (sphère lisse) centré en `center`."""
+    import bmesh
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=24, radius=radius)
+    bm.to_mesh(me); bm.free()
+    for p_ in me.polygons:
+        p_.use_smooth = True
+    mat = bpy.data.materials.new(name + "_mat")
+    mat.use_nodes = True
+    bsdf = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = (*rgb, 1)
+    bsdf.inputs["Roughness"].default_value = 0.45
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    ob.location = center
+    ob["frame_me"] = True                  # cadré par render_pack
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def ball_pike(bp_, action, rig, skel):
+    """Pike au swiss ball (absent du pack) : position haute de la pompe de
+    `action` figée (mains au sol, bras tendus, épaules au-dessus des mains),
+    tibias posés sur un ballon construit ici. Les hanches montent (V inversé),
+    jambes tendues, le ballon roule vers les mains, puis retour en planche.
+    bp_ : {"radius": rayon du ballon, "pike": angle du buste au plus haut (°,
+    depuis l'horizontale), "frames", "foot": pied tendu (°)}."""
+    sc = bpy.context.scene
+    f0 = bp_.get("pose_frame", int(action.frame_range[0]))
+    if bp_.get("frames"):
+        action.use_frame_range = True
+        action.frame_start, action.frame_end = 1, bp_["frames"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    sc.frame_set(f0)
+    bpy.context.view_layer.update()
+    basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+    sk = skel.matrix_world
+    J = lambda b: sk @ skel.pose.bones[b].head
+    names = (("L", "Left"), ("R", "Right"))
+    S0 = (J("LeftUpperArm") + J("RightUpperArm")) / 2
+    H0 = (J("LeftUpperLeg") + J("RightUpperLeg")) / 2
+    A0 = (J("LeftFoot") + J("RightFoot")) / 2
+    hand_w = {s: rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix for s, _ in names}
+    elbow0 = {s: J(f"{n}LowerArm") for s, n in names}
+    root = rig.pose.bones["root"]
+    root_w0 = rig.matrix_world @ root.matrix
+    for fc in _fcurves(action):
+        fc.mute = True
+    _mute_arm_fk(rig, action)
+    for s, _ in names:
+        rig.pose.bones[f"thigh_parent.{s}"]["IK_FK"] = 1.0
+    st = {"dz": 0.0}
+    T = math.hypot(H0.y - S0.y, H0.z - S0.z)
+    # jambe tendue : longueur cuisse + tibia (hanche -> cheville)
+    Lc = sum((J(f"{n}LowerLeg") - J(f"{n}UpperLeg")).length + (J(f"{n}Foot") - J(f"{n}LowerLeg")).length for _, n in names) / 2
+    th_rest = math.atan2(H0.z - S0.z, H0.y - S0.y)
+    R = bp_.get("radius", 0.3)
+    hc = 2 * R + bp_.get("shin", 0.055)            # hauteur des chevilles posées sur le ballon
+    def Sz():
+        return S0 + Vector((0.0, 0.0, st["dz"]))
+
+    def th0():
+        # planche : corps droit des épaules aux chevilles posées sur le ballon
+        return math.asin(max(-1.0, min(1.0, (hc + st.get("off", {}).get(start, 0.0) - Sz().z) / (T + Lc))))
+    th1 = math.radians(bp_.get("pike", 65))
+    ball = _ball("swiss_ball", (0.0, A0.y, R), R)
+    inv = rig.matrix_world.inverted()
+
+    def progress(f):
+        u = (f - start) / max(end - start, 1)
+        return math.sin(math.pi * u) ** 2
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        for pb in rig.pose.bones:
+            pb.matrix_basis = basis[pb.name]
+        p = progress(f)
+        t0 = th0()
+        th = t0 + (th1 - t0) * p
+        S = Sz()
+        M = Matrix.Translation(S) @ Matrix.Rotation(th - th_rest, 4, "X") @ Matrix.Translation(-S0)
+        root.matrix = inv @ (M @ root_w0)
+        bpy.context.view_layer.update()
+        P = S + Vector((0.0, T * math.cos(th), T * math.sin(th)))
+        # point d'appui sur le tibia, bp_["contact_up"] m au-dessus de la cheville
+        Lp = Lc - bp_.get("contact_up", 0.0)
+        hcf = hc + st.get("off", {}).get(f, 0.0)
+        sl = max(-1.0, min(1.0, (P.z - hcf) / Lp))
+        thl = math.asin(sl)
+        ank = P + Vector((0.0, Lc * math.cos(thl), -Lc * math.sin(thl)))
+        cy = P.y + Lp * math.cos(thl)
+        # jambes tendues vers le ballon : cuisse tournée autour de la hanche
+        mw_ = rig.matrix_world
+        for s, n in names:
+            # genou tendu : tibia dans le prolongement de la cuisse
+            h, k_, a = J(f"{n}UpperLeg"), J(f"{n}LowerLeg"), J(f"{n}Foot")
+            d_th = math.atan2(k_.z - h.z, k_.y - h.y) - math.atan2(a.z - k_.z, a.y - k_.y)
+            pbs = rig.pose.bones[f"shin_fk.{s}"]
+            m_ = mw_ @ pbs.matrix
+            pbs.matrix = mw_.inverted() @ (Matrix.Translation(k_) @ Matrix.Rotation(d_th, 4, "X") @ Matrix.Translation(-k_) @ m_)
+            bpy.context.view_layer.update()
+            h = J(f"{n}UpperLeg")
+            a = J(f"{n}Foot")
+            cur = math.atan2(a.z - h.z, a.y - h.y)
+            want = math.atan2(-math.sin(thl), math.cos(thl))
+            pb = rig.pose.bones[f"thigh_fk.{s}"]
+            m_ = mw_ @ pb.matrix
+            pb.matrix = mw_.inverted() @ (Matrix.Translation(h) @ Matrix.Rotation(want - cur, 4, "X") @ Matrix.Translation(-h) @ m_)
+            bpy.context.view_layer.update()
+            # pied tendu (dessus du pied sur le ballon)
+            fa = bp_.get("foot", 0)
+            if fa:
+                pbf = rig.pose.bones[f"foot_fk.{s}"]
+                a = J(f"{n}Foot")
+                m_ = mw_ @ pbf.matrix
+                pbf.matrix = mw_.inverted() @ (Matrix.Translation(a) @ Matrix.Rotation(math.radians(fa), 4, "X") @ Matrix.Translation(-a) @ m_)
+                bpy.context.view_layer.update()
+            # bp_["ankle"] = [planche, V inversé] : angle tibia / pied (°, 90 = pied à
+            # angle droit), qui évolue pendant le mouvement ; appui sur les orteils
+            if bp_.get("ankle"):
+                a0_, a1_ = bp_["ankle"]
+                want_a = a0_ + (a1_ - a0_) * p
+                pbf = rig.pose.bones[f"foot_fk.{s}"]
+                for _ in range(2):
+                    k_, a = J(f"{n}LowerLeg"), J(f"{n}Foot")
+                    t_ = J(f"{n}Toes")
+                    cur_a = math.degrees((k_ - a).angle(t_ - a))
+                    m_ = mw_ @ pbf.matrix
+                    best = None
+                    for sg in (1, -1):
+                        pbf.matrix = mw_.inverted() @ (Matrix.Translation(a) @ Matrix.Rotation(sg * math.radians(want_a - cur_a), 4, "X") @ Matrix.Translation(-a) @ m_)
+                        bpy.context.view_layer.update()
+                        err = abs(math.degrees((J(f"{n}LowerLeg") - a).angle(J(f"{n}Toes") - a)) - want_a)
+                        if best is None or err < best[0]:
+                            best = (err, pbf.matrix.copy())
+                    pbf.matrix = best[1]
+                    bpy.context.view_layer.update()
+        # mains fixes au sol, coudes comme dans la pompe
+        for s, sx in (("L", 1), ("R", -1)):
+            rig.pose.bones[f"hand_ik.{s}"].matrix = inv @ hand_w[s]
+            rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(
+                inv @ (elbow0[s] + Vector((sx * 0.15, 0.3, 0.0))))
+        bpy.context.view_layer.update()
+        # le ballon roule sous le point d'appui (rotation = distance / rayon) ;
+        # appui sur les orteils : sous la plante avant des pieds
+        if bp_.get("ankle"):
+            cy = sum((J(f"{n_}Toes") + sk @ skel.pose.bones[f"{n_}Toes"].tail).y / 2 for _, n_ in names) / 2
+            if bp_.get("no_slip"):
+                # le ballon roule sans glisser sous les pieds : les pieds avancent de D
+                # (vers les mains), le centre de c avec c + R·sin(c/R) = D ; les pieds
+                # passent sur l'avant du ballon au lieu de rester au sommet
+                if f == start or "yt0" not in st:
+                    st["yt0"] = cy
+                D = st["yt0"] - cy
+                lo_c, hi_c = 0.0, max(D, 0.0)
+                for _ in range(40):
+                    mid_c = (lo_c + hi_c) / 2
+                    if mid_c + R * math.sin(mid_c / R) < D:
+                        lo_c = mid_c
+                    else:
+                        hi_c = mid_c
+                c_ = (lo_c + hi_c) / 2
+                ball.location = (0.0, st["yt0"] - c_, R)
+                ball.rotation_euler = (c_ / R, 0.0, 0.0)
+                cy = None
+        if cy is not None:
+            ball.location = (0.0, cy, R)
+            ball.rotation_euler = (-(cy - A0.y) / R, 0.0, 0.0)
+        if bp_.get("debug") and f in bp_.get("debug_frames", (start,)):
+            ah = (J("LeftFoot") + J("RightFoot")) / 2
+            body_o = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+                         key=lambda o: len(o.data.vertices))
+            evb = body_o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            c_ = Vector(ball.location)
+            deep = max(((R - (evb.matrix_world @ v.co - c_).length), tuple(round(x, 2) for x in evb.matrix_world @ v.co))
+                       for v in evb.data.vertices)
+            print("PIKE", f, "enfoncement dans le ballon", round(deep[0] * 100, 1), "cm", deep[1])
+            print("PIKE", f, round(p, 2), "buste", round(math.degrees(th), 1), "chevilles", tuple(round(x, 3) for x in ah),
+                  "voulu", tuple(round(x, 3) for x in ank), "hanche", round(math.degrees((J("Spine") - J("LeftUpperLeg")).angle(J("LeftFoot") - J("LeftUpperLeg"))), 1),
+                  "genou", round(math.degrees((J("LeftUpperLeg") - J("LeftLowerLeg")).angle(J("LeftFoot") - J("LeftLowerLeg"))), 1),
+                  "coude", round(math.degrees((J("LeftUpperArm") - J("LeftLowerArm")).angle(J("LeftHand") - J("LeftLowerArm"))), 1))
+    # épaules remontées pour des bras presque tendus (bp_["straight"] degrés)
+    def elbow_at(dz):
+        st["dz"] = dz
+        per_frame(start)
+        return sum(math.degrees((J(f"{n}UpperArm") - J(f"{n}LowerArm")).angle(J(f"{n}Hand") - J(f"{n}LowerArm")))
+                   for _, n in names) / 2
+    lo_, hi_ = 0.0, 0.15
+    for _ in range(14):
+        mid = (lo_ + hi_) / 2
+        if elbow_at(mid) < bp_.get("straight", 172):
+            lo_ = mid
+        else:
+            hi_ = mid
+    st["dz"] = (lo_ + hi_) / 2
+    print("PIKE épaules remontées de", round(st["dz"], 3))
+    body_o = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+                 key=lambda o: len(o.data.vertices))
+
+    def depth():
+        evb = body_o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        c_ = Vector(ball.location)
+        return max(R - (evb.matrix_world @ v.co - c_).length for v in evb.data.vertices)
+    # bp_["sink"] (m) : enfoncement voulu des jambes dans le ballon (il s'écrase un
+    # peu) ; la hauteur d'appui est réglée image par image, puis lissée
+    want_d = bp_.get("sink", 0.015)
+    if want_d is not None:
+        raw = {}
+        st["off"] = {}
+        for f in range(start, end + 1):
+            off = 0.0
+            for _ in range(4):
+                st["off"][f] = off
+                per_frame(f)
+                d = depth()
+                if abs(d - want_d) < 0.002:
+                    break
+                off += d - want_d
+            raw[f] = off
+        fs = list(range(start, end + 1))
+        w2 = 3
+        sm = {}
+        for i_, f in enumerate(fs):
+            acc = wsum = 0.0
+            for k_ in range(-w2, w2 + 1):
+                wt = 1.0 - abs(k_) / (w2 + 1)
+                acc += raw[fs[min(max(i_ + k_, 0), len(fs) - 1)]] * wt
+                wsum += wt
+            sm[f] = acc / wsum
+        st["off"] = sm
+        print("PIKE hauteur d'appui ajustée de", round(min(sm.values()) * 100, 1), "à", round(max(sm.values()) * 100, 1), "cm")
+    return per_frame
+
+
 def arnold(ar, action, rig, skel):
     """Arnold press refait à partir du développé assis aux haltères du pack : en
     bas, mains devant le visage (ar["low"] = [x, y, z] du poignet gauche, en

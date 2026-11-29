@@ -50,6 +50,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Back_Lever_anim.webp',
     animationAspectRatio: 1.0,
   ),
+  // Ball Pike
+  '77ada746-1af8-444d-9cf6-4a7d566740ff': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Ball_Pike.webp',
+    animationAsset: 'assets/exercises/3d/Ball_Pike_anim.webp',
+    animationAspectRatio: 1.582,
+  ),
   // Barbell Ab Rollout
   'ddd71953-ed83-4765-8e6f-e9990aa95ec9': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Barbell_Ab_Rollout.webp',

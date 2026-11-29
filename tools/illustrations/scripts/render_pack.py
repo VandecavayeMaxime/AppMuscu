@@ -295,6 +295,11 @@ if "back_lever" in fix:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import machine
     FRAME_HOOKS.append(machine.back_lever(fix["back_lever"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+if "ball_pike" in fix:
+    # pike au swiss ball (pose de pompe figée, ballon construit) — voir machine.ball_pike
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.ball_pike(fix["ball_pike"], action, rig, sc.objects["DEF_Game_Skeleton"]))
 if "arnold" in fix:
     # Arnold press refait à partir du développé assis aux haltères — voir machine.arnold
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -491,6 +496,10 @@ for f in range(int(action.frame_range[0]), int(action.frame_range[1]) + 1, 10):
             for o in c.all_objects:
                 if "Station" not in o.name:
                     pts += [o.matrix_world @ Vector(b) for b in o.bound_box]
+    # objets construits par machine.py (ballon, barre, banc…) : cadrés aussi
+    for o in sc.objects:
+        if o.get("frame_me") and not o.hide_render:
+            pts += [o.matrix_world @ Vector(b) for b in o.bound_box]
     if cfg.get("machine") and cfg["machine"].get("frame_machine", True):
         # nouvelle machine : cadrée elle aussi (pièces mobiles comprises)
         # frame_machine = [noms] : seulement ces pièces (machine très large)

@@ -2438,6 +2438,156 @@ def hang_pull(hp, action, rig, skel):
     return per_frame
 
 
+def back_ext(be, action, rig, skel):
+    """Extension lombaire au banc à 45° (absente du pack) : pose debout de `action`
+    figée (be["pose_frame"]), jambes tendues fixées sur un banc construit ici
+    (plateau sous les pieds, cale-chevilles, coussin sous le pli de la hanche),
+    inclinées de be["incline"] degrés ; le corps pivote autour des hanches, dos
+    droit, de l'alignement avec les jambes jusqu'à be["bend"] degrés de flexion.
+    Bras croisés sur la poitrine (mode cible, cibles liées au buste).
+    be : {"hip": [x, y, z] des hanches, "incline", "bend", "frames", "cross":
+    réglages des bras}."""
+    sc = bpy.context.scene
+    f0 = be.get("pose_frame", int(action.frame_range[0]))
+    if be.get("frames"):
+        action.use_frame_range = True
+        action.frame_start, action.frame_end = 1, be["frames"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    sc.frame_set(f0)
+    bpy.context.view_layer.update()
+    basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+    sk = skel.matrix_world
+    J = lambda b: sk @ skel.pose.bones[b].head
+    names = (("L", "Left"), ("R", "Right"))
+    H0 = (J("LeftUpperLeg") + J("RightUpperLeg")) / 2
+    zs = (J("LeftUpperArm").z + J("RightUpperArm").z) / 2
+    # repères sur la peau (pose debout) : avant de la poitrine et des cuisses
+    body = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+               key=lambda o: len(o.data.vertices))
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    pts = [ev.matrix_world @ v.co for v in ev.data.vertices]
+
+    def front_y(x, z, r=0.03):
+        c = [q.y for q in pts if abs(q.x - x) < r and abs(q.z - z) < r]
+        return min(c) if c else None
+    # matériel de l'animation reprise (barre du développé…) masqué
+    gear = bpy.data.collections.get("Gym · " + action.name)
+    if gear:
+        for o in gear.all_objects:
+            o.hide_render = True
+            o.hide_viewport = True
+    foot_w0 = {s: rig.matrix_world @ rig.pose.bones[f"foot_fk.{s}"].matrix for s, _ in names}
+    knee0 = {s: J(f"{n}LowerLeg") for s, n in names}
+    ankle0 = {s: J(f"{n}Foot") for s, n in names}
+    root = rig.pose.bones["root"]
+    root_w0 = rig.matrix_world @ root.matrix
+    for fc in _fcurves(action):
+        fc.mute = True
+    _mute_arm_fk(rig, action)
+    for s, _ in names:
+        rig.pose.bones[f"thigh_parent.{s}"]["IK_FK"] = 0.0
+        rig.pose.bones[f"thigh_parent.{s}"]["pole_vector"] = True
+        for mch in (f"MCH-foot_ik.parent.{s}", f"MCH-thigh_ik_target.parent.{s}"):
+            if mch in rig.pose.bones:
+                for c in rig.pose.bones[mch].constraints:
+                    c.mute = True
+    Ht = Vector(be.get("hip", (0.0, 0.0, 1.0)))
+    inc = math.radians(be.get("incline", 45))
+    bend = math.radians(be.get("bend", 90))
+
+    def M(theta):
+        """Pose debout -> scène, corps basculé vers l'avant de theta autour des hanches."""
+        return Matrix.Translation(Ht) @ Matrix.Rotation(theta, 4, "X") @ Matrix.Translation(-H0)
+    ML = M(inc)                                   # jambes : fixes
+    # --- bras croisés : cibles des poignets dans la pose debout (gauche = +x,
+    # avant = -y) ; le bras droit passe devant le gauche
+    cr = be.get("cross", {})
+    tgt0, fingers0, knuck0 = {}, {}, {}
+    for s, sx, dz, dy in (("L", 1, cr.get("lz", -0.08), cr.get("ly", 0.035)),
+                          ("R", -1, cr.get("rz", -0.12), cr.get("ry", 0.085))):
+        x = -sx * cr.get("x", 0.1)
+        z = zs + dz
+        fy = front_y(x, z) or (J("UpperChest").y - 0.12)
+        tgt0[s] = Vector((x, fy - dy, z))
+        f_ = Vector((-sx * 0.6, 0.0, 0.8)).normalized()      # doigts vers l'épaule opposée
+        a_ = Vector((-sx * 0.8, 0.0, -0.6)).normalized()     # jointures index -> annulaire
+        if cr.get("flip"):
+            a_ = -a_
+        fingers0[s], knuck0[s] = f_, a_
+    eo, ey, ez = cr.get("elbow", (0.35, -0.35, -0.45))
+    # --- banc (pose debout, puis basculé avec les jambes)
+    thigh_z = H0.z - be.get("pad_drop", 0.14)
+    tfy = min(front_y(sx * 0.1, thigh_z) or 0.0 for sx in (1, -1))
+    foot_y = (foot_w0["L"].translation.y + foot_w0["R"].translation.y) / 2
+    ank_y = (ankle0["L"].y + ankle0["R"].y) / 2
+    ank_z = (ankle0["L"].z + ankle0["R"].z) / 2
+    parts = []
+    for name, c, size, mat in (
+            ("bext_pad", (0.0, tfy - 0.06, thigh_z), (0.5, 0.12, 0.22), "Gym · Upholstery"),
+            ("bext_plate", (0.0, foot_y - 0.02, -0.025), (0.46, 0.34, 0.05), "Gym · Rubber"),
+            ("bext_roller", (0.0, ank_y + 0.11, ank_z + 0.02), (0.42, 0.09, 0.09), "Gym · Upholstery"),
+            ("bext_beam", (0.0, tfy - 0.2, thigh_z / 2), (0.07, 0.07, thigh_z + 0.1), "Gym · Graphite frame")):
+        o = _box(name, c, size, mat)
+        o.matrix_world = ML @ o.matrix_world
+        parts.append(o)
+    bpy.context.view_layer.update()
+    # pieds du banc jusqu'au sol, sous le coussin et sous le plateau
+    for o in (parts[0], parts[1]):
+        q = o.matrix_world.translation
+        _box(o.name + "_leg", (0.0, q.y, q.z / 2), (0.07, 0.07, q.z), "Gym · Graphite frame")
+    sc.frame_set(f0)
+
+    def progress(f):
+        u = (f - start) / max(end - start, 1)
+        return math.sin(math.pi * u) ** 2
+
+    inv = rig.matrix_world.inverted()
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        for pb in rig.pose.bones:
+            pb.matrix_basis = basis[pb.name]
+        p = progress(f)
+        Mb = M(inc + bend * p)
+        root.matrix = inv @ (Mb @ root_w0)
+        for s, n in names:
+            rig.pose.bones[f"foot_ik.{s}"].matrix = inv @ (ML @ foot_w0[s])
+            knee = ML @ knee0[s]
+            fwd = ML.to_3x3() @ Vector((0, -0.5, 0))
+            rig.pose.bones[f"thigh_ik_target.{s}"].matrix = Matrix.Translation(inv @ (knee + fwd))
+        bpy.context.view_layer.update()
+        # bras : cibles liées au buste
+        R3 = Mb.to_3x3()
+        for s, sx in (("L", 1), ("R", -1)):
+            t = Mb @ tgt0[s]
+            rig.pose.bones[f"hand_ik.{s}"].matrix = inv @ Matrix.Translation(t)
+            rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(
+                inv @ (t + R3 @ Vector((sx * eo, ey, ez))))
+        for _ in range(2):
+            bpy.context.view_layer.update()
+            for s, sx in (("L", 1), ("R", -1)):
+                hb = rig.pose.bones[f"hand_ik.{s}"]
+                a, b = _hand_axes(skel, s)
+                A = (R3 @ knuck0[s]).normalized()
+                B = (R3 @ fingers0[s]).normalized()
+                B = (B - A * B.dot(A)).normalized()
+                cur = Matrix((a, b, a.cross(b))).transposed()
+                new = Matrix((A, B, A.cross(B))).transposed()
+                mw = rig.matrix_world @ hb.matrix
+                rot = (new @ cur.transposed()) @ mw.to_3x3()
+                hb.matrix = inv @ (Matrix.Translation(mw.translation) @ rot.to_4x4())
+        bpy.context.view_layer.update()
+        if be.get("debug") and f in be.get("debug_frames", (start, (start + end) // 2)):
+            for s, n in names:
+                sh, e, wr = J(f"{n}UpperArm"), J(f"{n}LowerArm"), J(f"{n}Hand")
+                hip, kn, an = J(f"{n}UpperLeg"), J(f"{n}LowerLeg"), J(f"{n}Foot")
+                print("LOMBAIRES", f, round(p, 2), s, "genou", round(math.degrees((hip - kn).angle(an - kn)), 1),
+                      "coude", round(math.degrees((sh - e).angle(wr - e)), 1),
+                      "poignet-cible", round((wr - Mb @ tgt0[s]).length, 3),
+                      "cheville", tuple(round(x, 3) for x in an), "tête", tuple(round(x, 3) for x in J("Head")))
+    return per_frame
+
+
 def arnold(ar, action, rig, skel):
     """Arnold press refait à partir du développé assis aux haltères du pack : en
     bas, mains devant le visage (ar["low"] = [x, y, z] du poignet gauche, en

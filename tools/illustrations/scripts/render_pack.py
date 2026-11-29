@@ -210,6 +210,11 @@ def build_material(primary, secondary):
     for groups, colour in ((secondary, orange), (primary, red)):
         mk = mask(groups)
         if mk is None: continue
+        if colour is orange and cfg.get("secondary_strength") is not None:
+            # muscles secondaires plus clairs quand le principal fait presque tout
+            # le travail (ex. extension lombaire) : orange mélangé au gris
+            sm = N("ShaderNodeMath"); sm.operation = "MULTIPLY"
+            L(mk, sm.inputs[0]); sm.inputs[1].default_value = cfg["secondary_strength"]; mk = sm.outputs[0]
         mix = N("ShaderNodeMix"); mix.data_type = "RGBA"
         L(mk, mix.inputs["Factor"]); L(col, mix.inputs[6]); L(colour.outputs[0], mix.inputs[7]); col = mix.outputs[2]
     L(col, bsdf.inputs["Base Color"])
@@ -280,6 +285,11 @@ if "hang_pull" in fix:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import machine
     FRAME_HOOKS.append(machine.hang_pull(fix["hang_pull"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+if "back_ext" in fix:
+    # extension lombaire au banc à 45° — voir machine.back_ext
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.back_ext(fix["back_ext"], action, rig, sc.objects["DEF_Game_Skeleton"]))
 if "arnold" in fix:
     # Arnold press refait à partir du développé assis aux haltères — voir machine.arnold
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

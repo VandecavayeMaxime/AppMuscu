@@ -280,6 +280,11 @@ if "hang_pull" in fix:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import machine
     FRAME_HOOKS.append(machine.hang_pull(fix["hang_pull"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+if "arnold" in fix:
+    # Arnold press refait à partir du développé assis aux haltères — voir machine.arnold
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.arnold(fix["arnold"], action, rig, sc.objects["DEF_Game_Skeleton"]))
 if "archer_push" in fix:
     # pompe archer construite à partir d'une pose de pompe figée — voir machine.archer_push
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

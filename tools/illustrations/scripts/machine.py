@@ -2273,6 +2273,137 @@ def hang_pull(hp, action, rig, skel):
     return per_frame
 
 
+def arnold(ar, action, rig, skel):
+    """Arnold press refait à partir du développé assis aux haltères du pack : en
+    bas, mains devant le visage (ar["low"] = [x, y, z] du poignet gauche, en
+    miroir à droite), paumes vers soi, coudes devant le corps ; en montant, les
+    mains rejoignent la trajectoire du pack en tournant d'un demi-tour (paumes
+    vers l'avant en haut). Avancée p = hauteur des mains dans l'animation (0 en
+    bas, 1 en haut) ; la rotation et le déplacement se font ensemble, sur
+    ar["blend"] (part de la montée). Haltères : suivent les poings (animation
+    d'origine retirée). ar["elbow_low"] = pôle des coudes en bas [dehors, avant,
+    bas] depuis le poignet."""
+    sc = bpy.context.scene
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    names = (("L", "Left"), ("R", "Right"))
+    gear = bpy.data.collections.get("Gym · " + action.name)
+    dbs = {}
+    if gear:
+        for o in gear.all_objects:
+            if "Left dumbbell" in o.name:
+                dbs["L"] = o
+            elif "Right dumbbell" in o.name:
+                dbs["R"] = o
+    hand_m, elbow, shoulder, db_m, thumb = {}, {}, {}, {}, {}
+    for f in range(start, end + 1):
+        sc.frame_set(f)
+        bpy.context.view_layer.update()
+        sk = skel.matrix_world
+        hand_m[f], elbow[f], shoulder[f], db_m[f] = {}, {}, {}, {}
+        for s, n in names:
+            hand_m[f][s] = sk @ skel.pose.bones[f"{n}Hand"].matrix
+            elbow[f][s] = sk @ skel.pose.bones[f"{n}LowerArm"].head
+            shoulder[f][s] = sk @ skel.pose.bones[f"{n}UpperArm"].head
+            if s in dbs:
+                db_m[f][s] = dbs[s].matrix_world.copy()
+            if f == start:
+                thumb[s] = sk @ skel.pose.bones[f"{n}Thumb1"].tail
+    # haltère dans le repère de la main (le pack la tient : position relative fixe)
+    rel = {s: hand_m[start][s].inverted() @ db_m[start][s] for s in dbs}
+    for o in dbs.values():
+        o.animation_data_clear()
+    zs = [(hand_m[f]["L"].translation.z + hand_m[f]["R"].translation.z) / 2 for f in range(start, end + 1)]
+    z0, z1 = min(zs), max(zs)
+    # avancée dans le temps (pas en hauteur : la hauteur accélère au milieu et la
+    # rotation sautait) : 0 → 1 de linéairement entre le départ et l'arrivée en haut
+    hp_ = [(z - z0) / max(z1 - z0, 1e-6) for z in zs]
+    lo_, hi_ = ar.get("thresholds", (0.02, 0.98))
+    prog = {}
+    n_ = len(hp_)
+    i = 0
+    while i < n_:
+        if lo_ < hp_[i] < hi_:
+            a = i
+            while i < n_ and lo_ < hp_[i] < hi_:
+                i += 1
+            b = i
+            up = hp_[b - 1] > hp_[a]
+            for k in range(a, b):
+                t = (k - a + 1) / (b - a + 1)
+                prog[start + k] = t if up else 1 - t
+        else:
+            prog[start + i] = 0.0 if hp_[i] <= lo_ else 1.0
+            i += 1
+    _mute_arm_fk(rig, action)
+    inv = rig.matrix_world.inverted()
+    lx, ly, lz = ar.get("low", (0.15, -0.12, 1.17))
+    low = {"L": Vector((lx, ly, lz)), "R": Vector((-lx, ly, lz))}
+    blend = ar.get("blend", 1.0)
+    ex, ey, ez = ar.get("elbow_low", (0.05, 0.3, 0.5))
+    # sens du demi-tour : à mi-chemin les paumes se font face (pouces vers l'arrière)
+    turn = {}
+    for s, _ in names:
+        hm = hand_m[start][s]
+        axis = (hm.translation - elbow[start][s]).normalized()
+        t = thumb[s] - hm.translation
+        turn[s] = 1 if (Matrix.Rotation(math.pi / 2, 3, axis) @ t).y > 0 else -1
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        p = prog[f]
+        w = min(p / blend, 1.0)
+        w = w * w * (3 - 2 * w)
+        for s, n in names:
+            sx = 1 if s == "L" else -1
+            hm = hand_m[f][s]
+            axis = (hm.translation - elbow[f][s]).normalized()
+            # demi-tour (paumes vers soi en bas) autour de l'avant-bras
+            rot = Matrix.Rotation(turn[s] * math.pi * (1 - w), 3, axis) @ hm.to_3x3()
+            pos = hm.translation + (low[s] - hand_m[start][s].translation) * (1 - w)
+            rig.pose.bones[f"hand_ik.{s}"].matrix = inv @ (Matrix.Translation(pos) @ rot.to_4x4())
+            mid = (shoulder[f][s] + hm.translation) / 2
+            top = elbow[f][s] + (elbow[f][s] - mid).normalized() * 0.4 - hm.translation
+            bot = Vector((sx * ex, -ey, -ez))
+            pole = pos + bot * (1 - w) + top * w
+            rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(inv @ pole)
+        bpy.context.view_layer.update()
+        sk = skel.matrix_world
+        for s, n in names:
+            if s in dbs:
+                dbs[s].matrix_world = (sk @ skel.pose.bones[f"{n}Hand"].matrix) @ rel[s]
+        if ar.get("debug") and f in ar.get("debug_frames", (start, (start + end) // 4, (start + end) // 2)):
+            from mathutils.kdtree import KDTree
+            dg = bpy.context.evaluated_depsgraph_get()
+            body_o = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+                         key=lambda o: len(o.data.vertices))
+            ev = body_o.evaluated_get(dg)
+            zh = (sk @ skel.pose.bones["Head"].head).z - 0.12
+            head = [ev.matrix_world @ v.co for v in ev.data.vertices]
+            head = [q for q in head if q.z > zh and abs(q.x) < 0.13]
+            kd = KDTree(len(head))
+            for i, q in enumerate(head):
+                kd.insert(q, i)
+            kd.balance()
+            dbv = {}
+            for s in dbs:
+                e2 = dbs[s].evaluated_get(dg)
+                dbv[s] = [e2.matrix_world @ v.co for v in e2.data.vertices]
+            gaps = {s: round(min(kd.find(q)[2] for q in dbv[s]) * 100, 1) for s in dbv}
+            kd2 = KDTree(len(dbv["R"]))
+            for i, q in enumerate(dbv["R"]):
+                kd2.insert(q, i)
+            kd2.balance()
+            print("ARNOLD", f, "haltère-tête cm", gaps, "haltère-haltère cm", round(min(kd2.find(q)[2] for q in dbv["L"]) * 100, 1))
+            for s, n in names:
+                sh = sk @ skel.pose.bones[f"{n}UpperArm"].head
+                e = sk @ skel.pose.bones[f"{n}LowerArm"].head
+                wr = sk @ skel.pose.bones[f"{n}Hand"].head
+                print("ARNOLD", f, round(p, 2), s, "poignet", tuple(round(x, 3) for x in wr), "coude", tuple(round(x, 3) for x in e),
+                      "angle", round(math.degrees((sh - e).angle(wr - e)), 1), "pouce", tuple(round(x, 3) for x in (sk @ skel.pose.bones[f"{n}Thumb1"].tail) - wr))
+    print("ARNOLD hauteurs", round(z0, 3), round(z1, 3), "sens", turn)
+    return per_frame
+
+
 def archer_push(ap, action, rig, skel):
     """Pompe « archer » construite à partir d'une pose de pompe figée (image
     ap["pose_frame"] de `action`, bras tendus) : mains posées au sol très écartées

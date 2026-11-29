@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   /// 2. `dart run build_runner build` puis `dart run drift_dev make-migrations` ;
   /// 3. écrire l'étape `fromXToY` ci-dessous et compléter test/drift/.
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -403,26 +403,11 @@ class AppDatabase extends _$AppDatabase {
       // v24 : fiches intégrées corrigées (D78) — groupe principal, muscles
       // pondérés et consignes repris de la bibliothèque (Back Lever).
       from23To24: (m, schema) async {
-        for (final id in builtInExercisesFixedInV24) {
-          await customUpdate(
-            'UPDATE exercises SET body_part = ?, secondary_muscles = ?, '
-            'muscle_weights = ?, instructions = ? '
-            'WHERE id = ? AND is_custom = 0',
-            variables: [
-              Variable(builtInBodyParts[id]!.name),
-              Variable(
-                const BodyPartListConverter().toSql(
-                  builtInSecondaryMuscles[id] ?? const [],
-                ),
-              ),
-              Variable(
-                const MuscleWeightsConverter().toSql(builtInMuscleWeights[id]!),
-              ),
-              Variable(builtInInstructions[id]),
-              Variable(id),
-            ],
-          );
-        }
+        await _refreshBuiltIns(builtInExercisesFixedInV24);
+      },
+      // v25 : fiche Ball Pike corrigée (D78), même principe.
+      from24To25: (m, schema) async {
+        await _refreshBuiltIns(builtInExercisesFixedInV25);
       },
     ),
     // À chaque ouverture : SQLite n'applique les clés étrangères que si on le demande.
@@ -430,4 +415,30 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// Fiches intégrées corrigées (D78) : groupe principal, muscles pondérés et
+  /// consignes repris de la bibliothèque ; les exercices perso ne sont jamais
+  /// modifiés.
+  Future<void> _refreshBuiltIns(Iterable<String> ids) async {
+    for (final id in ids) {
+      await customUpdate(
+        'UPDATE exercises SET body_part = ?, secondary_muscles = ?, '
+        'muscle_weights = ?, instructions = ? '
+        'WHERE id = ? AND is_custom = 0',
+        variables: [
+          Variable(builtInBodyParts[id]!.name),
+          Variable(
+            const BodyPartListConverter().toSql(
+              builtInSecondaryMuscles[id] ?? const [],
+            ),
+          ),
+          Variable(
+            const MuscleWeightsConverter().toSql(builtInMuscleWeights[id]!),
+          ),
+          Variable(builtInInstructions[id]),
+          Variable(id),
+        ],
+      );
+    }
+  }
 }

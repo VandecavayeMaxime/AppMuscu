@@ -1206,9 +1206,9 @@ const _builtIns = <_BuiltIn>[
   (
     id: '77ada746-1af8-444d-9cf6-4a7d566740ff',
     name: 'Ball Pike',
-    secondaryMuscles: [BodyPart.shoulders, BodyPart.quads, BodyPart.chest],
+    secondaryMuscles: [BodyPart.shoulders, BodyPart.obliques, BodyPart.quads],
     equipment: Equipment.other,
-    bodyPart: BodyPart.obliques,
+    bodyPart: BodyPart.abs,
     trackingType: TrackingType.weightReps,
     instructions:
         '1. Position de planche, tibias posés sur un swiss ball.\n'
@@ -6995,6 +6995,13 @@ const builtInSecondaryMusclesFixedInV19 = <String>{
 /// le sol (pas le dos), dorsaux en principal (pas les lombaires).
 const builtInExercisesFixedInV24 = <String>{
   'c933a066-df8f-4161-89be-acaaed331864', // Back Lever
+};
+
+/// Fiches corrigées (migration v24 → v25, D78) : Ball Pike travaille surtout
+/// le grand droit de l'abdomen (abdos en principal, pas les obliques) ;
+/// épaules, obliques et quadriceps en secondaires (plus les pectoraux).
+const builtInExercisesFixedInV25 = <String>{
+  '77ada746-1af8-444d-9cf6-4a7d566740ff', // Ball Pike
 };
 
 /// Nouveaux exercices intégrés (migration v12 → v13, D30) : bibliothèque

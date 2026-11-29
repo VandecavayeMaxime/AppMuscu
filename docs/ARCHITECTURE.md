@@ -351,6 +351,7 @@ Configuration dans `build.yaml`. Historique des versions :
 | v22 | Un côté à la fois (D73) : `exercises.is_unilateral` (cochée pour les 47 exercices intégrés de `builtInUnilateral`) et `workout_sets.reps_right` ; libellés des variantes intégrées réappliqués (« Câble » → « Poulie », comme le matériel) |
 | v23 | Un modèle prévoit aussi le côté droit (D73) : `template_sets.reps_right` et `workout_sets.planned_reps_right` |
 | v24 | Fiche intégrée corrigée (D78) : Back Lever (groupe principal, muscles pondérés, consignes), données seulement |
+| v25 | Fiche intégrée corrigée (D78) : Ball Pike (abdos en principal ; épaules, obliques, quadriceps en secondaires), données seulement |
 
 ### Bibliothèque initiale (EX-01)
 - `lib/core/database/seed/built_in_exercises.dart` contient les 528 exercices intégrés (10 du MVP + 73 de plus en D21 + 445 de plus en D30) de [SPEC §5.1](SPEC.md#51-bibliothèque-dexercices-ex), insérés au premier lancement (`onCreate`). On a choisi un fichier Dart plutôt que JSON : les valeurs d'enum sont vérifiées à la compilation, et il n'y a aucun fichier à charger. Chaque exercice a un **UUID fixe**, ce qui permet aux versions suivantes d'ajouter ou corriger des exercices intégrés, par une migration, sans créer de doublons.

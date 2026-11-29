@@ -28,6 +28,7 @@ import 'generated/schema_v21.dart' as v21;
 import 'generated/schema_v22.dart' as v22;
 import 'generated/schema_v23.dart' as v23;
 import 'generated/schema_v24.dart' as v24;
+import 'generated/schema_v25.dart' as v25;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -999,6 +1000,45 @@ void main() {
         expect(lever.instructions, contains('ventre vers le sol'));
         expect(rows[customId]!.bodyPart, 'lowerBack');
         expect(rows[customId]!.instructions, 'dos vers le sol');
+      },
+    );
+  });
+
+  test('v24 → v25 : fiche Ball Pike corrigée (D78)', () async {
+    const pikeId = '77ada746-1af8-444d-9cf6-4a7d566740ff';
+    await verifier.testWithDataIntegrity(
+      oldVersion: 24,
+      newVersion: 25,
+      createOld: v24.DatabaseAtV24.new,
+      createNew: v25.DatabaseAtV25.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.exercises, [
+          const v24.ExercisesData(
+            id: pikeId,
+            createdAt: 0,
+            updatedAt: 0,
+            name: 'Ball Pike',
+            nameNormalized: 'ball pike',
+            equipment: 'other',
+            bodyPart: 'obliques',
+            trackingType: 'weightReps',
+            weightUnit: 'kg',
+            secondaryMuscles: 'shoulders,quads,chest',
+            muscleWeights: 'obliques:100,shoulders:50,quads:50,chest:50',
+            isCustom: 0,
+            isUnilateral: 0,
+          ),
+        ]);
+      },
+      validateItems: (newDb) async {
+        final pike = await (newDb.select(
+          newDb.exercises,
+        )..where((e) => e.id.equals(pikeId))).getSingle();
+        expect(pike.bodyPart, 'abs');
+        expect(pike.muscleWeights, contains('abs:100'));
+        expect(pike.muscleWeights, contains('obliques:50'));
+        expect(pike.muscleWeights, isNot(contains('chest')));
       },
     );
   });

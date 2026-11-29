@@ -2588,6 +2588,282 @@ def back_ext(be, action, rig, skel):
     return per_frame
 
 
+def back_lever(bl, action, rig, skel):
+    """Back lever (absent du pack) : pose debout de `action` figée, suspendu à une
+    barre construite ici, mains en pronation. Genoux montés en boule, le corps
+    tourne de 270° en arrière autour des mains (passe sur le dos, puis tête en
+    bas), les jambes se tendent : horizontale ventre vers le sol, bras derrière
+    le corps (bl["arm_angle"] degrés), maintien, puis retour par le même chemin.
+    bl : {"bar_z", "arm_angle", "straight": angle du coude (°), "frames",
+    "keys": [[part de la vidéo, rotation (°), groupé 0-1], …], "tuck": {"hip",
+    "knee"} (°)}."""
+    sc = bpy.context.scene
+    f0 = bl.get("pose_frame", int(action.frame_range[0]))
+    if bl.get("frames"):
+        action.use_frame_range = True
+        action.frame_start, action.frame_end = 1, bl["frames"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    sc.frame_set(f0)
+    bpy.context.view_layer.update()
+    basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+    hand_rot = {s: (rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix).to_quaternion() for s in ("L", "R")}
+    sk = skel.matrix_world
+    J = lambda b: sk @ skel.pose.bones[b].head
+    names = (("L", "Left"), ("R", "Right"))
+    s0 = {s: J(f"{n}UpperArm") for s, n in names}
+    sc0 = (s0["L"] + s0["R"]) / 2
+    gear = bpy.data.collections.get("Gym · " + action.name)
+    if gear:
+        for o in gear.all_objects:
+            o.hide_render = True
+            o.hide_viewport = True
+    root = rig.pose.bones["root"]
+    root_w0 = rig.matrix_world @ root.matrix
+    for fc in _fcurves(action):
+        fc.mute = True
+    _mute_arm_fk(rig, action)
+    # groupé : hanches et genoux pliés dans le plan avant-arrière du corps (genoux
+    # droit devant, entre les bras ; pieds sous les fesses), jambes en mode FK
+    tk = bl.get("tuck", {"hip": 115, "knee": 125})
+    for s_, _ in names:
+        rig.pose.bones[f"thigh_parent.{s_}"]["IK_FK"] = 1.0
+    mw_ = rig.matrix_world
+
+    def tuck(k):
+        """Pose groupée (k de 0 à 1), le corps encore dans la pose debout."""
+        if k <= 0:
+            return
+        for s_, n_ in names:
+            # tk["foot"] (°) : pied tendu (signe +) ou fléchi (-) pendant le groupé
+            for bn, joint, ang in ((f"thigh_fk.{s_}", f"{n_}UpperLeg", -math.radians(tk["hip"]) * k),
+                                   (f"shin_fk.{s_}", f"{n_}LowerLeg", math.radians(tk["knee"]) * k),
+                                   (f"foot_fk.{s_}", f"{n_}Foot", math.radians(tk.get("foot", 0)) * k)):
+                if not ang:
+                    continue
+                pb = rig.pose.bones[bn]
+                h = J(joint)
+                m_ = mw_ @ pb.matrix
+                pb.matrix = mw_.inverted() @ (Matrix.Translation(h) @ Matrix.Rotation(ang, 4, "X") @ Matrix.Translation(-h) @ m_)
+                bpy.context.view_layer.update()
+    al = math.radians(bl.get("arm_angle", 20))
+    seg_d = sum((J(f"{n}LowerArm") - s0[s]).length + (J(f"{n}Hand") - J(f"{n}LowerArm")).length for s, n in names) / 2
+    st = {"D": seg_d + 0.09}
+    bz = bl.get("bar_z", 2.3)
+    _pullup_bar(0.0, 0.0, bz, bl.get("bar_half", 0.8), bl.get("post_x", 0.8))
+    inv = rig.matrix_world.inverted()
+    axes = {s: Vector((1, 0, 0)) for s in ("L", "R")}
+    half = (s0["L"].x - s0["R"].x) / 2
+    keys = bl.get("keys", [[0, 0, 0], [0.08, 0, 0], [0.2, 0, 1], [0.42, -215, 1], [0.5, -270, 0],
+                           [0.64, -270, 0], [0.72, -215, 1], [0.9, 0, 1], [0.97, 0, 0], [1, 0, 0]])
+
+    def state(f):
+        """(rotation du corps en radians, groupé 0-1) à l'image f."""
+        u = (f - start) / max(end - start, 1)
+        ph = bl.get("phases")
+        if ph:
+            # un seul mouvement continu : la rotation (0 -> -270°) avance d'un trait,
+            # les genoux montent dès le début et se tendent sur la fin
+            (a, b), (c, d) = ph["up"], ph["down"]
+            if u <= a or u >= d:
+                v = 0.0
+            elif u < b:
+                v = (u - a) / (b - a)
+            elif u <= c:
+                v = 1.0
+            else:
+                v = 1 - (u - c) / (d - c)
+            v = v * v * (3 - 2 * v)
+            r1, r2 = ph.get("tuck_in", 0.22), ph.get("tuck_out", 0.25)
+            k1 = min(v / r1, 1.0)
+            k2 = min((1 - v) / r2, 1.0)
+            k = (k1 * k1 * (3 - 2 * k1)) * (k2 * k2 * (3 - 2 * k2))
+            return math.radians(-270 * v), k
+        for (ua, ta, ka), (ub, tb, kb) in zip(keys, keys[1:]):
+            if ua <= u <= ub:
+                v = (u - ua) / max(ub - ua, 1e-6)
+                v = v * v * (3 - 2 * v)
+                return math.radians(ta + (tb - ta) * v), ka + (kb - ka) * v
+        return math.radians(keys[-1][1]), keys[-1][2]
+
+    def arm_dir(theta):
+        """Direction épaule -> main dans la pose debout (bras au-dessus de la tête au
+        départ, derrière le dos à la fin) : angle beta depuis la verticale, vers l'avant."""
+        # bl["arm_lead"] > 1 : les bras passent derrière le dos plus tôt dans la
+        # rotation (le corps s'écarte de la barre quand les jambes groupées passent)
+        beta = min(math.pi + al, -theta * (math.pi + al) / math.pi * bl.get("arm_lead", 1.0))
+        return Vector((0.0, -math.sin(beta), math.cos(beta)))
+
+    def pose(f, extra=0.0, thk=None):
+        """Pose de l'image f (ou de thk = (rotation, groupé)) ; extra = haussement
+        d'épaules ajouté (m)."""
+        for pb in rig.pose.bones:
+            pb.matrix_basis = basis[pb.name]
+        th, k = thk if thk else state(f)
+        bpy.context.view_layer.update()
+        tuck(k)
+        Rw = Matrix.Rotation(th, 4, "X")
+        a_w = (Rw.to_3x3() @ arm_dir(th)).normalized()
+        # épaules haussées (omoplates vers les mains) quand la barre passe au ras des
+        # fessiers (bras le long du corps) : le buste s'écarte de la barre, les bras
+        # gardent leur longueur
+        beta = math.degrees(min(math.pi + al, -th * (math.pi + al) / math.pi * bl.get("arm_lead", 1.0)))
+        w_ = bl.get("shrug_width", 60)
+        shrug = bl.get("shrug", 0.0) * max(0.0, math.cos(math.radians(beta - 180) / w_ * 90)) if abs(beta - 180) < w_ else 0.0
+        shrug += extra
+        sh_w = Vector((0.0, 0.0, bz)) - a_w * (st["D"] + shrug)
+        Mb = Matrix.Translation(sh_w) @ Rw @ Matrix.Translation(-sc0)
+        root.matrix = inv @ (Mb @ root_w0)
+        bpy.context.view_layer.update()
+        if shrug > 0:
+            for s_ in ("L", "R"):
+                pb = rig.pose.bones[f"shoulder.{s_}"]
+                m_ = rig.matrix_world @ pb.matrix
+                pb.matrix = inv @ (Matrix.Translation(a_w * shrug) @ m_)
+            bpy.context.view_layer.update()
+        R3 = Mb.to_3x3()
+        grips = {"L": Vector((half, 0.0, bz)), "R": Vector((-half, 0.0, bz))}
+        drive = {"bar_grip": list(a_w), "hole": "fingers"}
+        el = {}
+        for s, sx in (("L", 1), ("R", -1)):
+            off = R3 @ Vector((sx * 0.15, 0.45, 0.0))
+            el[s] = (sx * off.x, off.y, off.z)
+        _grip_hands(sc, rig, skel, drive, (("L", 1), ("R", -1)), grips, hand_rot, {}, axes, el)
+        bpy.context.view_layer.update()
+        return th, k, beta, Mb, shrug
+
+    body_o = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+                 key=lambda o: len(o.data.vertices))
+
+    def bar_gap():
+        """Plus petite distance (m) entre le corps (mains et avant-bras exclus, qui
+        tiennent la barre) et l'axe de la barre, et le point le plus proche."""
+        ev = body_o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        segs_ = []
+        for _, n_ in names:
+            e_, w_ = J(f"{n_}LowerArm"), J(f"{n_}Hand")
+            tip_ = sk @ skel.pose.bones[f"{n_}Middle3"].tail if f"{n_}Middle3" in skel.pose.bones else w_ + (w_ - e_).normalized() * 0.18
+            segs_ += [(e_, w_, 0.065), (w_, tip_, 0.075)]
+            if f"{n_}Thumb1" in skel.pose.bones:
+                t1 = J(f"{n_}Thumb1")
+                t3 = sk @ skel.pose.bones[f"{n_}Thumb3"].tail if f"{n_}Thumb3" in skel.pose.bones else t1
+                segs_.append((t1, t3, 0.04))
+
+        def near_arm(q):
+            for a_, b_, r_ in segs_:
+                d_ = b_ - a_
+                t_ = max(0.0, min(1.0, (q - a_).dot(d_) / d_.length_squared))
+                if (q - (a_ + d_ * t_)).length < r_:
+                    return True
+            return False
+        cands = []
+        for v in ev.data.vertices:
+            q = ev.matrix_world @ v.co
+            if abs(q.x) < half + 0.05:
+                d_ = math.hypot(q.y, q.z - bz)
+                if d_ < 0.15 and not near_arm(q):
+                    cands.append((d_, q))
+        cands.sort(key=lambda c: c[0])
+        hand_k = ("Hand", "Thumb", "Index", "Middle", "Ring", "Pinky", "Little", "Palm", "LowerArm")
+        bones = [(pbn.name, sk @ pbn.head, sk @ pbn.tail) for pbn in skel.pose.bones]
+        for d_, q in cands[:400]:
+            # os le plus proche du point : les points de la main (qui tient la barre)
+            # sont ignorés
+            nb = min(bones, key=lambda b: (q - (b[1] + (b[2] - b[1]) * max(0.0, min(1.0, (q - b[1]).dot(b[2] - b[1]) / max((b[2] - b[1]).length_squared, 1e-9))))).length)
+            if not any(k_ in nb[0] for k_ in hand_k):
+                return (d_, q)
+        return (cands[400][0], cands[400][1]) if len(cands) > 400 else (0.15, None)
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        th, k, beta, Mb, shrug = pose(f)
+        # bl["clear"] (m) : écart minimal voulu entre le corps et l'axe de la barre ;
+        # là où la barre passe au ras du corps (bras entre devant et derrière), le
+        # haussement d'épaules est augmenté jusqu'à l'obtenir
+        if st.get("extra") and st["extra"].get(f):
+            th, k, beta, Mb, shrug = pose(f, st["extra"][f])
+        if bl.get("debug") and f in bl.get("debug_frames", (start,)):
+            gap, q = bar_gap()
+            if q is not None:
+                loc = Mb.inverted() @ q
+                print("LEVIER", f, "contact en pose debout", tuple(round(x, 2) for x in loc), "beta", round(beta), "haussement", round(shrug, 3))
+            print("LEVIER", f, "corps-axe barre", round(gap, 3), tuple(round(x, 2) for x in q) if q is not None else ())
+            for s, n in names:
+                sh, e, wr = J(f"{n}UpperArm"), J(f"{n}LowerArm"), J(f"{n}Hand")
+                print("LEVIER", f, round(math.degrees(th)), round(k, 2), s, "coude", round(math.degrees((sh - e).angle(wr - e)), 1),
+                      "épaule", tuple(round(x, 3) for x in sh), "tête", tuple(round(x, 3) for x in J("Head")),
+                      "genou", tuple(round(x, 3) for x in J(f"{n}LowerLeg")), "pied", tuple(round(x, 3) for x in J(f"{n}Foot")))
+
+    # distance épaule-prise réglée (dichotomie) pour que le coude soit à
+    # bl["straight"] degrés : bras presque tendu, jamais verrouillé
+    def elbow_at(D):
+        st["D"] = D
+        per_frame(start)
+        return sum(math.degrees((J(f"{n}UpperArm") - J(f"{n}LowerArm")).angle(J(f"{n}Hand") - J(f"{n}LowerArm")))
+                   for _, n in names) / 2
+    lo_d, hi_d = st["D"] - 0.15, st["D"] + 0.05
+    want = bl.get("straight", 175)
+    for _ in range(bl.get("calib", 14)):
+        mid = (lo_d + hi_d) / 2
+        if elbow_at(mid) > want:
+            hi_d = mid
+        else:
+            lo_d = mid
+    st["D"] = (lo_d + hi_d) / 2
+    print("LEVIER prise à", round(st["D"], 3), "m des épaules")
+    if bl.get("scan"):
+        # contrôle : écart corps-barre sur toute la rotation (groupé), tous les 3°
+        worst = []
+        for d in range(0, -271, -3):
+            _th, _k, _b, Mb_, sh_ = pose(start, 0.0, (math.radians(d), 1.0 if d > -260 else 0.0))
+            gap, _q = bar_gap()
+            loc = Mb_.inverted() @ _q if _q is not None else sc0
+            # contact repéré par rapport aux épaules (pose debout) : distance et partie
+            parts = {}
+            if _q is not None:
+                for pbn in skel.pose.bones:
+                    a_, b_ = sk @ pbn.head, sk @ pbn.tail
+                    d_ = b_ - a_
+                    t_ = max(0.0, min(1.0, (_q - a_).dot(d_) / max(d_.length_squared, 1e-9)))
+                    parts[pbn.name] = (_q - (a_ + d_ * t_)).length
+            worst.append((round(gap, 3), d, round(_b), round(sh_, 3), round((loc - sc0).length, 3),
+                          min(parts, key=parts.get) if parts else ""))
+        worst.sort()
+        print("LEVIER balayage pire", worst[:5])
+    # bl["clear"] (m) : écart minimal voulu entre le corps et l'axe de la barre.
+    # Là où la barre passe au ras du corps (bras entre devant et derrière), le
+    # haussement d'épaules nécessaire est cherché image par image, puis étalé dans
+    # le temps (maximum glissant puis moyenne) : pas d'à-coup d'une image à l'autre
+    need = bl.get("clear", 0.0)
+    if need:
+        raw = {}
+        for f in range(start, end + 1):
+            th, k, beta, Mb, shrug = pose(f)
+            extra = 0.0
+            if 60 < beta < 260:
+                for _ in range(8):
+                    gap, _q = bar_gap()
+                    if gap >= need:
+                        break
+                    extra += need - gap + 0.005
+                    pose(f, extra)
+            raw[f] = extra
+        w1, w2 = bl.get("clear_hold", 3), bl.get("clear_smooth", 4)
+        fs = list(range(start, end + 1))
+        mx = {f: max(raw[fs[min(max(i + j, 0), len(fs) - 1)]] for j in range(-w1, w1 + 1)) for i, f in enumerate(fs)}
+        sm = {}
+        for i, f in enumerate(fs):
+            acc = wsum = 0.0
+            for j in range(-w2, w2 + 1):
+                wt = 1.0 - abs(j) / (w2 + 1)
+                acc += mx[fs[min(max(i + j, 0), len(fs) - 1)]] * wt
+                wsum += wt
+            sm[f] = acc / wsum
+        st["extra"] = sm
+        print("LEVIER haussement ajouté max", round(max(sm.values()), 3), "aux images",
+              [f for f in fs if sm[f] > 0.001][:1], "à", [f for f in fs if sm[f] > 0.001][-1:])
+    return per_frame
+
+
 def arnold(ar, action, rig, skel):
     """Arnold press refait à partir du développé assis aux haltères du pack : en
     bas, mains devant le visage (ar["low"] = [x, y, z] du poignet gauche, en

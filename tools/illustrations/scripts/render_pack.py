@@ -290,6 +290,11 @@ if "back_ext" in fix:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import machine
     FRAME_HOOKS.append(machine.back_ext(fix["back_ext"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+if "back_lever" in fix:
+    # back lever (corps gainé qui pivote autour des mains) — voir machine.back_lever
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.back_lever(fix["back_lever"], action, rig, sc.objects["DEF_Game_Skeleton"]))
 if "arnold" in fix:
     # Arnold press refait à partir du développé assis aux haltères — voir machine.arnold
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

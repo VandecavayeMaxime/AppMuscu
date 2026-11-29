@@ -44,6 +44,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Back_Extension_anim.webp',
     animationAspectRatio: 1.0,
   ),
+  // Back Lever
+  'c933a066-df8f-4161-89be-acaaed331864': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Back_Lever.webp',
+    animationAsset: 'assets/exercises/3d/Back_Lever_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
   // Barbell Ab Rollout
   'ddd71953-ed83-4765-8e6f-e9990aa95ec9': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Barbell_Ab_Rollout.webp',

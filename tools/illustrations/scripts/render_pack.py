@@ -280,6 +280,11 @@ if "hang_pull" in fix:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import machine
     FRAME_HOOKS.append(machine.hang_pull(fix["hang_pull"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+if "archer_push" in fix:
+    # pompe archer construite à partir d'une pose de pompe figée — voir machine.archer_push
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.archer_push(fix["archer_push"], action, rig, sc.objects["DEF_Game_Skeleton"]))
 if "prop_grip" in fix:
     # barre de remplacement (swap_prop) au creux des poings — voir machine.prop_grip
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

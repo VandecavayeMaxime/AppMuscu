@@ -2273,6 +2273,149 @@ def hang_pull(hp, action, rig, skel):
     return per_frame
 
 
+def archer_push(ap, action, rig, skel):
+    """Pompe « archer » construite à partir d'une pose de pompe figée (image
+    ap["pose_frame"] de `action`, bras tendus) : mains posées au sol très écartées
+    (ap["width"] = demi-écart), bras en mode cible. Le corps reste gainé (bloc
+    rigide) et pivote autour des orteils : il descend de ap["lower"] degrés en se
+    déportant vers un côté ; le déport est calculé pour que l'autre bras reste
+    tendu (épaule à ap["reach"] × longueur du bras de sa main). Une répétition de
+    chaque côté. ap["elbow"] : pôle du bras qui plie [dehors, arrière, haut] depuis
+    la main ; ap["turn"] : rotation (°) vers l'extérieur de la main du bras tendu."""
+    sc = bpy.context.scene
+    f0 = ap.get("pose_frame", int(action.frame_range[0]))
+    if ap.get("frames"):
+        action.use_frame_range = True
+        action.frame_start, action.frame_end = 1, ap["frames"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    sc.frame_set(f0)
+    bpy.context.view_layer.update()
+    basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+    hand_m0 = {s: rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix for s in ("L", "R")}
+    sk = skel.matrix_world
+    names = {"L": "Left", "R": "Right"}
+    J = lambda b: sk @ skel.pose.bones[b].head
+    s0 = {s: J(f"{n}UpperArm") for s, n in names.items()}
+    # longueurs du bras et de l'avant-bras (squelette au repos)
+    hl = lambda b: skel.data.bones[b].head_local
+    seg = {s: ((hl(f"{n}LowerArm") - hl(f"{n}UpperArm")).length, (hl(f"{n}Hand") - hl(f"{n}LowerArm")).length)
+           for s, n in names.items()}
+    # pivot : bout des orteils au sol (point le plus bas des pieds), pas l'os des
+    # orteils (3,5 cm plus haut : les orteils s'enfonçaient en bas du mouvement)
+    piv = (J("LeftToes") + J("RightToes")) / 2
+    body_o = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+                 key=lambda o: len(o.data.vertices))
+    ev = body_o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    feet = [ev.matrix_world @ v.co for v in ev.data.vertices]
+    feet = [q for q in feet if (q.y - piv.y) ** 2 + (q.z - piv.z) ** 2 < 0.15 ** 2]
+    toe = min(feet, key=lambda q: q.z)
+    piv = Vector((0.0, toe.y, toe.z))
+    for fc in _fcurves(action):
+        fc.mute = True
+    _mute_arm_fk(rig, action)
+    w = ap.get("width", 0.5)
+    hy = (hand_m0["L"].translation.y + hand_m0["R"].translation.y) / 2 + ap.get("hand_y", 0.0)
+    hz = (hand_m0["L"].translation.z + hand_m0["R"].translation.z) / 2
+    hands = {"L": Vector((w, hy, hz)), "R": Vector((-w, hy, hz))}
+    # bras « tendu » : coude à ap["straight"] degrés (180 = verrouillé, à éviter : à
+    # 1 % de la longueur près le coude plie déjà de 20°)
+    ext = math.radians(180 - ap.get("straight", 177))
+    reach = {s: math.sqrt(a * a + b * b + 2 * a * b * math.cos(ext)) for s, (a, b) in seg.items()}
+
+    def M(pitch, yaw):
+        """Corps basculé (tête vers le sol) de `pitch` et tourné de `yaw` (rad)
+        autour des orteils."""
+        return (Matrix.Translation(piv) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(pitch, 4, "X")
+                @ Matrix.Translation(-piv))
+
+    def dist(s, pitch, yaw):
+        return (M(pitch, yaw) @ s0[s] - hands[s]).length
+
+    def solve(fn, target, lo, hi):
+        # fn croissante sur [lo, hi]
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            if fn(mid) < target:
+                lo = mid
+            else:
+                hi = mid
+        return (lo + hi) / 2
+
+    # en haut : bras tendus (épaules à `reach` des mains)
+    pitch = {}
+
+    def set_pitch():
+        pitch["top"] = solve(lambda a: -dist("L", a, 0.0), -reach["L"], -0.4, 0.6)
+        pitch["bot"] = pitch["top"] + math.radians(ap.get("lower", 10))
+    set_pitch()
+
+    def progress(f):
+        u = (f - start) / max(end - start, 1)
+        side = "L" if u < 0.5 else "R"                     # côté qui plie
+        v = (u % 0.5) * 2
+        s_ = math.sin(math.pi * v) ** 2
+        return side, s_ * (2 - s_)
+
+    def body(p, side):
+        pt = pitch["top"] + (pitch["bot"] - pitch["top"]) * p
+        straight = "R" if side == "L" else "L"
+        sgn = 1 if side == "L" else -1                      # déport vers +x pour la gauche
+        # le corps tourne vers le bras qui plie jusqu'à ce que l'autre bras soit tendu
+        yaw = sgn * solve(lambda y: dist(straight, pt, sgn * y), reach[straight], 0.0, 0.8)
+        return M(pt, yaw), straight
+
+    root = rig.pose.bones["root"]
+    inv = rig.matrix_world.inverted()
+    root_w0 = rig.matrix_world @ root.matrix
+    eo, ey, ez = ap.get("elbow", (0.3, 0.3, 0.5))
+    so, sy, sz = ap.get("elbow_straight", (0.3, 0.3, 0.2))
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        for pb in rig.pose.bones:
+            pb.matrix_basis = basis[pb.name]
+        bpy.context.view_layer.update()
+        side, p = progress(f)
+        m, straight = body(p, side)
+        root.matrix = inv @ (m @ root_w0)
+        bpy.context.view_layer.update()
+        for s in "LR":
+            sx = 1 if s == "L" else -1
+            rot = hand_m0[s].to_3x3()
+            if s == straight and ap.get("turn"):
+                # main du bras tendu tournée vers l'extérieur au fil de la descente
+                rot = Matrix.Rotation(sx * math.radians(ap["turn"]) * p, 3, "Z") @ rot
+            rig.pose.bones[f"hand_ik.{s}"].matrix = inv @ (Matrix.Translation(hands[s]) @ rot.to_4x4())
+            o = (eo, ey, ez) if s != straight else (so, sy, sz)
+            rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(
+                inv @ (hands[s] + Vector((sx * o[0], o[1], o[2]))))
+        bpy.context.view_layer.update()
+        if ap.get("debug") and f in ap.get("debug_frames", (start, (start + end) // 4, (start + end) // 2)):
+            ev = body_o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            pts = [ev.matrix_world @ v.co for v in ev.data.vertices]
+            low = min((q for q in pts if q.y < -0.9 and min((q - hands[s_]).length for s_ in "LR") > 0.25),
+                      key=lambda q: q.z)
+            print("POMPE", f, "sol", tuple(round(x, 3) for x in min(pts, key=lambda q: q.z)), "plus bas hors mains", tuple(round(x, 3) for x in low))
+            for s, n in names.items():
+                sh, e, wr = J(f"{n}UpperArm"), J(f"{n}LowerArm"), J(f"{n}Hand")
+                print("POMPE", f, side, round(p, 2), s, "coude", round(math.degrees((sh - e).angle(wr - e)), 1), "°",
+                      "poignet-main", round((wr - hands[s]).length, 3), "épaule", tuple(round(x, 3) for x in sh),
+                      "coude-épaule", tuple(round(x, 3) for x in e - sh))
+    # longueurs réelles dans la pose (le bras s'allonge un peu une fois posé) :
+    # mesurées en haut du mouvement, puis distances et inclinaison recalculées
+    for _ in range(ap.get("calib", 10)):
+        per_frame(start)
+        for s, n in names.items():
+            sh, e, wr = J(f"{n}UpperArm"), J(f"{n}LowerArm"), J(f"{n}Hand")
+            a, b = (e - sh).length, (wr - e).length
+            reach[s] = math.sqrt(a * a + b * b + 2 * a * b * math.cos(ext))
+            seg[s] = (a, b)
+        set_pitch()
+    print("POMPE pivot", tuple(round(x, 3) for x in piv), "bras", tuple(round(x, 3) for x in seg["L"]), round(reach["L"], 3),
+          "inclinaison", round(math.degrees(pitch["top"]), 1), round(math.degrees(pitch["bot"]), 1))
+    return per_frame
+
+
 def vertical_bar(vb, action, rig, skel):
     """Soulevé de terre : la barre monte à la verticale, sans mouvement avant /
     arrière (demande de l'utilisateur). L'animation du pack avance les mains de

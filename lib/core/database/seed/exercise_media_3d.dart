@@ -20,6 +20,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Archer_Pull_Ups_anim.webp',
     animationAspectRatio: 1.0,
   ),
+  // Archer Push Ups
+  '105db7bb-9081-41c7-b1fa-dbeb4a8f6d8e': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Archer_Push_Ups.webp',
+    animationAsset: 'assets/exercises/3d/Archer_Push_Ups_anim.webp',
+    animationAspectRatio: 1.75,
+  ),
   // Barbell Ab Rollout
   'ddd71953-ed83-4765-8e6f-e9990aa95ec9': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Barbell_Ab_Rollout.webp',

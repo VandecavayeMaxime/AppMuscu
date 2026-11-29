@@ -3210,6 +3210,146 @@ def ball_pike(bp_, action, rig, skel):
     return per_frame
 
 
+def band_pull(bp_, action, rig, skel):
+    """Écarté à l'élastique (band pull apart, absent du pack) : pose debout de
+    `action` figée, bras presque tendus devant soi à hauteur d'épaules, mains en
+    pronation qui tiennent un élastique ; les bras s'écartent à l'horizontale
+    jusqu'à ce que l'élastique touche la poitrine, puis reviennent.
+    bp_ : {"frames", "straight": angle des coudes (°), "start": ouverture de
+    départ (°), "z": hauteur des mains sous les épaules (m), "color"}."""
+    sc = bpy.context.scene
+    f0 = bp_.get("pose_frame", int(action.frame_range[0]))
+    if bp_.get("frames"):
+        action.use_frame_range = True
+        action.frame_start, action.frame_end = 1, bp_["frames"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    sc.frame_set(f0)
+    bpy.context.view_layer.update()
+    basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+    hand_rot = {s: (rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix).to_quaternion() for s in ("L", "R")}
+    sk = skel.matrix_world
+    J = lambda b: sk @ skel.pose.bones[b].head
+    names = (("L", "Left"), ("R", "Right"))
+    s0 = {s: J(f"{n}UpperArm") for s, n in names}
+    gear = bpy.data.collections.get("Gym · " + action.name)
+    if gear:
+        for o in gear.all_objects:
+            o.hide_render = True
+            o.hide_viewport = True
+    # avant de la poitrine (peau) à hauteur des mains : butée de l'élastique
+    body = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+               key=lambda o: len(o.data.vertices))
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    zh = (s0["L"].z + s0["R"].z) / 2 + bp_.get("z", -0.04)
+    chest = [ev.matrix_world @ v.co for v in ev.data.vertices]
+    chest_y = min(q.y for q in chest if abs(q.x) < 0.12 and abs(q.z - zh) < 0.03)
+    body_b = body
+    for fc in _fcurves(action):
+        fc.mute = True
+    _mute_arm_fk(rig, action)
+    st = {"R": sum((J(f"{n}LowerArm") - s0[s]).length + (J(f"{n}Hand") - J(f"{n}LowerArm")).length for s, n in names) / 2 + 0.08}
+    r_b = bp_.get("radius", 0.008)
+    me_b = bpy.data.meshes.new("pull_band")
+    band_ob = bpy.data.objects.new("pull_band", me_b)
+    mat_b = bpy.data.materials.new("pull_band_mat")
+    mat_b.use_nodes = True
+    bsdf_b = next(n for n in mat_b.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+    bsdf_b.inputs["Base Color"].default_value = (*bp_.get("color", (0.05, 0.22, 0.12)), 1)
+    bsdf_b.inputs["Roughness"].default_value = 0.6
+    me_b.materials.append(mat_b)
+    sc.collection.objects.link(band_ob)
+    a0 = math.radians(bp_.get("start", 5))
+    eo, ey, ez = bp_.get("elbow", (0.15, 0.25, -0.4))
+
+    def progress(f):
+        u = (f - start) / max(end - start, 1)
+        return math.sin(math.pi * u) ** 2
+
+    def a1():
+        # ouverture finale (bras alignés avec le corps) : l'élastique se plaque
+        # contre la poitrine (voir plus bas)
+        return math.radians(bp_.get("open", 85))
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        for pb in rig.pose.bones:
+            pb.matrix_basis = basis[pb.name]
+        bpy.context.view_layer.update()
+        p = progress(f)
+        a = a0 + (a1() - a0) * p
+        grips = {}
+        for s, sx in (("L", 1), ("R", -1)):
+            grips[s] = s0[s] + Vector((sx * st["R"] * math.sin(a), -st["R"] * math.cos(a), bp_.get("z", -0.04)))
+        # poignets droits : la main prolonge l'avant-bras ; ligne des jointures
+        # horizontale, perpendiculaire au bras (pouce vers l'intérieur au départ,
+        # vers l'avant bras écartés) ; l'élastique sort du poing côté pouce
+        inner = {}
+        el = {s: (eo, ey, ez) for s in "LR"}
+        for s, sx in (("L", 1), ("R", -1)):
+            d_arm = (grips[s] - s0[s])
+            d_arm.z = 0.0
+            d_arm.normalize()
+            inner[s] = d_arm.cross(Vector((0, 0, 1))) if s == "L" else Vector((0, 0, 1)).cross(d_arm)
+            drive = {"bar_grip": [0, 0, -1], "hole": "fingers", "wrist_straight": True,
+                     "knuckles": list(-inner[s])}
+            _grip_hands(sc, rig, skel, drive, ((s, sx),), grips, hand_rot, {}, {s: inner[s]}, el)
+        bpy.context.view_layer.update()
+        # élastique : tendu entre les poings, un bout dépasse de chaque main
+        hl0 = _fist_hole(skel, "L", 0.03, "fingers")
+        hr0 = _fist_hole(skel, "R", 0.03, "fingers")
+        # sortie du poing côté pouce, bout libre côté auriculaire
+        ex = bp_.get("exit", 0.05)
+        hl, hr = hl0 + inner["L"] * ex, hr0 + inner["R"] * ex
+        d_ = (hl - hr).normalized()
+        # élastique tendu entre les poings : là où la poitrine avance plus que la
+        # ligne droite, il se plaque devant la peau (enveloppe convexe, vue de dessus)
+        evb = body_b.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        zb = (hl.z + hr.z) / 2
+        cl = r_b + 0.004
+        pts2 = [(hr.x, hr.y), (hl.x, hl.y)]
+        for v in evb.data.vertices:
+            q = evb.matrix_world @ v.co
+            if hr.x + 0.12 < q.x < hl.x - 0.12 and abs(q.z - zb) < r_b + 0.01:
+                pts2.append((q.x, q.y - cl))
+        pts2.sort()
+        hull = []
+        for pt in pts2:
+            while len(hull) >= 2 and ((hull[-1][0] - hull[-2][0]) * (pt[1] - hull[-2][1])
+                                      - (hull[-1][1] - hull[-2][1]) * (pt[0] - hull[-2][0])) <= 0:
+                hull.pop()
+            hull.append(pt)
+        mid = [Vector((x_, y_, zb)) for x_, y_ in hull[1:-1]]
+        _tube(band_ob, [hr0 - inner["R"] * ex, hr0, hr] + mid + [hl, hl0, hl0 - inner["L"] * ex], r_b)
+        bpy.context.view_layer.update()
+        if bp_.get("debug") and f in bp_.get("debug_frames", (start,)):
+            for s, n in names:
+                sh, e, wr = J(f"{n}UpperArm"), J(f"{n}LowerArm"), J(f"{n}Hand")
+                fa_ = (wr - e).normalized()
+                hb_ = (sk @ skel.pose.bones[f"{n}Middle1"].head - wr).normalized()
+                print("ECARTE", f, s, "poignet plié", round(math.degrees(fa_.angle(hb_)), 1), "°")
+                print("ECARTE", f, round(p, 2), s, "ouverture", round(math.degrees(a), 1), "coude",
+                      round(math.degrees((sh - e).angle(wr - e)), 1), "élastique y", round((hl.y + hr.y) / 2, 3),
+                      "poitrine y", round(chest_y, 3), "poignet-prise", round((wr - grips[s]).length, 3))
+
+    # distance épaule-prise réglée (dichotomie) : coudes à bp_["straight"] degrés
+    def elbow_at(R):
+        st["R"] = R
+        per_frame(start)
+        return sum(math.degrees((J(f"{n}UpperArm") - J(f"{n}LowerArm")).angle(J(f"{n}Hand") - J(f"{n}LowerArm")))
+                   for _, n in names) / 2
+    lo_, hi_ = st["R"] - 0.2, st["R"] + 0.05
+    want = bp_.get("straight", 170)
+    for _ in range(14):
+        mid = (lo_ + hi_) / 2
+        if elbow_at(mid) > want:
+            hi_ = mid
+        else:
+            lo_ = mid
+    st["R"] = (lo_ + hi_) / 2
+    print("ECARTE prise à", round(st["R"], 3), "m des épaules, ouverture finale", round(math.degrees(a1()), 1))
+    return per_frame
+
+
 def arnold(ar, action, rig, skel):
     """Arnold press refait à partir du développé assis aux haltères du pack : en
     bas, mains devant le visage (ar["low"] = [x, y, z] du poignet gauche, en

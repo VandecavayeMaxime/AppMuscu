@@ -300,6 +300,11 @@ if "ball_pike" in fix:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import machine
     FRAME_HOOKS.append(machine.ball_pike(fix["ball_pike"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+if "band_pull" in fix:
+    # écarté à l'élastique (pose debout figée, élastique construit) — voir machine.band_pull
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.band_pull(fix["band_pull"], action, rig, sc.objects["DEF_Game_Skeleton"]))
 if "arnold" in fix:
     # Arnold press refait à partir du développé assis aux haltères — voir machine.arnold
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

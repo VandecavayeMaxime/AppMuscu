@@ -62,6 +62,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Band_Assisted_Pull_Ups_anim.webp',
     animationAspectRatio: 1.0,
   ),
+  // Band Pull Apart
+  '23b06c18-563a-4524-a856-951442e370d4': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Band_Pull_Apart.webp',
+    animationAsset: 'assets/exercises/3d/Band_Pull_Apart_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
   // Barbell Ab Rollout
   'ddd71953-ed83-4765-8e6f-e9990aa95ec9': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Barbell_Ab_Rollout.webp',

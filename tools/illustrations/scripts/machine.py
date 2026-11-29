@@ -2077,6 +2077,27 @@ def _box(name, center, size, material):
     return ob
 
 
+def _tube(ob, pts, radius, segs=10):
+    """Remplace la géométrie de `ob` par un tube passant par les points `pts`
+    (élastique) : un cylindre par segment et une sphère à chaque jonction."""
+    import bmesh
+    bm = bmesh.new()
+    for a, b in zip(pts, pts[1:]):
+        d = b - a
+        if d.length < 1e-6:
+            continue
+        geom = bmesh.ops.create_cone(bm, cap_ends=False, segments=segs, radius1=radius, radius2=radius, depth=d.length)
+        rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
+        bmesh.ops.transform(bm, matrix=Matrix.Translation((a + b) / 2) @ rot, verts=geom["verts"])
+    for q in pts:
+        geom = bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=6, radius=radius)
+        bmesh.ops.translate(bm, vec=q, verts=geom["verts"])
+    bm.to_mesh(ob.data); bm.free()
+    for p_ in ob.data.polygons:
+        p_.use_smooth = True
+    ob.data.update()
+
+
 def _pullup_bar(bx, by, bz, half, post_x, radius=0.016):
     """Barre de traction (axe X, centre (bx, by, bz), longueur 2·half) sur deux
     montants verticaux jusqu'au sol."""
@@ -2209,6 +2230,26 @@ def hang_pull(hp, action, rig, skel):
         # coussin des genoux jusqu'aux 2/3 des tibias : les pieds restent dans le vide
         y0, y1 = ky - 0.08, ky + hp.get("pad_len", 0.6) * (fy - ky)
         pad = _box("assist_pad", (0.0, (y0 + y1) / 2, top - 0.04), (2 * kn.get("width", 0.2) + 0.2, abs(y1 - y0), 0.08), "Gym · Upholstery")
+    band_cfg = hp["band"] if "band" in hp else None   # {} = réglages par défaut
+    if kn and band_cfg is not None:
+        # traction à l'élastique : pas de machine ; le coussin (caché) ne sert qu'à
+        # mesurer le dessous des tibias, où passe l'élastique
+        pad.hide_render = True
+        pad.hide_viewport = True
+        me_b = bpy.data.meshes.new("band")
+        band_ob = bpy.data.objects.new("band", me_b)
+        mat_b = bpy.data.materials.new("band_mat")
+        mat_b.use_nodes = True
+        bsdf_b = next(n for n in mat_b.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+        bsdf_b.inputs["Base Color"].default_value = (*band_cfg.get("color", (0.05, 0.22, 0.12)), 1)
+        bsdf_b.inputs["Roughness"].default_value = 0.6
+        me_b.materials.append(mat_b)
+        sc.collection.objects.link(band_ob)
+        band_ky = ky
+    band_pts = []
+    body_bm = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+                  key=lambda o: len(o.data.vertices))
+    if kn and band_cfg is None:
         # colonne devant l'utilisateur (comme sur les machines) et support jusqu'au
         # coussin (suit le coussin) ; colonne fixe, du sol à la barre
         front = min(y0, y1)
@@ -2219,6 +2260,7 @@ def hang_pull(hp, action, rig, skel):
         # hauteur : un peu au-dessus du support en position haute (pas jusqu'à la barre)
         rail_h = top - 0.11 + max(bz - hp.get("drop", 0.15) - s0["L"].z, 0.0) + 0.2
         _box("assist_rail", (0.0, col_y - 0.03, rail_h / 2), (0.1, 0.1, rail_h), "Gym · Graphite frame")
+    if kn:
         pad_m0 = pad.matrix_world.copy()
     pad_fit = {"done": not kn}
     reach, drop = hp.get("reach", 0.62), hp.get("drop", 0.15)
@@ -2279,6 +2321,50 @@ def hang_pull(hp, action, rig, skel):
         chin = (body, min(band, key=lambda iq: iq[1].y)[0],
                 [i for i, v in enumerate(ev.data.vertices) if (ev.matrix_world @ v.co).z > zh - 0.08])
         print("TRACTION menton départ", tuple(round(x, 3) for x in band[[i for i, _ in band].index(chin[1])][1]), "tête", round(zh, 3))
+
+    def build_band(t):
+        """Élastique : enroulé autour de la barre, deux brins qui descendent devant le
+        corps et passent sous les tibias, juste derrière les genoux. Là où un brin
+        entrerait dans le corps (épaules, poitrine), il est repoussé juste devant la
+        peau : il bute contre le corps au lieu de le traverser."""
+        r_b = band_cfg.get("radius", 0.011)
+        under = pad.matrix_world.translation.z + 0.04 + r_b
+        yb = band_ky + band_cfg.get("behind_knee", 0.07) + t.y
+        xb, xt = band_cfg.get("x_bottom", 0.17), band_cfg.get("x_top", 0.13)
+        evb = body_bm.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        kz_ = max((sk @ skel.pose.bones[f"{n_}LowerLeg"].head).z for n_ in ("Left", "Right"))
+        verts = [q for q in (evb.matrix_world @ v.co for v in evb.data.vertices) if kz_ + 0.12 < q.z < bz - 0.05]
+        strands = []
+        for sx_ in (-1, 1):
+            a_ = Vector((sx_ * xt, by - 0.02, bz))
+            b_ = Vector((sx_ * xb, yb, under))
+            # élastique tendu : de la barre aux genoux, il passe devant les points du
+            # corps les plus en avant (enveloppe convexe vue de profil, côté avant),
+            # sans onduler sur chaque relief
+            xl = lambda z: b_.x + (a_.x - b_.x) * (z - b_.z) / (a_.z - b_.z)
+            cl = r_b + 0.004
+            pts2 = [(b_.z, b_.y), (a_.z, a_.y)]
+            for q in verts:
+                if b_.z < q.z < a_.z and abs(q.x - xl(q.z)) < r_b + 0.015:
+                    pts2.append((q.z, q.y - cl))
+            pts2.sort()
+            hull = []
+            for pt in pts2:
+                # chaîne « basse » (y minimal = devant) : on retire les points qui
+                # font un creux
+                while len(hull) >= 2 and ((hull[-1][0] - hull[-2][0]) * (pt[1] - hull[-2][1])
+                                          - (hull[-1][1] - hull[-2][1]) * (pt[0] - hull[-2][0])) <= 0:
+                    hull.pop()
+                hull.append(pt)
+            path = [Vector((xl(z), y, z)) for z, y in reversed(hull)]
+            path[0], path[-1] = a_, b_
+            strands.append(path)
+        left, right = strands
+        pts_b = ([Vector((-xt, by, bz + 0.016 + r_b))] + left + list(reversed(right))
+                 + [Vector((xt, by, bz + 0.016 + r_b))])
+        _tube(band_ob, pts_b, r_b)
+        bpy.context.view_layer.update()
+        band_pts[:] = [left, right]
 
     def pose(f, el_fixed=None):
         """Pose de l'image f ; el_fixed = pôles des coudes déjà calculés (lissés),
@@ -2343,7 +2429,10 @@ def hang_pull(hp, action, rig, skel):
                 sx_ = 1 if sd == "L" else -1
                 sh_ = sk @ skel.pose.bones[("Left" if sd == "L" else "Right") + "UpperArm"].head
                 ax_ = (grips[sd] - sh_).normalized()
-                o_ = Vector((sx_, 0.0, 0.0))
+                # hp["elbow_back"] : part de l'arrière dans la direction du coude bras
+                # presque tendu (0 = sur le côté ; suspension réelle : pointe du coude
+                # vers l'arrière et un peu dehors)
+                o_ = Vector((sx_, hp.get("elbow_back", 0.0), 0.0))
                 d_ = (o_ - ax_ * o_.dot(ax_)).normalized()
                 off_ = (sh_ + grips[sd]) / 2 + d_ * 0.5 - grips[sd]
                 base_sd[sd] = (sx_ * off_.x, off_.y, off_.z)
@@ -2392,6 +2481,8 @@ def hang_pull(hp, action, rig, skel):
                 off = pole - grips[sd]
                 sol = (sx * off.x, off.y, off.z)
                 el[sd] = tuple(b * (1 - k) + v * k for b, v in zip(base_sd[sd], sol))
+        if kn and band_cfg is not None:
+            build_band(t)
         return el, side, p, t
 
     # pôles des coudes calculés pour toutes les images, puis lissés dans le temps
@@ -2416,6 +2507,25 @@ def hang_pull(hp, action, rig, skel):
     def per_frame(f):
         f = min(max(int(f), start), end)
         el, side, p, t = pose(f, smooth[f])
+        if hp.get("debug") and f in hp.get("debug_frames", (start, (start + end) // 4, (start + end) // 2)) and band_pts:
+            # élastique : distance au corps le long des deux brins (mains et dessous
+            # des genoux exclus, ils le touchent)
+            evb = chin[0].evaluated_get(bpy.context.evaluated_depsgraph_get())
+            strands = [(pa, pb) for path in band_pts for pa, pb in zip(path, path[1:])]
+            kz_ = max((sk @ skel.pose.bones[f"{n_}LowerLeg"].head).z for n_ in ("Left", "Right"))
+            best_b = (9.0, None)
+            for v in evb.data.vertices:
+                q = evb.matrix_world @ v.co
+                if q.z < kz_ + 0.12 or q.z > bz - 0.05:
+                    continue
+                for a_, b_ in strands:
+                    d_ = b_ - a_
+                    u_ = max(0.0, min(1.0, (q - a_).dot(d_) / d_.length_squared))
+                    dd = (q - (a_ + d_ * u_)).length
+                    if dd < best_b[0]:
+                        best_b = (dd, q)
+            print("TRACTION", f, "élastique-corps", round(best_b[0] - hp["band"].get("radius", 0.011), 3),
+                  tuple(round(x, 2) for x in best_b[1]) if best_b[1] is not None else ())
         if hp.get("debug") and f in hp.get("debug_frames", (start, (start + end) // 4, (start + end) // 2)):
             ev = chin[0].evaluated_get(bpy.context.evaluated_depsgraph_get())
             q = ev.matrix_world @ ev.data.vertices[chin[1]].co

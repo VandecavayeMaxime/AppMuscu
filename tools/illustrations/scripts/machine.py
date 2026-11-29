@@ -2048,6 +2048,35 @@ def prop_grip(pg, action, rig, skel, prop):
     return per_frame
 
 
+def _box(name, center, size, material):
+    """Pavé aux coins arrondis (biseau) centré en `center`, dimensions `size` (m)."""
+    import bmesh
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
+    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(size) * 0.2, segments=3, affect="EDGES")
+    bm.to_mesh(me); bm.free()
+    for p in me.polygons:
+        p.use_smooth = True
+    mat = bpy.data.materials.get(material)
+    if mat is None:
+        # matériau du pack absent : couleur proche (coussin noir, métal gris)
+        mat = bpy.data.materials.new(material)
+        mat.use_nodes = True
+        bsdf = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+        dark = "Upholstery" in material
+        bsdf.inputs["Base Color"].default_value = (0.06, 0.06, 0.065, 1) if dark else (0.7, 0.71, 0.72, 1)
+        bsdf.inputs["Roughness"].default_value = 0.6 if dark else 0.35
+        bsdf.inputs["Metallic"].default_value = 0.0 if dark else 0.6
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    ob.location = center
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.update()
+    return ob
+
+
 def _pullup_bar(bx, by, bz, half, post_x, radius=0.016):
     """Barre de traction (axe X, centre (bx, by, bz), longueur 2·half) sur deux
     montants verticaux jusqu'au sol."""
@@ -2100,6 +2129,60 @@ def hang_pull(hp, action, rig, skel):
     for fc in _fcurves(action):
         fc.mute = True
     _mute_arm_fk(rig, action)
+    # hp["kneel"] = {"knee": °, "hip": °} : à genoux (traction assistée à la
+    # machine) — jambes en mode FK, genoux pliés (tibias vers l'arrière), cuisses
+    # un peu avancées
+    kn = hp.get("kneel")
+    if kn:
+        for s_, n_ in (("L", "Left"), ("R", "Right")):
+            rig.pose.bones[f"thigh_parent.{s_}"]["IK_FK"] = 1.0
+            for bn, deg, joint, tip in ((f"thigh_fk.{s_}", kn.get("hip", 0), f"{n_}UpperLeg", f"{n_}LowerLeg"),
+                                        (f"shin_fk.{s_}", kn.get("knee", 90), f"{n_}LowerLeg", f"{n_}Foot")):
+                if not deg:
+                    continue
+                pb = rig.pose.bones[bn]
+                b0 = basis[bn]
+                best = None
+                for sg in (1, -1):
+                    pb.matrix_basis = b0 @ Matrix.Rotation(sg * math.radians(deg), 4, "X")
+                    bpy.context.view_layer.update()
+                    y = (skel.matrix_world @ skel.pose.bones[tip].head).y - (skel.matrix_world @ skel.pose.bones[joint].head).y
+                    # cuisse : genou vers l'avant (y plus petit) ; tibia : pied vers l'arrière
+                    score = -y if bn.startswith("thigh") else y
+                    if best is None or score > best[0]:
+                        best = (score, pb.matrix_basis.copy())
+                basis[bn] = best[1]
+                pb.matrix_basis = best[1]
+                bpy.context.view_layer.update()
+        # jambes parallèles : genoux puis chevilles ramenés à kn["width"] (demi-écart)
+        # de l'axe du corps — cuisse tournée autour de l'axe avant-arrière (hanche),
+        # tibia autour de la verticale (genou)
+        if "width" in kn:
+            mw_ = rig.matrix_world
+            for s_, n_ in (("L", "Left"), ("R", "Right")):
+                sx_ = 1 if s_ == "L" else -1
+                for bn, joint, tip, axis in ((f"thigh_fk.{s_}", f"{n_}UpperLeg", f"{n_}LowerLeg", "Y"),
+                                             (f"shin_fk.{s_}", f"{n_}LowerLeg", f"{n_}Foot", "Z")):
+                    pb = rig.pose.bones[bn]
+                    h = skel.matrix_world @ skel.pose.bones[joint].head
+                    q = skel.matrix_world @ skel.pose.bones[tip].head
+                    v_ = q - h
+                    if axis == "Y":
+                        # angle dans le plan XZ pour amener x(genou) à sx·width
+                        r_ = math.hypot(v_.x, v_.z)
+                        want_x = max(-r_, min(r_, sx_ * kn["width"] - h.x))
+                        ang = math.atan2(want_x, -math.sqrt(max(r_ * r_ - want_x * want_x, 0.0))) - math.atan2(v_.x, v_.z)
+                        R_ = Matrix.Rotation(ang, 4, "Y")
+                    else:
+                        # tibia droit vers l'arrière : cheville à l'aplomb (en x) du genou
+                        ang = math.atan2(v_.x, v_.y)
+                        R_ = Matrix.Rotation(ang, 4, "Z")
+                    m_ = mw_ @ pb.matrix
+                    pb.matrix = mw_.inverted() @ (Matrix.Translation(h) @ R_ @ Matrix.Translation(-h) @ m_)
+                    bpy.context.view_layer.update()
+                    basis[bn] = pb.matrix_basis.copy()
+                print("TRACTION jambes", s_, "genou", tuple(round(x, 3) for x in skel.matrix_world @ skel.pose.bones[f"{n_}LowerLeg"].head),
+                      "cheville", tuple(round(x, 3) for x in skel.matrix_world @ skel.pose.bones[f"{n_}Foot"].head))
     sk = skel.matrix_world
     s0 = {"L": sk @ skel.pose.bones["LeftUpperArm"].head, "R": sk @ skel.pose.bones["RightUpperArm"].head}
     w, bz = hp.get("width", 0.55), hp.get("bar_z", 2.35)
@@ -2111,6 +2194,33 @@ def hang_pull(hp, action, rig, skel):
         for o in gear.all_objects:
             o.hide_render = True
     grips = {"L": Vector((w, by, bz)), "R": Vector((-w, by, bz))}
+    pad = None
+    if kn:
+        # coussin sous les genoux, monté sur une colonne (machine de traction assistée)
+        knees = [sk @ skel.pose.bones[f"{n_}LowerLeg"].head for n_ in ("Left", "Right")]
+        feet = [sk @ skel.pose.bones[f"{n_}Foot"].head for n_ in ("Left", "Right")]
+        ky = sum(q.y for q in knees) / 2
+        fy = sum(q.y for q in feet) / 2
+        # dessus du coussin : provisoire (sous l'os du genou), recalé sur la peau des
+        # jambes à la première image calculée (voir pose)
+        kz = max(q.z for q in knees)
+        top = kz - 0.06
+        pad_y = sorted((ky - 0.06, ky + 0.7 * (fy - ky)))
+        # coussin des genoux jusqu'aux 2/3 des tibias : les pieds restent dans le vide
+        y0, y1 = ky - 0.08, ky + hp.get("pad_len", 0.6) * (fy - ky)
+        pad = _box("assist_pad", (0.0, (y0 + y1) / 2, top - 0.04), (2 * kn.get("width", 0.2) + 0.2, abs(y1 - y0), 0.08), "Gym · Upholstery")
+        # colonne devant l'utilisateur (comme sur les machines) et support jusqu'au
+        # coussin (suit le coussin) ; colonne fixe, du sol à la barre
+        front = min(y0, y1)
+        col_y = front - hp.get("column_ahead", 0.2)
+        arm = _box("assist_arm", (0.0, (front + col_y) / 2, top - 0.11), (0.08, front - col_y + 0.1, 0.06), "Gym · Brushed steel")
+        arm.parent = pad
+        arm.matrix_parent_inverse = pad.matrix_world.inverted()
+        # hauteur : un peu au-dessus du support en position haute (pas jusqu'à la barre)
+        rail_h = top - 0.11 + max(bz - hp.get("drop", 0.15) - s0["L"].z, 0.0) + 0.2
+        _box("assist_rail", (0.0, col_y - 0.03, rail_h / 2), (0.1, 0.1, rail_h), "Gym · Graphite frame")
+        pad_m0 = pad.matrix_world.copy()
+    pad_fit = {"done": not kn}
     reach, drop = hp.get("reach", 0.62), hp.get("drop", 0.15)
     dy = by - s0["L"].y
     # cercle (plan XZ) que décrit l'épaule du bras tendu autour de sa main
@@ -2118,9 +2228,17 @@ def hang_pull(hp, action, rig, skel):
     ang_bottom = math.atan2(-math.sqrt(max(rad ** 2 - (w - s0["L"].x) ** 2, 0.0)), -(w - s0["L"].x))
     ang_top = math.atan2(-drop, -math.sqrt(max(rad ** 2 - drop ** 2, 0.0)))
 
+    # hp["both"] : traction des deux bras (pas d'archer) — le corps monte tout
+    # droit, des bras tendus (épaules à `reach` des prises) jusqu'à `drop` sous la barre
+    both = hp.get("both", False)
+    dx_b = w - s0["L"].x
+    z_low = bz - math.sqrt(max(reach ** 2 - dx_b ** 2 - dy ** 2, 0.0))
+
     def shift(p, side):
         """Déplacement du corps (m) à l'avancée p (0 en bas, 1 en haut) d'une
-        traction vers `side` ("R" : le bras gauche reste tendu)."""
+        traction vers `side` ("R" : le bras gauche reste tendu ; "B" : les deux bras)."""
+        if side == "B":
+            return Vector((0.0, 0.0, z_low + (bz - drop - z_low) * p - s0["L"].z))
         a = ang_bottom + (ang_top - ang_bottom) * p
         straight = "L" if side == "R" else "R"
         sx = 1 if straight == "L" else -1
@@ -2129,6 +2247,10 @@ def hang_pull(hp, action, rig, skel):
 
     def progress(f):
         u = (f - start) / max(end - start, 1)
+        if both:
+            # traction classique : une répétition, les deux bras ensemble
+            s = math.sin(math.pi * u) ** 2
+            return "B", s * (2 - s)
         side = "R" if u < 0.5 else "L"
         v = (u % 0.5) * 2                                   # 0 → 1 sur une répétition
         s = math.sin(math.pi * v) ** 2
@@ -2169,6 +2291,32 @@ def hang_pull(hp, action, rig, skel):
         m = root_m0.copy()
         m.translation = m.translation + inv.to_3x3() @ t
         root.matrix = m
+        if pad and not pad_fit["done"]:
+            # dessus du coussin juste sous la peau des genoux et des tibias (maillage
+            # déformé, pieds exclus) : sinon les jambes s'enfoncent dans le coussin
+            pad_fit["done"] = True
+            bpy.context.view_layer.update()
+            body_m = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+                         key=lambda o: len(o.data.vertices))
+            ev_m = body_m.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            segs = [(sk @ skel.pose.bones[f"{n_}LowerLeg"].head, sk @ skel.pose.bones[f"{n_}Foot"].head)
+                    for n_ in ("Left", "Right")]
+
+            def near_shin(q):
+                for a_, b_ in segs:
+                    d_ = b_ - a_
+                    u_ = max(0.0, min(0.7, (q - a_).dot(d_) / d_.length_squared))
+                    if (q - (a_ + d_ * u_)).length < 0.09:
+                        return True
+                return False
+            legs = [ev_m.matrix_world @ v.co for v in ev_m.data.vertices]
+            legs = [q for q in legs if near_shin(q)]
+            low = min(legs, key=lambda q: q.z)
+            want = low.z - t.z - hp.get("pad_gap", 0.003)
+            pad_fit["m0"] = Matrix.Translation((0, 0, want - top)) @ pad_m0
+            print("TRACTION coussin", round(want, 3), "au lieu de", round(top, 3), "plus bas", tuple(round(x, 3) for x in low))
+        if pad:
+            pad.matrix_world = Matrix.Translation(t) @ pad_fit.get("m0", pad_m0)
         bpy.context.view_layer.update()
         # hp["head_back"] = {os: degrés} : cou et tête basculés en arrière au fil de
         # la montée (le visage passe la barre) — rotation autour de l'axe gauche-droite
@@ -2185,10 +2333,21 @@ def hang_pull(hp, action, rig, skel):
         # des positions possibles du coude (autour de l'axe épaule → poignet), on
         # prend le point à l'aplomb de l'épaule (même y), côté extérieur, et le pôle
         # est placé dans son prolongement
-        n = "Right" if side == "R" else "Left"
-        sx = -1 if side == "R" else 1
         base_el = (eo, ey, ez)
-        el = {"L": base_el, "R": base_el}     # le bras tendu garde le pôle de base
+        base_sd = {"L": base_el, "R": base_el}
+        if side == "B":
+            # traction des deux bras : même bras tendu (en bas), le coude pointe vers
+            # l'extérieur, perpendiculairement au bras — la direction que prend le
+            # calcul ci-dessous dès que le bras plie (pas de bascule du bras en bas)
+            for sd in "LR":
+                sx_ = 1 if sd == "L" else -1
+                sh_ = sk @ skel.pose.bones[("Left" if sd == "L" else "Right") + "UpperArm"].head
+                ax_ = (grips[sd] - sh_).normalized()
+                o_ = Vector((sx_, 0.0, 0.0))
+                d_ = (o_ - ax_ * o_.dot(ax_)).normalized()
+                off_ = (sh_ + grips[sd]) / 2 + d_ * 0.5 - grips[sd]
+                base_sd[sd] = (sx_ * off_.x, off_.y, off_.z)
+        el = dict(base_sd)                    # le bras tendu garde le pôle de base
         k = min(p / 0.15, 1.0)
         k = k * k * (3 - 2 * k)               # calcul activé en douceur au départ
         if el_fixed:
@@ -2198,38 +2357,41 @@ def hang_pull(hp, action, rig, skel):
             bpy.context.view_layer.update()
             if el_fixed or not hp.get("elbow_side", True) or k <= 0:
                 continue
-            sh = sk @ skel.pose.bones[f"{n}UpperArm"].head
-            e = sk @ skel.pose.bones[f"{n}LowerArm"].head
-            wr = sk @ skel.pose.bones[f"{n}Hand"].head
-            lu, lf, d = (e - sh).length, (wr - e).length, (wr - sh).length
-            nrm = (wr - sh) / d
-            a = (lu * lu - lf * lf + d * d) / (2 * d)
-            rad_e = math.sqrt(max(lu * lu - a * a, 1e-8))
-            c = sh + nrm * a
-            u = nrm.cross(Vector((0, 1, 0)))
-            if u.length < 1e-6:
-                break
-            u.normalize()
-            v = nrm.cross(u)
-            # rad_e·(cos t·u.y + sin t·v.y) = sh.y − c.y
-            A, B, C = rad_e * u.y, rad_e * v.y, sh.y - c.y
-            R = math.hypot(A, B)
-            if R < 1e-6:
-                break
-            base = math.atan2(B, A)
-            if abs(C) > R:
-                # aplomb hors d'atteinte : point du cercle le plus proche (le plus en
-                # arrière, ou le plus en avant)
-                ts = (base if C > 0 else base + math.pi,)
-            else:
-                dt = math.acos(C / R)
-                ts = (base + dt, base - dt)
-            cands = [c + (u * math.cos(t) + v * math.sin(t)) * rad_e for t in ts]
-            want = max(cands, key=lambda q: sx * (q.x - sh.x))
-            pole = want + (want - c).normalized() * 0.5
-            off = pole - grips[side]
-            sol = (sx * off.x, off.y, off.z)
-            el[side] = tuple(b * (1 - k) + v * k for b, v in zip(base_el, sol))
+            for sd in (("L", "R") if side == "B" else (side,)):
+                n = "Right" if sd == "R" else "Left"
+                sx = -1 if sd == "R" else 1
+                sh = sk @ skel.pose.bones[f"{n}UpperArm"].head
+                e = sk @ skel.pose.bones[f"{n}LowerArm"].head
+                wr = sk @ skel.pose.bones[f"{n}Hand"].head
+                lu, lf, d = (e - sh).length, (wr - e).length, (wr - sh).length
+                nrm = (wr - sh) / d
+                a = (lu * lu - lf * lf + d * d) / (2 * d)
+                rad_e = math.sqrt(max(lu * lu - a * a, 1e-8))
+                c = sh + nrm * a
+                u = nrm.cross(Vector((0, 1, 0)))
+                if u.length < 1e-6:
+                    continue
+                u.normalize()
+                v = nrm.cross(u)
+                # rad_e·(cos t·u.y + sin t·v.y) = sh.y − c.y
+                A, B, C = rad_e * u.y, rad_e * v.y, sh.y - c.y
+                R = math.hypot(A, B)
+                if R < 1e-6:
+                    continue
+                base = math.atan2(B, A)
+                if abs(C) > R:
+                    # aplomb hors d'atteinte : point du cercle le plus proche (le plus en
+                    # arrière, ou le plus en avant)
+                    ts = (base if C > 0 else base + math.pi,)
+                else:
+                    dt = math.acos(C / R)
+                    ts = (base + dt, base - dt)
+                cands = [c + (u * math.cos(t) + v * math.sin(t)) * rad_e for t in ts]
+                want = max(cands, key=lambda q: sx * (q.x - sh.x))
+                pole = want + (want - c).normalized() * 0.5
+                off = pole - grips[sd]
+                sol = (sx * off.x, off.y, off.z)
+                el[sd] = tuple(b * (1 - k) + v * k for b, v in zip(base_sd[sd], sol))
         return el, side, p, t
 
     # pôles des coudes calculés pour toutes les images, puis lissés dans le temps
@@ -2264,6 +2426,9 @@ def hang_pull(hp, action, rig, skel):
                 sh = sk @ skel.pose.bones[f"{n}UpperArm"].head
                 e = sk @ skel.pose.bones[f"{n}LowerArm"].head
                 wr = sk @ skel.pose.bones[f"{n}Hand"].head
+                ln = (wr - sh).normalized()
+                bend = e - (sh + ln * (e - sh).dot(ln))
+                print("TRACTION", f, "pli", s, "dehors", round((1 if s == "L" else -1) * bend.x * 100, 1), "arrière", round(bend.y * 100, 1), "haut", round(bend.z * 100, 1), "cm")
                 print("TRACTION", f, side, round(p, 2), s, "coude-épaule", tuple(round(x, 3) for x in e - sh), "épaule-prise", round((grips[s] - sh).length, 3),
                       "coude", round(math.degrees((sh - e).angle(wr - e)), 1), "°",
                       "poignet-prise", round((wr - grips[s]).length, 3), "épaule", tuple(round(x, 3) for x in sh),

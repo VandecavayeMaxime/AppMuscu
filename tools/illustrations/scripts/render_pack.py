@@ -275,6 +275,11 @@ if fix.get("press_arms"):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import machine
     FRAME_HOOKS.append(machine.press_arms(fix["press_arms"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+if "hang_pull" in fix:
+    # traction (archer) construite à partir d'une pose debout figée — voir machine.hang_pull
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.hang_pull(fix["hang_pull"], action, rig, sc.objects["DEF_Game_Skeleton"]))
 if "prop_grip" in fix:
     # barre de remplacement (swap_prop) au creux des poings — voir machine.prop_grip
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

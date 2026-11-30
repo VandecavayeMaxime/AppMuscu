@@ -3350,6 +3350,215 @@ def band_pull(bp_, action, rig, skel):
     return per_frame
 
 
+def _band_loop(ob, centers, axis, verts, radius, clear=0.004):
+    """Élastique en boucle autour de membres (ex. les deux cuisses) : dans le plan
+    perpendiculaire à `axis` passant par le milieu des `centers`, enveloppe
+    convexe des points de peau proches du plan, élargie de radius + clear."""
+    c = sum(centers, Vector()) / len(centers)
+    n = axis.normalized()
+    u = (centers[0] - centers[-1])
+    u = (u - n * u.dot(n)).normalized()
+    v = n.cross(u)
+    pts = []
+    span = max((q - c).length for q in centers) + 0.16
+    for q in verts:
+        d = (q - c).dot(n)
+        if abs(d) < 0.012:
+            w = q - c - n * d
+            if w.length < span:
+                pts.append((w.dot(u), w.dot(v)))
+    if len(pts) < 3:
+        return
+    pts = sorted(set(pts))
+    def half(seq):
+        h = []
+        for pt in seq:
+            while len(h) >= 2 and ((h[-1][0] - h[-2][0]) * (pt[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (pt[0] - h[-2][0])) <= 0:
+                h.pop()
+            h.append(pt)
+        return h
+    hull = half(pts)[:-1] + half(list(reversed(pts)))[:-1]
+    # élargie vers l'extérieur
+    cx = sum(x for x, _ in hull) / len(hull)
+    cy = sum(y for _, y in hull) / len(hull)
+    ring = []
+    k = len(hull)
+    for i, (x, y) in enumerate(hull):
+        px, py = hull[i - 1]
+        nx, ny = hull[(i + 1) % k]
+        tx, ty = nx - px, ny - py
+        ox, oy = ty, -tx
+        ln = math.hypot(ox, oy) or 1.0
+        ox, oy = ox / ln, oy / ln
+        if (x - cx) * ox + (y - cy) * oy < 0:
+            ox, oy = -ox, -oy
+        ring.append(c + u * (x + ox * (radius + clear)) + v * (y + oy * (radius + clear)))
+    _tube(ob, ring + [ring[0]], radius)
+
+
+def clamshell(cs, action, rig, skel):
+    """Clamshell à l'élastique (absent du pack) : pose debout de `action` couchée
+    sur le côté droit sur un tapis, hanches pliées de cs["hip"]°, genoux de
+    cs["knee"]°, pieds joints ; le genou du dessus s'ouvre (rotation de la jambe
+    autour de l'axe hanche-cheville) jusqu'à cs["open"]°, élastique autour des
+    cuisses. Bras du dessous sous la tête, main du dessus sur la hanche."""
+    sc = bpy.context.scene
+    f0 = cs.get("pose_frame", int(action.frame_range[0]))
+    if cs.get("frames"):
+        action.use_frame_range = True
+        action.frame_start, action.frame_end = 1, cs["frames"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    sc.frame_set(f0)
+    bpy.context.view_layer.update()
+    basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+    sk = skel.matrix_world
+    J = lambda b: sk @ skel.pose.bones[b].head
+    names = (("L", "Left"), ("R", "Right"))
+    gear = bpy.data.collections.get("Gym · " + action.name)
+    if gear:
+        gear.hide_render = True              # hors du cadrage aussi
+        for o in gear.all_objects:
+            o.hide_render = True
+            o.hide_viewport = True
+    root = rig.pose.bones["root"]
+    root_w0 = rig.matrix_world @ root.matrix
+    hand_rot = {s: (rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix) for s, _ in names}
+    s0 = {s: J(f"{n}UpperArm") for s, n in names}
+    hip0 = {s: J(f"{n}UpperLeg") for s, n in names}
+    for fc in _fcurves(action):
+        fc.mute = True
+    _mute_arm_fk(rig, action)
+    for s, _ in names:
+        rig.pose.bones[f"thigh_parent.{s}"]["IK_FK"] = 1.0
+    mw_ = rig.matrix_world
+    inv = mw_.inverted()
+    body = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+               key=lambda o: len(o.data.vertices))
+
+    def rot_bone(bn, joint_pt, axis, ang):
+        pb = rig.pose.bones[bn]
+        m_ = mw_ @ pb.matrix
+        pb.matrix = inv @ (Matrix.Translation(joint_pt) @ Matrix.Rotation(ang, 4, axis) @ Matrix.Translation(-joint_pt) @ m_)
+        bpy.context.view_layer.update()
+
+    lie = Matrix.Rotation(math.radians(-90), 4, "Y")     # couché sur le côté droit
+    st = {"lift": 0.0}
+    mat_ob = _box("clam_mat", (0.0, 0.0, -0.01), (2.2, 0.9, 0.02), "Gym · Rubber")
+    me_b = bpy.data.meshes.new("clam_band")
+    band_ob = bpy.data.objects.new("clam_band", me_b)
+    mat_b = bpy.data.materials.new("clam_band_mat")
+    mat_b.use_nodes = True
+    bsdf_b = next(n for n in mat_b.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+    bsdf_b.inputs["Base Color"].default_value = (*cs.get("color", (0.05, 0.22, 0.12)), 1)
+    bsdf_b.inputs["Roughness"].default_value = 0.6
+    me_b.materials.append(mat_b)
+    sc.collection.objects.link(band_ob)
+
+    def progress(f):
+        u = (f - start) / max(end - start, 1)
+        return math.sin(math.pi * u) ** 2
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        for pb in rig.pose.bones:
+            pb.matrix_basis = basis[pb.name]
+        root.matrix = inv @ root_w0
+        bpy.context.view_layer.update()
+        p = progress(f)
+        # jambes pliées dans la pose debout (avant = -y) : cuisses vers l'avant,
+        # tibias vers l'arrière, pieds joints
+        for s, n in names:
+            sx = 1 if s == "L" else -1
+            rot_bone(f"thigh_fk.{s}", J(f"{n}UpperLeg"), "X", -math.radians(cs.get("hip", 45)))
+            rot_bone(f"shin_fk.{s}", J(f"{n}LowerLeg"), "X", math.radians(cs.get("knee", 90)))
+            # jambes serrées : genou puis cheville ramenés près de l'axe du corps
+            # (cuisse autour de l'axe avant-arrière à la hanche, tibia à la verticale
+            # du genou)
+            h, k_ = J(f"{n}UpperLeg"), J(f"{n}LowerLeg")
+            v_ = k_ - h
+            r_ = math.hypot(v_.x, v_.z)
+            want_x = sx * cs.get("knee_x", 0.075) - h.x
+            ang = math.atan2(want_x, -math.sqrt(max(r_ * r_ - want_x * want_x, 0.0))) - math.atan2(v_.x, v_.z)
+            rot_bone(f"thigh_fk.{s}", h, "Y", ang)
+            k_, a_ = J(f"{n}LowerLeg"), J(f"{n}Foot")
+            w_ = a_ - k_
+            ang = math.atan2(w_.x - (sx * cs.get("ankle_x", 0.06) - k_.x), w_.y)
+            rot_bone(f"shin_fk.{s}", k_, "Z", ang)
+        # jambe du dessus (gauche) : rotation autour de l'axe hanche-cheville
+        ax = (J("LeftFoot") - J("LeftUpperLeg")).normalized()
+        rot_bone("thigh_fk.L", J("LeftUpperLeg"), ax, -math.radians(cs.get("open", 40)) * p * cs.get("open_sign", 1))
+        # corps couché, posé sur le tapis
+        M = Matrix.Translation((0.0, 0.0, st["lift"])) @ lie
+        root.matrix = inv @ (M @ root_w0)
+        bpy.context.view_layer.update()
+        R3 = M.to_3x3()
+        # bras du dessous (droit) le long du sol au-dessus de la tête ; main du
+        # dessus (gauche) sur la hanche
+        hr = M @ (s0["R"] + Vector((0.0, -0.06, cs.get("arm_up", 0.55))))
+        rig.pose.bones["hand_ik.R"].matrix = inv @ (Matrix.Translation(hr) @ (lie @ hand_rot["R"]).to_3x3().to_4x4())
+        rig.pose.bones["upper_arm_ik_target.R"].matrix = Matrix.Translation(inv @ (M @ (s0["R"] + Vector((-0.1, 0.3, 0.3)))))
+        hl = M @ (hip0["L"] + Vector((0.07, -0.02, 0.06)))
+        rig.pose.bones["hand_ik.L"].matrix = inv @ (Matrix.Translation(hl) @ (lie @ hand_rot["L"]).to_3x3().to_4x4())
+        rig.pose.bones["upper_arm_ik_target.L"].matrix = Matrix.Translation(inv @ (M @ (s0["L"] + Vector((0.3, 0.4, -0.2)))))
+        bpy.context.view_layer.update()
+        # élastique autour des deux cuisses, au-dessus des genoux
+        ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        verts = [ev.matrix_world @ v.co for v in ev.data.vertices]
+        fr_ = cs.get("band_at", 0.8)
+        cL = J("LeftUpperLeg").lerp(J("LeftLowerLeg"), fr_)
+        cR = J("RightUpperLeg").lerp(J("RightLowerLeg"), fr_)
+        axis = ((J("LeftLowerLeg") - J("LeftUpperLeg")).normalized() + (J("RightLowerLeg") - J("RightUpperLeg")).normalized())
+        # contour pris sur la peau des cuisses seulement (le mollet, plié contre
+        # l'arrière de la cuisse, n'entre pas dans la boucle)
+        segs_t = [(J(f"{n_}UpperLeg"), J(f"{n_}LowerLeg")) for _, n_ in names]
+        segs_s = [(J(f"{n_}LowerLeg"), J(f"{n_}Foot")) for _, n_ in names]
+
+        def seg_d(q, a_, b_):
+            d_ = b_ - a_
+            u_ = max(0.0, min(1.0, (q - a_).dot(d_) / d_.length_squared))
+            return (q - (a_ + d_ * u_)).length
+
+        def on_thigh(q):
+            # peau de la cuisse : plus proche d'un fémur que de tout tibia (le
+            # mollet, plié contre l'arrière de la cuisse, est écarté)
+            dt = min(seg_d(q, a_, b_) for a_, b_ in segs_t)
+            ds = min(seg_d(q, a_, b_) for a_, b_ in segs_s)
+            return dt < 0.2 and dt < ds
+        thigh_v = [q for q in verts if on_thigh(q)]
+        _band_loop(band_ob, [cL, cR], axis, thigh_v, cs.get("radius", 0.009))
+        if cs.get("debug") and f in cs.get("debug_frames", (start,)):
+            # élastique contre le reste du corps (mollets…) : distance au tube
+            ring = [band_ob.matrix_world @ v.co for v in band_ob.data.vertices]
+            dmin = 9.0
+            for _, n_ in names:
+                a_, b_ = J(f"{n_}LowerLeg"), J(f"{n_}Foot")
+                d_ = b_ - a_
+                for q in ring:
+                    u_ = max(0.0, min(1.0, (q - a_).dot(d_) / d_.length_squared))
+                    dmin = min(dmin, (q - (a_ + d_ * u_)).length)
+            print("CLAM", f, "élastique-axe du tibia", round(dmin * 100, 1), "cm")
+        bpy.context.view_layer.update()
+        if cs.get("debug") and f in cs.get("debug_frames", (start,)):
+            print("CLAM", f, round(p, 2), "genou haut", tuple(round(x, 3) for x in J("LeftLowerLeg")),
+                  "genou bas", tuple(round(x, 3) for x in J("RightLowerLeg")),
+                  "pieds", round((J("LeftFoot") - J("RightFoot")).length, 3), "sol", round(min(q.z for q in verts), 3))
+
+    # posé sur le tapis : point le plus bas du corps à z = 0 (pose de départ)
+    per_frame(start)
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    st["lift"] = -min((ev.matrix_world @ v.co).z for v in ev.data.vertices)
+    per_frame(start)
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    pts_ = [ev.matrix_world @ v.co for v in ev.data.vertices]
+    lo_ = Vector((min(q.x for q in pts_), min(q.y for q in pts_)))
+    hi_ = Vector((max(q.x for q in pts_), max(q.y for q in pts_)))
+    # tapis sous le corps (un peu plus grand)
+    mat_ob.location = ((lo_.x + hi_.x) / 2, (lo_.y + hi_.y) / 2, -0.01)
+    mat_ob.scale = ((hi_.x - lo_.x + 0.3) / 2.2, (hi_.y - lo_.y + 0.3) / 0.9, 1.0)
+    print("CLAM corps remonté de", round(st["lift"], 3))
+    return per_frame
+
+
 def arnold(ar, action, rig, skel):
     """Arnold press refait à partir du développé assis aux haltères du pack : en
     bas, mains devant le visage (ar["low"] = [x, y, z] du poignet gauche, en

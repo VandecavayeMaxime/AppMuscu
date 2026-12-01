@@ -310,6 +310,11 @@ if "clamshell" in fix:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import machine
     FRAME_HOOKS.append(machine.clamshell(fix["clamshell"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+if "fire_hydrant" in fix:
+    # fire hydrant à l'élastique (à quatre pattes) — voir machine.fire_hydrant
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.fire_hydrant(fix["fire_hydrant"], action, rig, sc.objects["DEF_Game_Skeleton"]))
 if "arnold" in fix:
     # Arnold press refait à partir du développé assis aux haltères — voir machine.arnold
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

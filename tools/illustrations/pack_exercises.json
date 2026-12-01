@@ -61,5 +61,6 @@
   "Ball_Pike": {"exercises": ["Ball Pike"], "action": "Push_Up", "angle": 90, "elev": 10, "fix": {"ball_pike": {"radius": 0.3, "pike": 80, "frames": 91, "ankle": [95, 115], "no_slip": true}}},
   "Band_Assisted_Pull_Ups": {"exercises": ["Band Assisted Pull Ups"], "action": "Military_Press", "fix": {"curl": 35, "hang_pull": {"both": true, "width": 0.35, "bar_z": 2.6, "bar_ahead": 0.18, "reach": 0.612, "drop": 0.17, "elbow": [0.3, 0.25, -0.6], "drive": {"bar_grip": [0, 0, 1], "hole": "fingers"}, "frames": 91, "head_pow": 0.6, "head_back": {"neck": 15, "head": 15}, "kneel": {"knee": 90, "hip": 10, "width": 0.1}, "elbow_back": 1.0, "band": {}}}},
   "Band_Pull_Apart": {"exercises": ["Band Pull Apart"], "action": "Military_Press", "angle": 20, "elev": 15, "fix": {"curl": 35, "band_pull": {"frames": 91, "straight": 170, "start": 5, "z": -0.04}}},
-  "Banded_Clamshell": {"exercises": ["Banded Clamshell"], "action": "Military_Press", "angle": 10, "elev": 35, "fix": {"curl": 20, "clamshell": {"frames": 91, "hip": 45, "knee": 90, "open": 40, "band_at": 0.62}}}
+  "Banded_Clamshell": {"exercises": ["Banded Clamshell"], "action": "Military_Press", "angle": 10, "elev": 35, "fix": {"curl": 20, "clamshell": {"frames": 91, "hip": 45, "knee": 90, "open": 40, "band_at": 0.62}}},
+  "Banded_Fire_Hydrant": {"exercises": ["Banded Fire Hydrant"], "action": "Push_Up", "angle": 180, "elev": 30, "fix": {"fire_hydrant": {"frames": 91, "lift": 70, "lift_sign": -1, "knee_pad": 0.13, "band_at": 0.75, "knee_x": 0.15}}}
 }

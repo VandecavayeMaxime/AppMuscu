@@ -74,6 +74,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Banded_Clamshell_anim.webp',
     animationAspectRatio: 1.778,
   ),
+  // Banded Fire Hydrant
+  'f2d7addf-7592-4b86-994a-877a31d8aded': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Banded_Fire_Hydrant.webp',
+    animationAsset: 'assets/exercises/3d/Banded_Fire_Hydrant_anim.webp',
+    animationAspectRatio: 1.0,
+  ),
   // Barbell Ab Rollout
   'ddd71953-ed83-4765-8e6f-e9990aa95ec9': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Barbell_Ab_Rollout.webp',

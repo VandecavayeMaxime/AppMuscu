@@ -3396,6 +3396,158 @@ def _band_loop(ob, centers, axis, verts, radius, clear=0.004):
     _tube(ob, ring + [ring[0]], radius)
 
 
+def _wrap_on_skin(ring, body_eval, radius, clear=0.003, step=0.01, passes=10):
+    """Élastique plaqué sur la peau : la boucle `ring` (points 3D, fermée) est
+    redécoupée tous les `step` m, puis chaque point qui entre dans le corps (ou
+    le frôle à moins de radius + clear) est repoussé hors de la peau, le long de
+    la normale de la surface la plus proche. Renvoie (boucle, enfoncement max
+    avant correction en m)."""
+    from mathutils.bvhtree import BVHTree
+    bvh = BVHTree.FromObject(body_eval, bpy.context.evaluated_depsgraph_get())
+    mw = body_eval.matrix_world
+    mwi = mw.inverted()
+    pts = []
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        n = max(1, int((b - a).length / step))
+        pts += [a.lerp(b, k / n) for k in range(n)]
+
+    def depth(q):
+        loc, nrm, _, d = bvh.find_nearest(mwi @ q)
+        if loc is None:
+            return 0.0, None, None
+        loc_w = mw @ loc
+        n_w = (mw.to_3x3().inverted().transposed() @ nrm).normalized()
+        inside = (q - loc_w).dot(n_w) < 0
+        dist = (q - loc_w).length
+        return (dist + radius if inside else radius - dist), loc_w, n_w
+    worst = max(depth(q)[0] for q in pts)
+    for _ in range(passes):
+        moved = False
+        for i, q in enumerate(pts):
+            d, loc_w, n_w = depth(q)
+            if loc_w is not None and d > -clear:
+                pts[i] = loc_w + n_w * (radius + clear)
+                moved = True
+        if not moved:
+            break
+        # lissage léger (pas de pointes) en gardant les points hors de la peau
+        pts = [(pts[i - 1] + pts[i] * 2 + pts[(i + 1) % len(pts)]) / 4 for i in range(len(pts))]
+    # dernières passes sans lissage : plus aucun point dans la peau
+    for _ in range(3):
+        for i, q in enumerate(pts):
+            d, loc_w, n_w = depth(q)
+            if loc_w is not None and d > -clear:
+                pts[i] = loc_w + n_w * (radius + clear)
+    return pts, worst
+
+
+def _band_depth(ring, body_eval, radius):
+    """Enfoncement max (m) d'un tube de rayon `radius` suivant `ring` dans le corps."""
+    from mathutils.bvhtree import BVHTree
+    bvh = BVHTree.FromObject(body_eval, bpy.context.evaluated_depsgraph_get())
+    mw = body_eval.matrix_world
+    mwi = mw.inverted()
+    worst = -9.0
+    _band_depth.where = None
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        n = max(1, int((b - a).length / 0.005))
+        for k in range(n):
+            q = a.lerp(b, k / n)
+            loc, nrm, _, _ = bvh.find_nearest(mwi @ q)
+            if loc is None:
+                continue
+            loc_w = mw @ loc
+            n_w = (mw.to_3x3().inverted().transposed() @ nrm).normalized()
+            dist = (q - loc_w).length
+            d = dist + radius if (q - loc_w).dot(n_w) < 0 else radius - dist
+            if d > worst:
+                worst = d
+                _band_depth.where = q.copy()
+    return worst
+
+
+def _band_two(ob, legs, verts_of, radius, clear=0.004, body_eval=None):
+    """Élastique en boucle autour de deux membres qui peuvent s'écarter : pour
+    chaque membre, section de peau dans le plan perpendiculaire au membre
+    (enveloppe convexe 2D, élargie de radius + clear), dont on garde le côté
+    extérieur (opposé à l'autre membre) ; deux brins droits relient les deux
+    côtés. legs = [(centre, axe), (centre, axe)]."""
+    def hull2(pts):
+        pts = sorted(set(pts))
+        def half(seq):
+            h = []
+            for pt in seq:
+                while len(h) >= 2 and ((h[-1][0] - h[-2][0]) * (pt[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (pt[0] - h[-2][0])) <= 0:
+                    h.pop()
+                h.append(pt)
+            return h
+        return half(pts)[:-1] + half(list(reversed(pts)))[:-1]
+    halves = []
+    for i, (c, ax) in enumerate(legs):
+        n = ax.normalized()
+        u = legs[1 - i][0] - c
+        u = (u - n * u.dot(n)).normalized()
+        v = n.cross(u)
+        pts = []
+        for q in verts_of[i]:
+            d = (q - c).dot(n)
+            if abs(d) < 0.02:
+                w = q - c - n * d
+                if w.length < 0.2:
+                    pts.append((round(w.dot(u), 4), round(w.dot(v), 4)))
+        if len(pts) < 6:
+            return
+        hull = hull2(pts)
+        # élargie : chaque point repoussé depuis le centre de la section
+        cx = sum(x for x, _ in hull) / len(hull)
+        cy = sum(y for _, y in hull) / len(hull)
+        ring = []
+        for x, y in hull:
+            dx, dy = x - cx, y - cy
+            ln = math.hypot(dx, dy) or 1.0
+            k = (ln + radius + clear) / ln
+            ring.append((cx + dx * k, cy + dy * k))
+        # côté extérieur : points d'abscisse u la plus faible, en partant du point
+        # le plus haut (+v) vers le plus bas (-v) par l'extérieur
+        top = max(range(len(ring)), key=lambda k_: ring[k_][1])
+        bot = min(range(len(ring)), key=lambda k_: ring[k_][1])
+        seq, k_ = [], top
+        # sens de parcours qui passe par le point le plus extérieur
+        out_k = min(range(len(ring)), key=lambda q_: ring[q_][0])
+        step = 1
+        k2 = top
+        found = False
+        for _ in range(len(ring)):
+            if k2 == out_k:
+                found = True
+            if k2 == bot:
+                break
+            k2 = (k2 + 1) % len(ring)
+        if not found:
+            step = -1
+        while True:
+            seq.append(ring[k_])
+            if k_ == bot:
+                break
+            k_ = (k_ + step) % len(ring)
+        halves.append([c + u * x + v * y for x, y in seq])
+    if len(halves) < 2:
+        return
+    a_, b_ = halves
+    # raccordement sans croisement : sens de b_ qui donne les brins les plus courts
+    l1 = (a_[-1] - b_[0]).length + (b_[-1] - a_[0]).length
+    l2 = (a_[-1] - b_[-1]).length + (b_[0] - a_[0]).length
+    if l2 < l1:
+        b_ = list(reversed(b_))
+    loop = a_ + b_
+    info = {}
+    if body_eval is not None:
+        loop, info["before"] = _wrap_on_skin(loop, body_eval, radius)
+        info["after"] = _band_depth(loop, body_eval, radius)
+    _tube(ob, loop + [loop[0]], radius)
+    return info
+
+
 def clamshell(cs, action, rig, skel):
     """Clamshell à l'élastique (absent du pack) : pose debout de `action` couchée
     sur le côté droit sur un tapis, hanches pliées de cs["hip"]°, genoux de
@@ -3556,6 +3708,174 @@ def clamshell(cs, action, rig, skel):
     mat_ob.location = ((lo_.x + hi_.x) / 2, (lo_.y + hi_.y) / 2, -0.01)
     mat_ob.scale = ((hi_.x - lo_.x + 0.3) / 2.2, (hi_.y - lo_.y + 0.3) / 0.9, 1.0)
     print("CLAM corps remonté de", round(st["lift"], 3))
+    return per_frame
+
+
+def fire_hydrant(fh, action, rig, skel):
+    """Fire hydrant à l'élastique (absent du pack) : position de pompe de `action`
+    figée, refaite à quatre pattes sur un tapis (bras presque tendus, mains sous
+    les épaules, buste horizontal, cuisses verticales, tibias et dessus des pieds
+    au sol). Le genou gauche se lève sur le côté (rotation de la jambe autour de
+    l'axe du corps à la hanche, genou plié) jusqu'à fh["lift"]°, hanches fixes ;
+    élastique en boucle autour des cuisses."""
+    sc = bpy.context.scene
+    f0 = fh.get("pose_frame", int(action.frame_range[0]))
+    if fh.get("frames"):
+        action.use_frame_range = True
+        action.frame_start, action.frame_end = 1, fh["frames"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    sc.frame_set(f0)
+    bpy.context.view_layer.update()
+    basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+    sk = skel.matrix_world
+    J = lambda b: sk @ skel.pose.bones[b].head
+    names = (("L", "Left"), ("R", "Right"))
+    gear = bpy.data.collections.get("Gym · " + action.name)
+    if gear:
+        gear.hide_render = True
+        for o in gear.all_objects:
+            o.hide_render = True
+            o.hide_viewport = True
+    S0 = (J("LeftUpperArm") + J("RightUpperArm")) / 2
+    H0 = (J("LeftUpperLeg") + J("RightUpperLeg")) / 2
+    hand_w = {s: rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix for s, _ in names}
+    elbow0 = {s: J(f"{n}LowerArm") for s, n in names}
+    thigh_len = sum((J(f"{n}LowerLeg") - J(f"{n}UpperLeg")).length for _, n in names) / 2
+    root = rig.pose.bones["root"]
+    root_w0 = rig.matrix_world @ root.matrix
+    for fc in _fcurves(action):
+        fc.mute = True
+    _mute_arm_fk(rig, action)
+    for s, _ in names:
+        rig.pose.bones[f"thigh_parent.{s}"]["IK_FK"] = 1.0
+    mw_ = rig.matrix_world
+    inv = mw_.inverted()
+    T = math.hypot(H0.y - S0.y, H0.z - S0.z)
+    th_rest = math.atan2(H0.z - S0.z, H0.y - S0.y)
+    floor_z = min(m.translation.z for m in hand_w.values()) - 0.03
+    hip_z = floor_z + thigh_len + fh.get("knee_pad", 0.06)
+    st = {"dz": 0.0}
+    body = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+               key=lambda o: len(o.data.vertices))
+    me_b = bpy.data.meshes.new("fh_band")
+    band_ob = bpy.data.objects.new("fh_band", me_b)
+    mat_b = bpy.data.materials.new("fh_band_mat")
+    mat_b.use_nodes = True
+    bsdf_b = next(n for n in mat_b.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+    bsdf_b.inputs["Base Color"].default_value = (*fh.get("color", (0.05, 0.22, 0.12)), 1)
+    bsdf_b.inputs["Roughness"].default_value = 0.6
+    me_b.materials.append(mat_b)
+    sc.collection.objects.link(band_ob)
+
+    def rot_bone(bn, joint_pt, axis, ang):
+        pb = rig.pose.bones[bn]
+        m_ = mw_ @ pb.matrix
+        pb.matrix = inv @ (Matrix.Translation(joint_pt) @ Matrix.Rotation(ang, 4, axis) @ Matrix.Translation(-joint_pt) @ m_)
+        bpy.context.view_layer.update()
+
+    def aim(bn, joint, tip, want):
+        """Tourne l'os `bn` autour de `joint` pour que joint -> tip pointe vers `want`."""
+        h, t_ = J(joint), J(tip)
+        cur = (t_ - h).normalized()
+        q = cur.rotation_difference(want.normalized())
+        pb = rig.pose.bones[bn]
+        m_ = mw_ @ pb.matrix
+        pb.matrix = inv @ (Matrix.Translation(h) @ q.to_matrix().to_4x4() @ Matrix.Translation(-h) @ m_)
+        bpy.context.view_layer.update()
+
+    def progress(f):
+        u = (f - start) / max(end - start, 1)
+        return math.sin(math.pi * u) ** 2
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        for pb in rig.pose.bones:
+            pb.matrix_basis = basis[pb.name]
+        bpy.context.view_layer.update()
+        p = progress(f)
+        S = S0 + Vector((0.0, 0.0, st["dz"]))
+        th = math.asin(max(-1.0, min(1.0, (hip_z - S.z) / T)))
+        M = Matrix.Translation(S) @ Matrix.Rotation(th - th_rest, 4, "X") @ Matrix.Translation(-S0)
+        root.matrix = inv @ (M @ root_w0)
+        bpy.context.view_layer.update()
+        hw = fh.get("knee_x", 0.11)
+        for s, n in names:
+            sx = 1 if s == "L" else -1
+            h = J(f"{n}UpperLeg")
+            # cuisse verticale (genou sous la hanche, à la largeur des hanches)
+            aim(f"thigh_fk.{s}", f"{n}UpperLeg", f"{n}LowerLeg", Vector((sx * hw - h.x, 0.0, -thigh_len)))
+            # tibia vers l'arrière, posé au sol ; dessus du pied au sol
+            k_ = J(f"{n}LowerLeg")
+            aim(f"shin_fk.{s}", f"{n}LowerLeg", f"{n}Foot", Vector((0.0, 1.0, fh.get("shin_tilt", 0.0))))
+            a_ = J(f"{n}Foot")
+            aim(f"foot_fk.{s}", f"{n}Foot", f"{n}Toes", Vector((0.0, 1.0, fh.get("foot_tilt", -0.2))))
+        # jambe gauche levée sur le côté : rotation autour de l'axe du corps (avant-
+        # arrière) passant par la hanche, genou plié (le tibia suit)
+        lift = math.radians(fh.get("lift", 70)) * p
+        rot_bone("thigh_fk.L", J("LeftUpperLeg"), "Y", lift * fh.get("lift_sign", 1))
+        # mains au sol, sous les épaules
+        for s, sx in (("L", 1), ("R", -1)):
+            rig.pose.bones[f"hand_ik.{s}"].matrix = inv @ hand_w[s]
+            rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(
+                inv @ (elbow0[s] + Vector((sx * 0.1, 0.3, 0.0))))
+        bpy.context.view_layer.update()
+        # élastique autour des cuisses, au-dessus des genoux
+        ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        verts = [ev.matrix_world @ v.co for v in ev.data.vertices]
+        segs_t = [(J(f"{n_}UpperLeg"), J(f"{n_}LowerLeg")) for _, n_ in names]
+        segs_s = [(J(f"{n_}LowerLeg"), J(f"{n_}Foot")) for _, n_ in names]
+
+        def seg_d(q, a_, b_):
+            d_ = b_ - a_
+            u_ = max(0.0, min(1.0, (q - a_).dot(d_) / d_.length_squared))
+            return (q - (a_ + d_ * u_)).length
+
+        def on_thigh(q):
+            dt = min(seg_d(q, a_, b_) for a_, b_ in segs_t)
+            ds = min(seg_d(q, a_, b_) for a_, b_ in segs_s)
+            return dt < 0.2 and dt < ds
+        fr_ = fh.get("band_at", 0.7)
+        legs_b, vsets = [], []
+        for k_, (_, n_) in enumerate(names):
+            a_, b_ = segs_t[k_]
+            legs_b.append((a_.lerp(b_, fr_), b_ - a_))
+            vsets.append([q for q in verts if on_thigh(q) and seg_d(q, a_, b_) <= min(seg_d(q, *segs_t[1 - k_]), 9.0)])
+        info = _band_two(band_ob, legs_b, vsets, fh.get("radius", 0.009), body_eval=ev)
+        if fh.get("debug") and info:
+            w_ = _band_depth.where
+            near_b = min(skel.pose.bones, key=lambda b: (w_ - (sk @ b.head)).length).name if w_ is not None else ""
+            print("HYDRANT", f, "élastique dans le corps avant", round(info["before"] * 100, 1), "cm, après", round(info["after"] * 100, 1), "cm", near_b,
+                  tuple(round(x, 3) for x in w_) if w_ is not None else "")
+        bpy.context.view_layer.update()
+        if fh.get("debug") and f in fh.get("debug_frames", (start,)):
+            print("HYDRANT", f, "cheville gauche", tuple(round(x, 3) for x in J("LeftFoot")), "cheville droite", tuple(round(x, 3) for x in J("RightFoot")))
+            print("HYDRANT", f, round(p, 2), "genou gauche", tuple(round(x, 3) for x in J("LeftLowerLeg")),
+                  "genou droit", tuple(round(x, 3) for x in J("RightLowerLeg")), "hanche z", round(J("LeftUpperLeg").z, 3),
+                  "sol", round(min(q.z for q in verts), 3), "coude",
+                  round(math.degrees((J("LeftUpperArm") - J("LeftLowerArm")).angle(J("LeftHand") - J("LeftLowerArm"))), 1))
+
+    # épaules remontées pour des bras presque tendus
+    def elbow_at(dz):
+        st["dz"] = dz
+        per_frame(start)
+        return sum(math.degrees((J(f"{n}UpperArm") - J(f"{n}LowerArm")).angle(J(f"{n}Hand") - J(f"{n}LowerArm")))
+                   for _, n in names) / 2
+    lo_, hi_ = 0.0, 0.2
+    for _ in range(14):
+        mid = (lo_ + hi_) / 2
+        if elbow_at(mid) < fh.get("straight", 170):
+            lo_ = mid
+        else:
+            hi_ = mid
+    st["dz"] = (lo_ + hi_) / 2
+    per_frame(start)
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    pts_ = [ev.matrix_world @ v.co for v in ev.data.vertices]
+    lo2 = Vector((min(q.x for q in pts_), min(q.y for q in pts_)))
+    hi2 = Vector((max(q.x for q in pts_), max(q.y for q in pts_)))
+    mat_ob = _box("fh_mat", ((lo2.x + hi2.x) / 2, (lo2.y + hi2.y) / 2, floor_z - 0.01),
+                  (hi2.x - lo2.x + 0.5, hi2.y - lo2.y + 0.3, 0.02), "Gym · Rubber")
+    print("HYDRANT épaules remontées de", round(st["dz"], 3), "sol à", round(floor_z, 3), "corps le plus bas", round(min(q.z for q in pts_), 3))
     return per_frame
 
 

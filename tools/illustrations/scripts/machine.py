@@ -3879,6 +3879,209 @@ def fire_hydrant(fh, action, rig, skel):
     return per_frame
 
 
+def glute_bridge(gb, action, rig, skel):
+    """Pont fessier au sol (absent du pack) : pose du hip thrust (`action`) figée,
+    allongée sur un tapis. Épaules fixes au sol, buste rigide qui pivote autour
+    des épaules ; pieds à plat, fixes (jambes en mode cible) ; les hanches
+    montent jusqu'à l'alignement épaules-hanches-genoux (tibias verticaux), puis
+    redescendent sans toucher le sol (gb["low"] = part de la hauteur gardée en
+    bas). Tête posée (cou fléchi pour compenser), bras au sol le long du corps.
+    Élastique au-dessus des genoux, plaqué sur la peau."""
+    sc = bpy.context.scene
+    f0 = gb.get("pose_frame", int(action.frame_range[0]))
+    if gb.get("frames"):
+        action.use_frame_range = True
+        action.frame_start, action.frame_end = 1, gb["frames"]
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    sc.frame_set(f0)
+    bpy.context.view_layer.update()
+    basis = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+    sk = skel.matrix_world
+    J = lambda b: sk @ skel.pose.bones[b].head
+    names = (("L", "Left"), ("R", "Right"))
+    gear = bpy.data.collections.get("Gym · " + action.name)
+    if gear:
+        gear.hide_render = True
+        for o in gear.all_objects:
+            o.hide_render = True
+            o.hide_viewport = True
+    S0 = (J("LeftUpperArm") + J("RightUpperArm")) / 2
+    H0 = (J("LeftUpperLeg") + J("RightUpperLeg")) / 2
+    T = (H0 - S0).length
+    thigh = sum((J(f"{n}LowerLeg") - J(f"{n}UpperLeg")).length for _, n in names) / 2
+    shin = sum((J(f"{n}Foot") - J(f"{n}LowerLeg")).length for _, n in names) / 2
+    foot_w0 = {s: rig.matrix_world @ rig.pose.bones[f"foot_fk.{s}"].matrix for s, _ in names}
+    hand_x = {s: J(f"{n}Hand").x for s, n in names}
+    root = rig.pose.bones["root"]
+    root_w0 = rig.matrix_world @ root.matrix
+    for fc in _fcurves(action):
+        fc.mute = True
+    _mute_arm_fk(rig, action)
+    for s, _ in names:
+        rig.pose.bones[f"thigh_parent.{s}"]["IK_FK"] = 0.0
+        rig.pose.bones[f"thigh_parent.{s}"]["pole_vector"] = True
+        for mch in (f"MCH-foot_ik.parent.{s}", f"MCH-thigh_ik_target.parent.{s}"):
+            if mch in rig.pose.bones:
+                for c in rig.pose.bones[mch].constraints:
+                    c.mute = True
+    mw_ = rig.matrix_world
+    inv = mw_.inverted()
+    body = max((o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == skel),
+               key=lambda o: len(o.data.vertices))
+    st = {"sz": gb.get("shoulder_z", 0.1), "hz_low": gb.get("hip_z_low", 0.11)}
+    ank_z = gb.get("ankle_z", 0.1)
+    knee_z = ank_z + shin
+    # en haut : épaules, hanches et genoux alignés
+    def top_angle():
+        return math.asin(max(-1.0, min(1.0, (knee_z - st["sz"]) / (T + thigh))))
+    me_b = bpy.data.meshes.new("gb_band")
+    band_ob = bpy.data.objects.new("gb_band", me_b)
+    mat_b = bpy.data.materials.new("gb_band_mat")
+    mat_b.use_nodes = True
+    bsdf_b = next(n for n in mat_b.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+    bsdf_b.inputs["Base Color"].default_value = (*gb.get("color", (0.05, 0.22, 0.12)), 1)
+    bsdf_b.inputs["Roughness"].default_value = 0.6
+    me_b.materials.append(mat_b)
+    sc.collection.objects.link(band_ob)
+
+    def aim(bn, joint, tip, want):
+        h, t_ = J(joint), J(tip)
+        q = (t_ - h).normalized().rotation_difference(want.normalized())
+        pb = rig.pose.bones[bn]
+        m_ = mw_ @ pb.matrix
+        pb.matrix = inv @ (Matrix.Translation(h) @ q.to_matrix().to_4x4() @ Matrix.Translation(-h) @ m_)
+        bpy.context.view_layer.update()
+
+    def progress(f):
+        u = (f - start) / max(end - start, 1)
+        s_ = math.sin(math.pi * u) ** 2
+        return s_ * (2 - s_)                       # temps d'arrêt en haut
+
+    def geometry():
+        th1 = top_angle()
+        th0 = math.asin(max(-1.0, min(1.0, (st["hz_low"] - st["sz"]) / T)))
+        # pieds : sous les genoux de la position haute
+        Sw = Vector((0.0, S0.y, st["sz"]))
+        knee_top = Sw + Vector((0.0, -math.cos(th1), math.sin(th1))) * (T + thigh)
+        return th0, th1, Sw, knee_top
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        for pb in rig.pose.bones:
+            pb.matrix_basis = basis[pb.name]
+        bpy.context.view_layer.update()
+        p = progress(f)
+        th0, th1, Sw, knee_top = geometry()
+        lo = gb.get("low", 0.12)
+        th = th0 + (th1 - th0) * (lo + (1 - lo) * p)
+        want = Vector((0.0, -math.cos(th), math.sin(th)))
+        q = (H0 - S0).normalized().rotation_difference(want)
+        M = Matrix.Translation(Sw) @ q.to_matrix().to_4x4() @ Matrix.Translation(-S0)
+        root.matrix = inv @ (M @ root_w0)
+        bpy.context.view_layer.update()
+        # tête posée au sol : cou orienté vers l'arrière, à plat
+        aim("neck", "Neck", "Head", Vector((0.0, 1.0, gb.get("neck_up", 0.25))))
+        # pieds à plat, fixes ; genoux vers le haut
+        for s, n in names:
+            sx = 1 if s == "L" else -1
+            fw = foot_w0[s]
+            rot = fw.to_3x3()                      # pieds à plat (comme au hip thrust)
+            pos = Vector((sx * gb.get("foot_x", abs(fw.translation.x)), knee_top.y + gb.get("foot_y", 0.0), ank_z))
+            rig.pose.bones[f"foot_ik.{s}"].matrix = inv @ (Matrix.Translation(pos) @ rot.to_4x4())
+            rig.pose.bones[f"thigh_ik_target.{s}"].matrix = Matrix.Translation(
+                inv @ (Vector((sx * gb.get("knee_x", 0.15), knee_top.y, knee_z + 0.6))))
+        bpy.context.view_layer.update()
+        # pieds à plat : pied pivoté autour de la cheville (axe gauche-droite) jusqu'à
+        # ce que les orteils soient au niveau voulu (gb["toe_drop"] sous la cheville)
+        for s, n in names:
+            pb = rig.pose.bones[f"foot_ik.{s}"]
+            for _ in range(3):
+                a_, t_ = J(f"{n}Foot"), J(f"{n}Toes")
+                d_ = t_ - a_
+                cur = math.atan2(d_.z, -d_.y)
+                want_a = math.atan2(-gb.get("toe_drop", 0.07), math.hypot(d_.y, d_.z))
+                m_ = mw_ @ pb.matrix
+                piv = m_.translation
+                pb.matrix = inv @ (Matrix.Translation(piv) @ Matrix.Rotation(cur - want_a, 4, "X") @ Matrix.Translation(-piv) @ m_)
+                bpy.context.view_layer.update()
+        # bras au sol le long du corps, paumes vers le bas, doigts vers les pieds
+        hy = (J("LeftUpperLeg").y + J("RightUpperLeg").y) / 2 + gb.get("hand_y", 0.1)
+        for s, sx in (("L", 1), ("R", -1)):
+            hb = rig.pose.bones[f"hand_ik.{s}"]
+            hb.matrix = inv @ Matrix.Translation(Vector((sx * gb.get("hand_x", 0.3), hy, gb.get("hand_z", 0.03))))
+            rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(
+                inv @ Vector((sx * 0.6, hy + 0.2, 0.0)))
+        for _ in range(2):
+            bpy.context.view_layer.update()
+            for s, sx in (("L", 1), ("R", -1)):
+                hb = rig.pose.bones[f"hand_ik.{s}"]
+                a, b = _hand_axes(skel, s)
+                A = Vector((sx, 0.0, 0.0))                 # index -> annulaire vers l'extérieur
+                B = Vector((0.0, -1.0, 0.0))               # doigts vers les pieds
+                cur = Matrix((a, b, a.cross(b))).transposed()
+                new = Matrix((A, B, A.cross(B))).transposed()
+                mw = mw_ @ hb.matrix
+                rot = (new @ cur.transposed()) @ mw.to_3x3()
+                hb.matrix = inv @ (Matrix.Translation(mw.translation) @ rot.to_4x4())
+        bpy.context.view_layer.update()
+        # élastique au-dessus des genoux
+        ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        verts = [ev.matrix_world @ v.co for v in ev.data.vertices]
+        segs_t = [(J(f"{n_}UpperLeg"), J(f"{n_}LowerLeg")) for _, n_ in names]
+        segs_s = [(J(f"{n_}LowerLeg"), J(f"{n_}Foot")) for _, n_ in names]
+
+        def seg_d(q_, a_, b_):
+            d_ = b_ - a_
+            u_ = max(0.0, min(1.0, (q_ - a_).dot(d_) / d_.length_squared))
+            return (q_ - (a_ + d_ * u_)).length
+        fr_ = gb.get("band_at", 0.8)
+        legs_b, vsets = [], []
+        for k_ in range(2):
+            a_, b_ = segs_t[k_]
+            legs_b.append((a_.lerp(b_, fr_), b_ - a_))
+            vsets.append([q_ for q_ in verts if seg_d(q_, a_, b_) < 0.2
+                          and seg_d(q_, a_, b_) < min(seg_d(q_, *segs_s[0]), seg_d(q_, *segs_s[1]))
+                          and seg_d(q_, a_, b_) <= seg_d(q_, *segs_t[1 - k_])])
+        info = _band_two(band_ob, legs_b, vsets, gb.get("radius", 0.009), body_eval=ev)
+        bpy.context.view_layer.update()
+        if gb.get("debug") and f in gb.get("debug_frames", (start,)) and info and _band_depth.where is not None:
+            w_ = _band_depth.where
+            for k_, (c_, ax_) in enumerate(legs_b):
+                n_ = ax_.normalized()
+                u_ = legs_b[1 - k_][0] - c_
+                u_ = (u_ - n_ * u_.dot(n_)).normalized()
+                v_ = n_.cross(u_)
+                d_ = w_ - c_
+                print("PONT", f, "pire point / cuisse", k_, "axe", round(d_.dot(n_) * 100, 1), "vers l'autre", round(d_.dot(u_) * 100, 1),
+                      "côté", round(d_.dot(v_) * 100, 1), "cm")
+        if gb.get("debug") and f in gb.get("debug_frames", (start,)):
+            k_ang = math.degrees((J("LeftUpperLeg") - J("LeftLowerLeg")).angle(J("LeftFoot") - J("LeftLowerLeg")))
+            ev2 = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            fz = [ev2.matrix_world @ v.co for v in ev2.data.vertices]
+            print("PONT", f, "pieds : plus bas", round(min(q_.z for q_ in fz if q_.y < J("LeftFoot").y + 0.05), 3),
+                  "orteils z", round(J("LeftToes").z, 3))
+            print("PONT", f, round(p, 2), "buste", round(math.degrees(th), 1), "hanches z", round(H0.z, 3),
+                  "hanche", tuple(round(x, 3) for x in J("Hips")), "genou", round(k_ang, 1), "°", "sol", round(min(q_.z for q_ in verts), 3),
+                  "élastique dans le corps", round(info.get("after", 0) * 100, 1) if info else "", "cm",
+                  min(skel.pose.bones, key=lambda b_: (_band_depth.where - (sk @ b_.head)).length).name if info and _band_depth.where is not None else "",
+                  "cheville", tuple(round(x, 3) for x in J("LeftFoot")))
+
+    # hauteur des épaules : le haut du dos touche le tapis (z = 0) en bas
+    for _ in range(2):
+        per_frame(start)
+        ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        st["sz"] -= min((ev.matrix_world @ v.co).z for v in ev.data.vertices)
+    per_frame(start)
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    pts_ = [ev.matrix_world @ v.co for v in ev.data.vertices]
+    lo2 = Vector((min(q_.x for q_ in pts_), min(q_.y for q_ in pts_)))
+    hi2 = Vector((max(q_.x for q_ in pts_), max(q_.y for q_ in pts_)))
+    _box("gb_mat", ((lo2.x + hi2.x) / 2, (lo2.y + hi2.y) / 2, -0.01),
+         (hi2.x - lo2.x + 0.4, hi2.y - lo2.y + 0.3, 0.02), "Gym · Rubber")
+    print("PONT épaules à", round(st["sz"], 3))
+    return per_frame
+
+
 def arnold(ar, action, rig, skel):
     """Arnold press refait à partir du développé assis aux haltères du pack : en
     bas, mains devant le visage (ar["low"] = [x, y, z] du poignet gauche, en

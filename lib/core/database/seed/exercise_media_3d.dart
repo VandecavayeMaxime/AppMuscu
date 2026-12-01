@@ -80,6 +80,12 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
     animationAsset: 'assets/exercises/3d/Banded_Fire_Hydrant_anim.webp',
     animationAspectRatio: 1.0,
   ),
+  // Banded Glute Bridge
+  '0535ecbb-802e-4116-b633-5d8e6f63b8f0': ExerciseMedia(
+    imageAsset: 'assets/exercises/3d/Banded_Glute_Bridge.webp',
+    animationAsset: 'assets/exercises/3d/Banded_Glute_Bridge_anim.webp',
+    animationAspectRatio: 1.778,
+  ),
   // Barbell Ab Rollout
   'ddd71953-ed83-4765-8e6f-e9990aa95ec9': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Barbell_Ab_Rollout.webp',

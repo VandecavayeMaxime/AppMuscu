@@ -315,6 +315,11 @@ if "fire_hydrant" in fix:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import machine
     FRAME_HOOKS.append(machine.fire_hydrant(fix["fire_hydrant"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+if "glute_bridge" in fix:
+    # pont fessier au sol (pose du hip thrust allongée) — voir machine.glute_bridge
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import machine
+    FRAME_HOOKS.append(machine.glute_bridge(fix["glute_bridge"], action, rig, sc.objects["DEF_Game_Skeleton"]))
 if "arnold" in fix:
     # Arnold press refait à partir du développé assis aux haltères — voir machine.arnold
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

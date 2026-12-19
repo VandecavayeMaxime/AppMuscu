@@ -1,4 +1,5 @@
 import 'package:app_muscu/features/stats/presentation/line_chart.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,17 +42,19 @@ void main() {
     'une fois autorisé : les 4 mesures, une courbe, et on peut changer de '
     'mesure et de période (D36)',
     (tester) async {
+      // Dates récentes : l'écran n'affiche que les derniers mois.
+      final now = clock.now();
       healthDataOf(tester).permission = true;
       healthDataOf(tester).summaries = [
         (
-          date: DateTime(2026, 9, 1),
+          date: DateTime(now.year, now.month, now.day - 2),
           steps: 8000,
           distanceMeters: 6200.0,
           activeCalories: 310.0,
           sleepMinutes: 420,
         ),
         (
-          date: DateTime(2026, 9, 2),
+          date: DateTime(now.year, now.month, now.day - 1),
           steps: 10500,
           distanceMeters: 8100.0,
           activeCalories: 380.0,

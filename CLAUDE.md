@@ -46,4 +46,4 @@ L'app publiée (`com.maxime.balt`) vient du Play Store, signée par Google : une
 
 ## Façon de travailler
 
-Pour chaque jalon : écrire le code et les tests, vérifier (format, analyze, tests), compiler, copier l'APK, installer tout de suite, recueillir l'avis de l'utilisateur, ajuster, mettre à jour SPEC et ARCHITECTURE, puis **commit seulement quand l'utilisateur est d'accord** (messages en français, avec la ligne Co-Authored-By). Il n'y a pas de dépôt distant.
+Pour chaque jalon : écrire le code et les tests, vérifier (format, analyze, tests), compiler, copier l'APK, installer tout de suite, recueillir l'avis de l'utilisateur, ajuster, mettre à jour SPEC et ARCHITECTURE, puis **commit seulement quand l'utilisateur est d'accord** (messages en français, avec la ligne Co-Authored-By). Dépôt distant : `origin` (GitHub, **public**) ; pousser seulement quand l'utilisateur le demande.

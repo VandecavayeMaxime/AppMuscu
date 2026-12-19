@@ -2078,24 +2078,63 @@ def _box(name, center, size, material):
 
 
 def _tube(ob, pts, radius, segs=10):
-    """Remplace la géométrie de `ob` par un tube passant par les points `pts`
-    (élastique) : un cylindre par segment et une sphère à chaque jonction."""
-    import bmesh
-    bm = bmesh.new()
-    for a, b in zip(pts, pts[1:]):
+    """Remplace la géométrie de `ob` par un tube continu passant par `pts`
+    (élastique, corde) ; boucle fermée si le dernier point est le premier.
+    Maillage écrit d'un coup : les opérations bmesh par segment prenaient 30 s
+    par image sur un élastique finement découpé."""
+    pts = [Vector(q) for q in pts]
+    path = [pts[0]]
+    for q in pts[1:]:
+        if (q - path[-1]).length > 1e-5:
+            path.append(q)
+    closed = len(path) > 3 and (path[0] - path[-1]).length < 1e-4
+    if closed:
+        path.pop()
+    n = len(path)
+    if n < 2:
+        ob.data.clear_geometry()
+        return
+    tang = []
+    for i in range(n):
+        a = path[(i - 1) % n] if closed or i > 0 else path[i]
+        b = path[(i + 1) % n] if closed or i < n - 1 else path[i]
         d = b - a
-        if d.length < 1e-6:
-            continue
-        geom = bmesh.ops.create_cone(bm, cap_ends=False, segments=segs, radius1=radius, radius2=radius, depth=d.length)
-        rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
-        bmesh.ops.transform(bm, matrix=Matrix.Translation((a + b) / 2) @ rot, verts=geom["verts"])
-    for q in pts:
-        geom = bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=6, radius=radius)
-        bmesh.ops.translate(bm, vec=q, verts=geom["verts"])
-    bm.to_mesh(ob.data); bm.free()
-    for p_ in ob.data.polygons:
-        p_.use_smooth = True
-    ob.data.update()
+        if d.length < 1e-9:
+            d = path[(i + 1) % n] - path[i]
+        tang.append(d.normalized())
+    # repère transporté le long du tracé (pas de torsion d'un anneau à l'autre)
+    u = tang[0].orthogonal().normalized()
+    frames = [u]
+    for i in range(1, n):
+        u = tang[i - 1].rotation_difference(tang[i]) @ u
+        u = (u - tang[i] * u.dot(tang[i])).normalized()
+        frames.append(u)
+    twist = 0.0
+    if closed:
+        # torsion restante au raccord, répartie sur toute la boucle
+        e = tang[-1].rotation_difference(tang[0]) @ frames[-1]
+        twist = math.atan2(e.cross(frames[0]).dot(tang[0]), e.dot(frames[0]))
+    verts, faces = [], []
+    for i in range(n):
+        t, u = tang[i], frames[i]
+        v = t.cross(u)
+        # aux angles, anneau élargi dans le plan du coude (section constante)
+        for k in range(segs):
+            a = 2 * math.pi * k / segs + twist * i / n
+            verts.append(path[i] + (u * math.cos(a) + v * math.sin(a)) * radius)
+    for i in range(n if closed else n - 1):
+        j = (i + 1) % n
+        for k in range(segs):
+            l = (k + 1) % segs
+            faces.append((i * segs + k, i * segs + l, j * segs + l, j * segs + k))
+    if not closed:
+        faces.append(tuple(range(segs - 1, -1, -1)))
+        faces.append(tuple((n - 1) * segs + k for k in range(segs)))
+    me = ob.data
+    me.clear_geometry()
+    me.from_pydata(verts, [], faces)
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    me.update()
 
 
 def _pullup_bar(bx, by, bz, half, post_x, radius=0.016):
@@ -3396,7 +3435,7 @@ def _band_loop(ob, centers, axis, verts, radius, clear=0.004):
     _tube(ob, ring + [ring[0]], radius)
 
 
-def _wrap_on_skin(ring, body_eval, radius, clear=0.003, step=0.01, passes=10):
+def _wrap_on_skin(ring, body_eval, radius, clear=0.003, step=0.01, passes=10, skip=()):
     """Élastique plaqué sur la peau : la boucle `ring` (points 3D, fermée) est
     redécoupée tous les `step` m, puis chaque point qui entre dans le corps (ou
     le frôle à moins de radius + clear) est repoussé hors de la peau, le long de
@@ -3412,6 +3451,9 @@ def _wrap_on_skin(ring, body_eval, radius, clear=0.003, step=0.01, passes=10):
         pts += [a.lerp(b, k / n) for k in range(n)]
 
     def depth(q):
+        # points tenus dans un poing (skip = [(centre, rayon)]) : laissés tels quels
+        if any((q - c_).length < r_ for c_, r_ in skip):
+            return -1.0, None, None
         loc, nrm, _, d = bvh.find_nearest(mwi @ q)
         if loc is None:
             return 0.0, None, None
@@ -3441,7 +3483,7 @@ def _wrap_on_skin(ring, body_eval, radius, clear=0.003, step=0.01, passes=10):
     return pts, worst
 
 
-def _band_depth(ring, body_eval, radius):
+def _band_depth(ring, body_eval, radius, skip=()):
     """Enfoncement max (m) d'un tube de rayon `radius` suivant `ring` dans le corps."""
     from mathutils.bvhtree import BVHTree
     bvh = BVHTree.FromObject(body_eval, bpy.context.evaluated_depsgraph_get())
@@ -3453,6 +3495,8 @@ def _band_depth(ring, body_eval, radius):
         n = max(1, int((b - a).length / 0.005))
         for k in range(n):
             q = a.lerp(b, k / n)
+            if any((q - c_).length < r_ for c_, r_ in skip):
+                continue
             loc, nrm, _, _ = bvh.find_nearest(mwi @ q)
             if loc is None:
                 continue

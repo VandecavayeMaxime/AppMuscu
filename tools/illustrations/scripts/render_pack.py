@@ -270,78 +270,23 @@ if cfg.get("displace"):
     dsp.vertex_group = vg.name
 # --- machine du pack de matériel à la place de la machine simplifiée (machine.py) — après le
 # volume musculaire et la subdivision : le corps est calé tel qu'il sera rendu
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import machine
+import moves
+skel = sc.objects["DEF_Game_Skeleton"]
 if cfg.get("machine"):
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.setup(cfg, action, rig, sc.objects["DEF_Game_Skeleton"]))
-if fix.get("press_arms"):
-    # développé au-dessus de la tête refait : barre sur un trajet vertical, avant-bras
-    # verticaux (coudes sous les poignets) — voir machine.press_arms
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.press_arms(fix["press_arms"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "hang_pull" in fix:
-    # traction (archer) construite à partir d'une pose debout figée — voir machine.hang_pull
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.hang_pull(fix["hang_pull"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "back_ext" in fix:
-    # extension lombaire au banc à 45° — voir machine.back_ext
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.back_ext(fix["back_ext"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "back_lever" in fix:
-    # back lever (corps gainé qui pivote autour des mains) — voir machine.back_lever
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.back_lever(fix["back_lever"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "ball_pike" in fix:
-    # pike au swiss ball (pose de pompe figée, ballon construit) — voir machine.ball_pike
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.ball_pike(fix["ball_pike"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "band_pull" in fix:
-    # écarté à l'élastique (pose debout figée, élastique construit) — voir machine.band_pull
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.band_pull(fix["band_pull"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "clamshell" in fix:
-    # clamshell à l'élastique (couché sur le côté) — voir machine.clamshell
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.clamshell(fix["clamshell"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "fire_hydrant" in fix:
-    # fire hydrant à l'élastique (à quatre pattes) — voir machine.fire_hydrant
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.fire_hydrant(fix["fire_hydrant"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "glute_bridge" in fix:
-    # pont fessier au sol (pose du hip thrust allongée) — voir machine.glute_bridge
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.glute_bridge(fix["glute_bridge"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "arnold" in fix:
-    # Arnold press refait à partir du développé assis aux haltères — voir machine.arnold
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.arnold(fix["arnold"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "archer_push" in fix:
-    # pompe archer construite à partir d'une pose de pompe figée — voir machine.archer_push
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.archer_push(fix["archer_push"], action, rig, sc.objects["DEF_Game_Skeleton"]))
-if "prop_grip" in fix:
-    # barre de remplacement (swap_prop) au creux des poings — voir machine.prop_grip
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.prop_grip(fix["prop_grip"], action, rig, sc.objects["DEF_Game_Skeleton"],
-                                         bpy.data.objects[f"{action.name} · swap"]))
-if "vertical_bar" in fix:
-    # soulevé de terre refait : la barre monte à la verticale (hanches et buste
-    # reculés, pieds fixes) — voir machine.vertical_bar
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import machine
-    FRAME_HOOKS.append(machine.vertical_bar(fix["vertical_bar"], action, rig, sc.objects["DEF_Game_Skeleton"]))
+    FRAME_HOOKS.append(machine.setup(cfg, action, rig, skel))
+# mouvements construits ou corrigés : la clé de "fix" est le nom de la fonction, dans
+# moves.py (nouveaux, sur la base commune movekit) ou machine.py
+for name, opts in fix.items():
+    if name == "prop_grip":
+        # barre de remplacement (swap_prop) au creux des poings
+        FRAME_HOOKS.append(machine.prop_grip(opts, action, rig, skel, bpy.data.objects[f"{action.name} · swap"]))
+    elif name in moves.MOVES:
+        FRAME_HOOKS.append(moves.MOVES[name](opts, action, rig, skel))
+    elif name in ("press_arms", "hang_pull", "back_ext", "back_lever", "ball_pike", "band_pull", "clamshell",
+                  "fire_hydrant", "glute_bridge", "arnold", "archer_push", "vertical_bar"):
+        FRAME_HOOKS.append(getattr(machine, name)(opts, action, rig, skel))
 
 if cfg.get("check_motion"):
     # continuité du mouvement : plus grande rotation / déplacement des mains et des
@@ -656,11 +601,50 @@ sc.render.film_transparent = True
 sc.render.resolution_percentage = 100
 sc.eevee.taa_render_samples = cfg.get("samples", 64)  # lissage des contours (moins = plus rapide)
 sc.view_settings.view_transform = cfg.get("view", "AgX")
-if cfg.get("frames"):
-    for f in frames:
+def shoot(f):
+    sc.render.filepath = cfg["out"].replace("#", f"{f:03d}")
+    bpy.ops.render.render(write_still=True)
+video = bool(cfg.get("frames")) and not cfg.get("sheet") and cfg.get("qa_run") != "only"
+if cfg.get("qa_run"):
+    # contrôle automatique sur toutes les images de la vidéo (voir qa.py), rendues au
+    # passage : chaque pose n'est calculée qu'une fois
+    import qa
+    qa.run(sc, body, skel, frames if video else list(range(start, end, cfg.get("qa_step", 2))), goto, cam,
+           cfg.get("qa"), after=shoot if video else None)
+    if cfg["qa_run"] == "only":
+        sys.exit(0)
+if cfg.get("sheet"):
+    # planche de contrôle : plusieurs vues × plusieurs images en un seul lancement ;
+    # sheet = [["final"] ou [angle, élévation], …] ; images : début, quart, milieu
+    import itertools
+    suns = [o for o in sc.objects if o.type == "LIGHT" and not o.hide_render]
+    base_cam = (cam.location.copy(), cam.rotation_euler.copy(), sc.render.resolution_x, sc.render.resolution_y)
+    sun_z = [o.rotation_euler.z for o in suns]
+    sheet_frames = cfg.get("sheet_frames") or [start, start + (end - start) // 4, (start + end) // 2]
+    for (vi, v), f in itertools.product(enumerate(cfg["sheet"]), sheet_frames):
+        if v == ["final"]:
+            cam.location, cam.rotation_euler = base_cam[0], base_cam[1]
+            sc.render.resolution_x, sc.render.resolution_y = base_cam[2:]
+            az_ = cam_azimuth
+        else:
+            a_, e_ = (math.radians(x) for x in v)
+            vw = Vector((math.sin(a_) * math.cos(e_), -math.cos(a_) * math.cos(e_), math.sin(e_)))
+            cam.rotation_euler = (-vw).to_track_quat("-Z", "Y").to_euler()
+            sc.render.resolution_x = sc.render.resolution_y = base_cam[2]
+            bpy.context.view_layer.update()
+            cam.location = cam.camera_fit_coords(bpy.context.evaluated_depsgraph_get(), flat)[0] + vw * 0.15
+            az_ = v[0]
+        for o, z0 in zip(suns, sun_z):
+            o.rotation_euler.z = z0 + math.radians(az_ - cam_azimuth)
         goto(f)
-        sc.render.filepath = cfg["out"].replace("#", f"{f:03d}")
+        sc.render.filepath = cfg["out"].replace("#", f"{vi}_{f:03d}")
         bpy.ops.render.render(write_still=True)
+    print("SAVED sheet")
+elif cfg.get("frames"):
+    if not cfg.get("qa_run"):
+        for f in frames:
+            goto(f)
+            shoot(f)
     print("SAVED", len(frames), "frames")
 else:
     sc.render.filepath = cfg["out"]

@@ -63,5 +63,6 @@
   "Band_Pull_Apart": {"exercises": ["Band Pull Apart"], "action": "Military_Press", "angle": 20, "elev": 15, "fix": {"curl": 35, "band_pull": {"frames": 91, "straight": 170, "start": 5, "z": -0.04}}},
   "Banded_Clamshell": {"exercises": ["Banded Clamshell"], "action": "Military_Press", "angle": 10, "elev": 35, "fix": {"curl": 20, "clamshell": {"frames": 91, "hip": 45, "knee": 90, "open": 40, "band_at": 0.62}}},
   "Banded_Fire_Hydrant": {"exercises": ["Banded Fire Hydrant"], "action": "Push_Up", "angle": 180, "elev": 30, "fix": {"fire_hydrant": {"frames": 91, "lift": 70, "lift_sign": -1, "knee_pad": 0.13, "band_at": 0.75, "knee_x": 0.15}}},
-  "Banded_Glute_Bridge": {"exercises": ["Banded Glute Bridge"], "action": "Hip_Thrust", "angle": 60, "elev": 20, "fix": {"glute_bridge": {"frames": 91, "hand_y": -0.06, "hand_x": 0.27, "band_at": 0.65, "knee_x": 0.2, "foot_x": 0.18, "foot_y": -0.12, "toe_drop": 0.05, "ankle_z": 0.105}}}
+  "Banded_Glute_Bridge": {"exercises": ["Banded Glute Bridge"], "action": "Hip_Thrust", "angle": 60, "elev": 20, "fix": {"glute_bridge": {"frames": 91, "hand_y": -0.06, "hand_x": 0.27, "band_at": 0.65, "knee_x": 0.2, "foot_x": 0.18, "foot_y": -0.12, "toe_drop": 0.05, "ankle_z": 0.105}}},
+  "Banded_Good_Morning": {"exercises": ["Banded Good Morning"], "qa": {"still": {"Hand": 8}, "still_floor": {"Foot": 1}}, "action": "Military_Press", "angle": 70, "elev": 10, "fix": {"curl": 35, "good_morning": {"frames": 91, "bend": 70}}}
 }

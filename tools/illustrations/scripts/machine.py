@@ -74,11 +74,13 @@ def setup(cfg, action, rig, skel):
     for prop in mcfg.get("props", []):
         _add_prop(sc, prop)
 
-    drive = mcfg["drive"]
+    per_frame = _setup_mode(sc, mcfg, col, arm, action, rig, skel)
     if mcfg.get("hand_grips"):
-        inner = _setup_mode(sc, mcfg, col, arm, action, rig, skel)
-        return _with_hand_grips(sc, mcfg, action, rig, skel, inner)
-    return _setup_mode(sc, mcfg, col, arm, action, rig, skel)
+        per_frame = _with_hand_grips(sc, mcfg, action, rig, skel, per_frame)
+    # pièces de la machine masquées, une fois la machine installée
+    for name in mcfg.get("hide_parts", []):
+        sc.objects[name].hide_render = True
+    return per_frame
 
 
 def _with_hand_grips(sc, mcfg, action, rig, skel, inner):
@@ -507,7 +509,10 @@ def _feet_shift(sc, mcfg, rig, skel, action, start, end):
         pos[f], rot[f], knee[f] = {}, {}, {}
         for s, name in (("L", "Left"), ("R", "Right")):
             pb = rig.pose.bones[f"foot_fk.{s}"]
-            m = rig.matrix_world @ pb.matrix
+            # contrôles FK et IK orientés différemment au repos : écart corrigé, sinon
+            # le pied se replie contre le tibia
+            m = (rig.matrix_world @ pb.matrix @ pb.bone.matrix_local.inverted()
+                 @ rig.data.bones[f"foot_ik.{s}"].matrix_local)
             pos[f][s], rot[f][s] = m.translation.copy(), m.to_quaternion()
             knee[f][s] = skel.matrix_world @ skel.pose.bones[f"{name}LowerLeg"].head
     for s in ("L", "R"):
@@ -1511,6 +1516,8 @@ def _follow_body(sc, mcfg, action, rig, skel, rail_w, slide, start, end):
         gx, gy, gz = hands["grip"]
         grip0 = {"L": Vector((gx, gy, gz)), "R": Vector((-gx, gy, gz))}
 
+    held = {}
+
     def per_frame(f):
         f = min(max(int(f), start), end)
         d = d_at[f]               # position du bassin le long du rail (m, positif en descendant)
@@ -1531,6 +1538,18 @@ def _follow_body(sc, mcfg, action, rig, skel, rail_w, slide, start, end):
             rig.pose.bones[f"thigh_ik_target.{side}"].matrix = Matrix.Translation(inv @ knee)
             if hands:
                 grip = grip0[side] + rail_w * d   # la poignée suit le chariot
+                if "axis" in hands:
+                    # vraie poignée : poing refermé autour de son axe, orientation gardée
+                    mir = Vector((sx, 1, 1))
+                    rig.pose.bones[f"upper_arm_parent.{side}"]["pole_vector"] = True
+                    g_ = _grip_hands(sc, rig, skel, {"bar_grip": tuple(Vector(hands["fingers"]) * mir), "hole": "fingers",
+                                                     "bar_down": "knuckles" not in hands,
+                                                     "knuckles": hands.get("knuckles")},
+                                     ((side, sx),), {side: grip}, hand_rot[start], {}, {side: Vector(hands["axis"]) * mir},
+                                     hands.get("elbow", (0.2, -0.3, -0.4)),
+                                     fixed={side: held[side]} if side in held else None)
+                    held.setdefault(side, g_[side])
+                    continue
                 hb = rig.pose.bones[f"hand_ik.{side}"]
                 # orientation : celle de l'animation d'origine (scène), ramenée dans le squelette
                 hrot = hand_rot[f][side].to_matrix().to_4x4()
@@ -2326,7 +2345,23 @@ def hang_pull(hp, action, rig, skel):
         sh = Vector((sx * (w + rad * math.cos(a)), s0[straight].y, bz + rad * math.sin(a)))
         return sh - s0[straight]
 
+    remap = {"table": None}
+
     def progress(f):
+        """Avancée du corps. Une fois la table connue (voir plus bas), c'est l'angle
+        du coude qui avance régulièrement, pas la hauteur du corps : bras presque
+        tendu, 1 cm de montée plie le coude de 15°, d'où une saccade au départ."""
+        side, p = progress0(f)
+        tb = remap["table"]
+        if not tb:
+            return side, p
+        want = tb[0][1] + (tb[-1][1] - tb[0][1]) * p
+        for (pa, aa), (pb, ab) in zip(tb, tb[1:]):
+            if ab <= want:
+                return side, pa + (pb - pa) * (aa - want) / max(aa - ab, 1e-9)
+        return side, tb[-1][0]
+
+    def progress0(f):
         u = (f - start) / max(end - start, 1)
         if both:
             # traction classique : une répétition, les deux bras ensemble
@@ -2527,6 +2562,24 @@ def hang_pull(hp, action, rig, skel):
     # pôles des coudes calculés pour toutes les images, puis lissés dans le temps
     # (la vidéo boucle : lissage circulaire) — sinon le coude tremble là où le
     # bras est presque tendu (petit cercle, direction instable)
+    if hp.get("even_elbow"):
+        # hp["even_elbow"] = angle du coude (°) au départ : relevé de l'angle du coude
+        # qui tire selon l'avancée, du bras presque tendu jusqu'en haut
+        rows = []
+        for f in range(start, start + (end - start) // (2 if both else 4) + 1):
+            _, sd, p_, _ = pose(f)
+            n_ = "Left" if sd == "L" else "Right"
+            a_, b_, c_ = (sk @ skel.pose.bones[n_ + k_].head for k_ in ("UpperArm", "LowerArm", "Hand"))
+            rows.append((p_, math.degrees((a_ - b_).angle(c_ - b_))))
+        a0 = min(hp["even_elbow"], max(a for _, a in rows) - 0.5)
+        tb = []
+        for (pa, aa), (pb, ab) in zip(rows, rows[1:]):
+            if not tb and ab <= a0 <= aa:
+                tb.append((pa + (pb - pa) * (aa - a0) / max(aa - ab, 1e-9), a0))
+            if tb and ab < tb[-1][1]:
+                tb.append((pb, ab))
+        remap["table"] = tb
+        print("TRACTION coude", [(round(a, 3), round(b)) for a, b in tb[:3]], "…", tuple(round(x, 2) for x in tb[-1]))
     raw = {f: pose(f)[0] for f in range(start, end + 1)}
     fs = list(range(start, end))              # la dernière image = la première
     win = hp.get("elbow_smooth", 4)
@@ -2625,7 +2678,11 @@ def back_ext(be, action, rig, skel):
         for o in gear.all_objects:
             o.hide_render = True
             o.hide_viewport = True
-    foot_w0 = {s: rig.matrix_world @ rig.pose.bones[f"foot_fk.{s}"].matrix for s, _ in names}
+    # les contrôles de pied FK et IK n'ont pas la même orientation au repos : sans cette
+    # correction, le pied se replie le long du tibia
+    foot_w0 = {s: rig.matrix_world @ rig.pose.bones[f"foot_fk.{s}"].matrix
+               @ rig.data.bones[f"foot_fk.{s}"].matrix_local.inverted() @ rig.data.bones[f"foot_ik.{s}"].matrix_local
+               for s, _ in names}
     knee0 = {s: J(f"{n}LowerLeg") for s, n in names}
     ankle0 = {s: J(f"{n}Foot") for s, n in names}
     root = rig.pose.bones["root"]
@@ -2673,16 +2730,18 @@ def back_ext(be, action, rig, skel):
     parts = []
     for name, c, size, mat in (
             ("bext_pad", (0.0, tfy - 0.06, thigh_z), (0.5, 0.12, 0.22), "Gym · Upholstery"),
-            ("bext_plate", (0.0, foot_y - 0.02, -0.025), (0.46, 0.34, 0.05), "Gym · Rubber"),
+            ("bext_plate", (0.0, foot_y - 0.05, -0.025), (0.46, 0.36, 0.05), "Gym · Rubber"),
             ("bext_roller", (0.0, ank_y + 0.11, ank_z + 0.02), (0.42, 0.09, 0.09), "Gym · Upholstery"),
-            ("bext_beam", (0.0, tfy - 0.2, thigh_z / 2), (0.07, 0.07, thigh_z + 0.1), "Gym · Graphite frame")):
+            # la poutre s'arrête derrière le coussin : plus haut, le buste la traverse en bas
+            ("bext_beam", (0.0, tfy - 0.155, (thigh_z - 0.07) / 2), (0.07, 0.07, thigh_z + 0.03), "Gym · Graphite frame")):
         o = _box(name, c, size, mat)
         o.matrix_world = ML @ o.matrix_world
         parts.append(o)
     bpy.context.view_layer.update()
     # pieds du banc jusqu'au sol, sous le coussin et sous le plateau
-    for o in (parts[0], parts[1]):
-        q = o.matrix_world.translation
+    # (le pied avant part plus bas sur la poutre : la place du buste et des bras)
+    for o, q in ((parts[0], ML @ Vector((0.0, tfy - 0.155, thigh_z - be.get("leg_below", 0.3)))),
+                 (parts[1], parts[1].matrix_world.translation)):
         _box(o.name + "_leg", (0.0, q.y, q.z / 2), (0.07, 0.07, q.z), "Gym · Graphite frame")
     sc.frame_set(f0)
 
@@ -2834,12 +2893,25 @@ def back_lever(bl, action, rig, skel):
                 return math.radians(ta + (tb - ta) * v), ka + (kb - ka) * v
         return math.radians(keys[-1][1]), keys[-1][2]
 
+    def arm_beta(theta):
+        """Angle des bras (rad) : suit la rotation du corps puis s'arrête derrière le
+        dos. Arrêt progressif (bl["arm_soft"] rad) : net, il donnait une saccade à
+        tout le corps à mi-chemin de la montée et du retour."""
+        top = math.pi + al
+        x = -theta * top / math.pi * bl.get("arm_lead", 1.0)
+        w = bl.get("arm_soft", 0.6)
+        if x <= top - w:
+            return x
+        if x >= top + w:
+            return top
+        return x - (x - top + w) ** 2 / (4 * w)
+
     def arm_dir(theta):
         """Direction épaule -> main dans la pose debout (bras au-dessus de la tête au
         départ, derrière le dos à la fin) : angle beta depuis la verticale, vers l'avant."""
         # bl["arm_lead"] > 1 : les bras passent derrière le dos plus tôt dans la
         # rotation (le corps s'écarte de la barre quand les jambes groupées passent)
-        beta = min(math.pi + al, -theta * (math.pi + al) / math.pi * bl.get("arm_lead", 1.0))
+        beta = arm_beta(theta)
         return Vector((0.0, -math.sin(beta), math.cos(beta)))
 
     def pose(f, extra=0.0, thk=None):
@@ -2855,7 +2927,7 @@ def back_lever(bl, action, rig, skel):
         # épaules haussées (omoplates vers les mains) quand la barre passe au ras des
         # fessiers (bras le long du corps) : le buste s'écarte de la barre, les bras
         # gardent leur longueur
-        beta = math.degrees(min(math.pi + al, -th * (math.pi + al) / math.pi * bl.get("arm_lead", 1.0)))
+        beta = math.degrees(arm_beta(th))
         w_ = bl.get("shrug_width", 60)
         shrug = bl.get("shrug", 0.0) * max(0.0, math.cos(math.radians(beta - 180) / w_ * 90)) if abs(beta - 180) < w_ else 0.0
         shrug += extra
@@ -3690,13 +3762,30 @@ def clamshell(cs, action, rig, skel):
         R3 = M.to_3x3()
         # bras du dessous (droit) le long du sol au-dessus de la tête ; main du
         # dessus (gauche) sur la hanche
-        hr = M @ (s0["R"] + Vector((0.0, -0.06, cs.get("arm_up", 0.55))))
+        hr = M @ (s0["R"] + Vector((cs.get("arm_side", 0.0), -0.06, cs.get("arm_up", 0.55))))
+        hr.z = cs.get("hand_floor", 0.045)      # poignet juste au-dessus du tapis, main posée
         rig.pose.bones["hand_ik.R"].matrix = inv @ (Matrix.Translation(hr) @ (lie @ hand_rot["R"]).to_3x3().to_4x4())
-        rig.pose.bones["upper_arm_ik_target.R"].matrix = Matrix.Translation(inv @ (M @ (s0["R"] + Vector((-0.1, 0.3, 0.3)))))
-        hl = M @ (hip0["L"] + Vector((0.07, -0.02, 0.06)))
+        rig.pose.bones["upper_arm_ik_target.R"].matrix = Matrix.Translation(inv @ (M @ (s0["R"] + Vector(cs.get("arm_pole", (-0.1, 0.3, 0.3))))))
+        hl = M @ (hip0["L"] + Vector(cs.get("hand_at", (0.07, -0.02, 0.06))))
         rig.pose.bones["hand_ik.L"].matrix = inv @ (Matrix.Translation(hl) @ (lie @ hand_rot["L"]).to_3x3().to_4x4())
         rig.pose.bones["upper_arm_ik_target.L"].matrix = Matrix.Translation(inv @ (M @ (s0["L"] + Vector((0.3, 0.4, -0.2)))))
         bpy.context.view_layer.update()
+        # mains à plat : celle du dessus sur la hanche (doigts vers l'avant et le bas,
+        # paume contre la peau), celle du dessous sur le tapis (dans le prolongement
+        # du bras, paume vers le sol)
+        for s, b_, a_ in (("L", cs.get("hand_dir", (-0.15, -0.75, -0.6)), (0.0, 0.6, -0.8)),
+                          ("R", (0.0, 0.0, 1.0), (0.0, 1.0, 0.0))):
+            B = (R3 @ Vector(b_)).normalized()
+            A = R3 @ Vector(a_)
+            A = (A - B * A.dot(B)).normalized()
+            hb = rig.pose.bones[f"hand_ik.{s}"]
+            for _ in range(2):
+                a, b = _hand_axes(skel, s)
+                cur = Matrix((a, b, a.cross(b))).transposed()
+                new = Matrix((A, B, A.cross(B))).transposed()
+                m_ = mw_ @ hb.matrix
+                hb.matrix = inv @ Matrix.Translation(m_.translation) @ (new @ cur.transposed() @ m_.to_3x3()).to_4x4()
+                bpy.context.view_layer.update()
         # élastique autour des deux cuisses, au-dessus des genoux
         ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
         verts = [ev.matrix_world @ v.co for v in ev.data.vertices]
@@ -4049,7 +4138,10 @@ def glute_bridge(gb, action, rig, skel):
                 pb.matrix = inv @ (Matrix.Translation(piv) @ Matrix.Rotation(cur - want_a, 4, "X") @ Matrix.Translation(-piv) @ m_)
                 bpy.context.view_layer.update()
         # bras au sol le long du corps, paumes vers le bas, doigts vers les pieds
-        hy = (J("LeftUpperLeg").y + J("RightUpperLeg").y) / 2 + gb.get("hand_y", 0.1)
+        # mains immobiles : posées une fois pour toutes à hauteur des hanches en bas
+        if "hy" not in st or f == start:
+            st["hy"] = (J("LeftUpperLeg").y + J("RightUpperLeg").y) / 2 + gb.get("hand_y", 0.1)
+        hy = st["hy"]
         for s, sx in (("L", 1), ("R", -1)):
             hb = rig.pose.bones[f"hand_ik.{s}"]
             hb.matrix = inv @ Matrix.Translation(Vector((sx * gb.get("hand_x", 0.3), hy, gb.get("hand_z", 0.03))))
@@ -4514,7 +4606,7 @@ def _add_prop(sc, prop):
     # (noms comparés sans le suffixe « .001 » ajouté si le fichier a déjà un objet du même nom)
     own = set(arm.children_recursive) | {o for o in col.all_objects if o.name.split(".")[0] in prop.get("with", [])}
     for o in col.all_objects:
-        if o.type == "MESH" and o not in own:
+        if o and o.type == "MESH" and o not in own:
             o.hide_render = o.hide_viewport = True
     meshes = [o for o in col.all_objects if o.type == "MESH" and o in own]
     # géométrie évaluée (les coussins ont des modificateurs Geometry Nodes : leur
@@ -4842,7 +4934,8 @@ def _cable_mode(sc, mcfg, col, arm, action, rig, skel):
             for _ in range(drive.get("smooth", 3)):
                 raw = {f: (raw[fs[max(i - 1, 0)]] + 2 * raw[f] + raw[fs[min(i + 1, len(fs) - 1)]]) / 4
                        for i, f in enumerate(fs)}
-            hinge_ang[s] = raw
+            # drive.range : part de la course gardée (mains arrêtées avant les cuisses)
+            hinge_ang[s] = {f: v * drive.get("range", 1.0) for f, v in raw.items()}
         gear = [o for o in bpy.data.collections["Gym · " + action.name].all_objects if "Station" not in o.name]
     if flip:
         _mute_arm_fk(rig, action)
@@ -4929,6 +5022,22 @@ def _cable_mode(sc, mcfg, col, arm, action, rig, skel):
         if flip:
             fixed = {s: hand_rot[f][s] @ half for s in ("L", "R")}
             grips = {s: _centre(o) for s, o in grips_o.items()}
+            if drive.get("soft_reach"):
+                # drive.soft_reach = [portée, fondu] (m) : poignées hors de portée ramenées
+                # vers les épaules, progressivement — sinon les bras se verrouillent à
+                # 180° et les coudes cassent d'un coup au début de la traction
+                far, w = drive["soft_reach"]
+                back = Vector()
+                for s, g in grips.items():
+                    v = g - skel.matrix_world @ skel.pose.bones[("Left" if s == "L" else "Right") + "UpperArm"].head
+                    near = far - w * math.log(1 + math.exp((far - v.length) / w))
+                    back += v.normalized() * (near - v.length) / len(grips)
+                back.x = 0.0
+                for o in gear:
+                    o.matrix_world = Matrix.Translation(back) @ o.matrix_world
+                bpy.context.view_layer.update()
+                grips = {s: _centre(o) for s, o in grips_o.items()}
+                bar = bar_point()
             gdrive = {"bar_grip": True, "bar_depth": drive.get("bar_depth", 0.03)}
             elbow = drive.get("elbow", (0.25, 0.35, -0.2))
             _grip_hands(sc, rig, skel, gdrive, (("L", 1), ("R", -1)), grips, None, {}, None, elbow, fixed=fixed)
@@ -4955,7 +5064,8 @@ def _cable_mode(sc, mcfg, col, arm, action, rig, skel):
         m = ctrl.matrix.copy()
         m.translation = inv_arm @ (bar + hook_off)
         ctrl.matrix = m
-        if handle.type == "EMPTY":
+        if handle.type == "EMPTY" or drive.get("tip_on_handle"):
+            # (drive.tip_on_handle : même raccord pour une poignée du pack, crochet masqué)
             # poignée en V : le bout du câble (il entre dans le crochet par le côté)
             # posé exactement sur l'anneau de la poignée
             delta = Vector()

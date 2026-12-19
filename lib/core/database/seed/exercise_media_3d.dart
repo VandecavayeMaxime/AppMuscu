@@ -72,7 +72,7 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   '423707f1-ed08-41c2-b869-6a652ae570f7': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Banded_Clamshell.webp',
     animationAsset: 'assets/exercises/3d/Banded_Clamshell_anim.webp',
-    animationAspectRatio: 1.778,
+    animationAspectRatio: 1.466,
   ),
   // Banded Fire Hydrant
   'f2d7addf-7592-4b86-994a-877a31d8aded': ExerciseMedia(
@@ -240,7 +240,7 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   'c56d936d-481b-4456-a96d-605c7eed13d7': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/Lying_Leg_Raise.webp',
     animationAsset: 'assets/exercises/3d/Lying_Leg_Raise_anim.webp',
-    animationAspectRatio: 1.436,
+    animationAspectRatio: 1.356,
   ),
   // Lying Tricep Extension
   '88886693-9386-4322-af65-694e77784898': ExerciseMedia(
@@ -404,6 +404,6 @@ const Map<String, ExerciseMedia> builtIn3dExerciseMedia = {
   '3e66e1df-03df-49c7-ad1c-574ad80e7591': ExerciseMedia(
     imageAsset: 'assets/exercises/3d/V_Bar_Tricep_Pushdown.webp',
     animationAsset: 'assets/exercises/3d/V_Bar_Tricep_Pushdown_anim.webp',
-    animationAspectRatio: 1.049,
+    animationAspectRatio: 1.039,
   ),
 };

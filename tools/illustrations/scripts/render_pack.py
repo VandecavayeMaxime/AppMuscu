@@ -118,6 +118,28 @@ if fix.get("curl"):
                         kp.co.y = kp.handle_left.y = kp.handle_right.y = q[i]
                     fcs[i].update()
             pb.rotation_quaternion = q
+# "smooth" : lisse dans le temps toutes les rotations du pack (demi-fenêtre en images) :
+#   certaines animations d'origine saccadent ; la vidéo boucle, le lissage aussi
+if fix.get("smooth"):
+    _a0, _a1 = int(action.frame_range[0]), int(action.frame_range[1])
+    _n, _w = _a1 - _a0, fix["smooth"]
+    _ws = [1 - abs(k) / (_w + 1) for k in range(-_w, _w + 1)]
+    _only = fix.get("smooth_bones")
+    for fc in action_fcurves(action):
+        if not fc.data_path.startswith("pose.bones[") or '["' in fc.data_path.split("]", 1)[1]:
+            continue
+        if _only and not any(b in fc.data_path for b in _only):
+            continue
+        _v = [fc.evaluate(_a0 + i) for i in range(_n)]
+        _new = [sum(w * _v[(i + k) % _n] for k, w in zip(range(-_w, _w + 1), _ws)) / sum(_ws) for i in range(_n)]
+        _new.append(_new[0])
+        while len(fc.keyframe_points) > _n + 1:
+            fc.keyframe_points.remove(fc.keyframe_points[-1], fast=True)
+        if len(fc.keyframe_points) < _n + 1:
+            fc.keyframe_points.add(_n + 1 - len(fc.keyframe_points))
+        for i, kp in enumerate(fc.keyframe_points):
+            kp.co = (_a0 + i, _new[i]); kp.interpolation = "LINEAR"
+        fc.update()
 # "shoulder" : [x, z] degrés ajoutés à la rotation des épaules (moignon) : avancer
 #   (x > 0) et abaisser (z < 0) les épaules pour que les mains atteignent des poignées
 #   basses ; symétrique à droite (z de signe opposé)

@@ -6,8 +6,10 @@ Les mouvements plus anciens, déjà validés, restent dans machine.py.
 """
 import math
 
+import bpy
 from mathutils import Matrix, Vector
 
+import machine
 from movekit import SIDES, Kit
 
 MOVES = {}
@@ -99,3 +101,78 @@ def good_morning(o, action, rig, skel):
                         elbow=sh + R @ Vector((sx * o.get("elbow_out", 1.0), o.get("elbow_back", 0.0), -0.8)))
 
     return k.run(pose)
+
+
+@move
+def arms(o, action, rig, skel):
+    """Bras d'une animation du pack retouchés sans la refaire : la main suit son
+    trajet d'origine, décalé ; le coude garde sa direction, décalée elle aussi.
+    o : {"L": {...}, "R": {...}} avec "hand": [dehors, arrière, haut] (m), "elbow":
+    même repère (pôle du coude), "yaw": rotation (°) de la main autour de la verticale, "pitch" : bascule avant/arrière (°),
+    "flat": [dehors, arrière, haut] : main posée à plat sur le sol, doigts dans cette
+    direction, paume en bas ; "flat_z" : hauteur du poignet (m),
+    "prop": objet tenu (« · Left dumbbell »…), qui suit la main."""
+    sc = bpy.context.scene
+    start, end = int(action.frame_range[0]), int(action.frame_range[1])
+    inv = rig.matrix_world.inverted()
+    track, props = {}, {}
+    for s in o:
+        name = o[s].get("prop")
+        if name:
+            ob = sc.objects[f"{action.name} · {name}"]
+            # objet et pièces qui lui sont rattachées
+            props[s] = [x for x in sc.objects if x == ob or x.name.startswith(ob.name + " ")]
+    for f in range(start, end + 1):
+        sc.frame_set(f)
+        bpy.context.view_layer.update()
+        track[f] = {}
+        for s in o:
+            n = "Left" if s == "L" else "Right"
+            a, e, w = (skel.matrix_world @ skel.pose.bones[n + b].head for b in ("UpperArm", "LowerArm", "Hand"))
+            line = (w - a).normalized()
+            bend = (e - a) - line * (e - a).dot(line)
+            track[f][s] = (rig.matrix_world @ rig.pose.bones[f"hand_fk.{s}"].matrix, e + bend.normalized() * 0.4,
+                           {x.name: x.matrix_world.copy() for x in props.get(s, [])})
+    for s in o:
+        for fc in machine._fcurves(action):
+            if any(f'"{b}.{s}"' in fc.data_path for b in ("upper_arm_parent", "upper_arm_fk", "forearm_fk", "hand_fk")):
+                fc.mute = True
+        par = rig.pose.bones[f"upper_arm_parent.{s}"]
+        par["IK_FK"], par["pole_vector"] = 0.0, True
+        for mch in (f"MCH-hand_ik.parent.{s}", f"MCH-upper_arm_ik_target.parent.{s}"):
+            if mch in rig.pose.bones:
+                for c in rig.pose.bones[mch].constraints:
+                    c.mute = True
+        for x in props.get(s, []):
+            x.animation_data_clear()
+
+    def per_frame(f):
+        f = min(max(int(f), start), end)
+        for s, cfg in o.items():
+            sx = Vector((1 if s == "L" else -1, 1, 1))
+            m, pole, objs = track[f][s]
+            p = m.translation
+            R = (Matrix.Translation(p + Vector(cfg.get("hand", (0, 0, 0))) * sx)
+                 @ Matrix.Rotation(math.radians(cfg.get("yaw", 0)) * sx.x, 4, "Z")
+                 @ Matrix.Rotation(math.radians(cfg.get("pitch", 0)), 4, "X") @ Matrix.Translation(-p))
+            hb = rig.pose.bones[f"hand_ik.{s}"]
+            hb.matrix = inv @ R @ m
+            if cfg.get("flat"):
+                B = (Vector(cfg["flat"]) * sx).normalized()
+                A = B.cross(Vector((0, 0, 1))) * -sx.x          # jointures index → annulaire, paume en bas
+                A = (A - B * A.dot(B)).normalized()
+                for _ in range(3):
+                    bpy.context.view_layer.update()
+                    a, b = machine._hand_axes(skel, s)
+                    cur = Matrix((a, b, a.cross(b))).transposed()
+                    new = Matrix((A, B, A.cross(B))).transposed()
+                    q = rig.matrix_world @ hb.matrix
+                    t = q.translation.copy()
+                    t.z = cfg.get("flat_z", 0.03)
+                    hb.matrix = inv @ Matrix.Translation(t) @ (new @ cur.transposed() @ q.to_3x3()).to_4x4()
+            rig.pose.bones[f"upper_arm_ik_target.{s}"].matrix = Matrix.Translation(
+                inv @ (pole + Vector(cfg.get("elbow", (0, 0, 0))) * sx))
+            for x in props.get(s, []):
+                x.matrix_world = R @ objs[x.name]
+        bpy.context.view_layer.update()
+    return per_frame

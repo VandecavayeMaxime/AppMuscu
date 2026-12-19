@@ -10,7 +10,10 @@ Chaque contrôle correspond à un défaut déjà relevé sur une vidéo :
   à-coup    un coude ou un genou se plie / se verrouille d'un coup
   pli       un coude ou un genou se retourne (plie de l'autre côté)
   poignet   main cassée par rapport à l'avant-bras
+  cheville  pied replié contre le tibia (ou tendu au-delà du possible)
+  paume     main retournée : avant-bras tordu plus loin qu'une articulation ne le permet
   appui     un pied ou une main posé au sol glisse
+  main      une main s'enfonce dans le reste du corps
   cadre     le corps ou le matériel sort de l'image
   tremble   accélération qui change de sens d'une image à l'autre
   saccade   pic d'accélération isolé
@@ -132,6 +135,7 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
     floor_low = (9.0, None, None)
     out_frame = (0.0, None)
     tracked = [b for b in TRACKED if b in bones]
+    part_of, worst_hand = None, {}
 
     def nearest_bone(q):
         def d(b):
@@ -146,6 +150,13 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
         deps = bpy.context.evaluated_depsgraph_get()
         skin = mesh_points(body, deps)
         joints[f] = {b: (sk @ bones[b].head).copy() for b in tracked}
+        for n_, _ in SIDES:
+            t = n_ + "Toes"
+            if t in bones:
+                joints[f][t] = (sk @ bones[t].head).copy()
+            k1, k2 = n_ + "Index1", n_ + "Ring1"
+            if k1 in bones and k2 in bones:
+                joints[f][n_ + "Knuckles"] = ((sk @ bones[k2].head) - (sk @ bones[k1].head)).normalized()
         joints[f].update({b + "~": (sk @ bones[b].tail).copy() for b in tracked if b.endswith("Hand")})
         # --- sol
         k = int(skin[:, 2].argmin())
@@ -193,6 +204,31 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
                 scan(pts[((pts > lo) & (pts < hi)).all(1)], body_bvh)
                 if best[1] is not None and best[0] > worst_prop.get(o.name, (0.0,))[0]:
                     worst_prop[o.name] = (best[0], f, nearest_bone(best[1]))
+        # --- main dans le corps (sommets de la main sous la peau du reste du corps)
+        if "main" not in ignore and f in frames[:: max(1, len(frames) // 12)]:
+            if part_of is None:
+                names = {g.index: g.name for g in body.vertex_groups}
+                side_of = {i: n[0] for i, n in names.items() if n.startswith(("Left", "Right")) and any(h in n for h in HAND)}
+                arm = {i for i, n in names.items() if "LowerArm" in n or any(h in n for h in HAND)}
+                vs = body.evaluated_get(deps).data.vertices
+                part_of = [max(v.groups, key=lambda g: g.weight).group if len(v.groups) else -1 for v in vs]
+                hand_v = {x: [i for i, g in enumerate(part_of) if side_of.get(g) == x][::4] for x in "LR"}
+                rest = [tuple(p.vertices) for p in body.evaluated_get(deps).data.polygons
+                        if not any(part_of[i] in arm for i in p.vertices)]
+            others = BVHTree.FromPolygons(skin.tolist(), rest)
+            for x, fr in (("L", "gauche"), ("R", "droite")):
+                ds = []
+                for i in hand_v[x]:
+                    q = Vector(skin[i].tolist())
+                    loc, nrm, _, d = others.find_nearest(q, 0.1)
+                    if loc is not None and (q - loc).dot(nrm) < 0:
+                        ds.append(d)
+                # médiane des points enfoncés, et au moins un cinquième de la main : un
+                # doigt qui frôle la peau n'est pas un défaut
+                if len(ds) > 0.2 * len(hand_v[x]):
+                    d = sorted(ds)[len(ds) // 2]
+                    if d > worst_hand.get(fr, (0,))[0]:
+                        worst_hand[fr] = (d, f)
         # --- cadre
         if cam is not None:
             m = np.array(cam.calc_matrix_camera(deps, x=sc.render.resolution_x, y=sc.render.resolution_y)
@@ -218,6 +254,10 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
         info.setdefault("objets", {})[name] = round(d * 100, 1)
         if d * 100 > tol:
             add("objet", f"« {name} » entre de {d * 100:.1f} cm dans : {part_name(b)}", round(d * 100, 1), f)
+    for fr, (d, f) in worst_hand.items():
+        info[f"main {fr} dans le corps"] = round(d * 100, 1)
+        if d > 0.02:
+            add("main", f"main {fr} enfoncée de {d * 100:.1f} cm dans le corps", round(d * 100, 1), f)
     # --- sol
     info["sol"] = round(floor_low[0] * 100, 1)
     if opts.get("floor", True) and floor_low[0] < -0.02:
@@ -301,6 +341,32 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
         on_floor = min(c.get(side + "Hand", 1.0) for c in contacts.values()) < 0.03
         if max(wr) > 60 and not on_floor:
             add("poignet", f"poignet {fr} plié de {max(wr):.0f}°", round(max(wr)), frames[wr.index(max(wr))])
+        # --- cheville : angle tibia / pied (90° debout, environ 150° sur la pointe)
+        if side + "Toes" in joints[frames[0]]:
+            an = [math.degrees((joints[f][side + "LowerLeg"] - joints[f][side + "Foot"]).angle(
+                joints[f][side + "Toes"] - joints[f][side + "Foot"])) for f in frames]
+            info[f"cheville {fr}"] = [round(min(an)), round(max(an))]
+            for v in (min(an), max(an)):
+                if not 70 <= v <= 178:
+                    add("cheville", f"cheville {fr} à {v:.0f}°", round(v), frames[an.index(v)])
+        # --- paume : torsion de l'avant-bras, entre l'axe du coude et les jointures
+        if side + "Knuckles" in joints[frames[0]]:
+            tw = []
+            for f in frames:
+                A, B, C = (joints[f][side + k] for k in ("UpperArm", "LowerArm", "Hand"))
+                ax = (C - B).normalized()
+                hinge = (B - A).cross(C - B)
+                if hinge.length < 0.25 * (B - A).length * (C - B).length:
+                    continue                                   # bras presque tendu : axe du coude mal défini
+                k = joints[f][side + "Knuckles"]
+                u, v = hinge - ax * hinge.dot(ax), k - ax * k.dot(ax)
+                a = math.degrees(math.atan2(ax.dot(u.cross(v)), u.dot(v)))
+                tw.append((a if side == "Left" else (180 - a) % 360 - (360 if (180 - a) % 360 > 180 else 0), f))
+            for v, f in (min(tw), max(tw)) if tw else ():
+                if not -30 <= v <= 185 and v > -170:
+                    add("paume", f"main {fr} retournée ({v:.0f}°)", round(v), f)
+            if tw:
+                info[f"torsion {fr}"] = [round(min(tw)[0]), round(max(tw)[0])]
         # --- appuis qui glissent
         for b in ("Foot", "Hand"):
             k = side + b

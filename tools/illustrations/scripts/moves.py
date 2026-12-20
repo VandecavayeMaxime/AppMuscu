@@ -176,3 +176,9 @@ def arms(o, action, rig, skel):
                 x.matrix_world = R @ objs[x.name]
         bpy.context.view_layer.update()
     return per_frame
+
+
+# mouvements avec charge (lifts.py), utilisables de la même façon
+import lifts  # noqa: E402
+
+MOVES.update(lifts.LIFTS)

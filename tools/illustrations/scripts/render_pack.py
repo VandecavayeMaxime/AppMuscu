@@ -76,6 +76,11 @@ if fix.get("swap_prop"):
     new.location = (0, 0, 0); new.rotation_mode = "QUATERNION"; new.rotation_quaternion = (1, 0, 0, 0)
     new.hide_viewport = new.hide_render = False
     old.hide_render = True   # caché au rendu seulement : il reste évalué (trajet suivi)
+# "hide_gear" : pièces du matériel de l'animation masquées (["Station"])
+for suffix in fix.get("hide_gear", []):
+    for o in bpy.data.collections["Gym · " + action.name].all_objects:
+        if o.name.endswith("· " + suffix):
+            o.hide_render = o.hide_viewport = True
 def action_fcurves(act):
     """Courbes d'une action (format Blender 4.4+ en calques, ou ancien format)."""
     if getattr(act, "layers", None):

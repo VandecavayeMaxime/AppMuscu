@@ -2262,6 +2262,21 @@ def hang_pull(hp, action, rig, skel):
                     basis[bn] = pb.matrix_basis.copy()
                 print("TRACTION jambes", s_, "genou", tuple(round(x, 3) for x in skel.matrix_world @ skel.pose.bones[f"{n_}LowerLeg"].head),
                       "cheville", tuple(round(x, 3) for x in skel.matrix_world @ skel.pose.bones[f"{n_}Foot"].head))
+    # hp["hang"] = {"thigh", "shin", "foot"} (°) : jambes relâchées en suspension, genoux
+    # à peine pliés, pointes de pied vers le bas
+    hg = hp.get("hang")
+    if hg is not None:
+        mw_ = rig.matrix_world
+        for s_, n_ in (("L", "Left"), ("R", "Right")):
+            rig.pose.bones[f"thigh_parent.{s_}"]["IK_FK"] = 1.0
+            for bn, joint, deg in ((f"thigh_fk.{s_}", "UpperLeg", hg.get("thigh", -4)), (f"shin_fk.{s_}", "LowerLeg", hg.get("shin", 14)),
+                                   (f"foot_fk.{s_}", "Foot", hg.get("foot", 32))):
+                pb = rig.pose.bones[bn]
+                h = skel.matrix_world @ skel.pose.bones[n_ + joint].head
+                pb.matrix = mw_.inverted() @ (Matrix.Translation(h) @ Matrix.Rotation(math.radians(deg), 4, "X")
+                                              @ Matrix.Translation(-h) @ mw_ @ pb.matrix)
+                bpy.context.view_layer.update()
+                basis[bn] = pb.matrix_basis.copy()
     sk = skel.matrix_world
     s0 = {"L": sk @ skel.pose.bones["LeftUpperArm"].head, "R": sk @ skel.pose.bones["RightUpperArm"].head}
     w, bz = hp.get("width", 0.55), hp.get("bar_z", 2.35)

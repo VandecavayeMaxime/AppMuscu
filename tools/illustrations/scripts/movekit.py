@@ -93,7 +93,7 @@ class Kit:
         gear = bpy.data.collections.get("Gym · " + action.name)
         if gear:
             gear.hide_render = True
-            for ob in gear.all_objects:
+            for ob in filter(None, gear.all_objects):
                 ob.hide_render = ob.hide_viewport = True
         # repères de la pose de départ
         self.rest = {b.name: self.at(b.name) for b in skel.pose.bones}

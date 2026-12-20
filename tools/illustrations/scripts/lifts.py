@@ -727,15 +727,23 @@ def seated_leg_curl(o, action, rig, skel):
     k.rod("lc_thigh_pad", [(-0.27, ty, tz), (0.27, ty, tz)], 0.05, PAD, True)
     levers = {}
     for s, _, sx in SIDES:
-        k.beam(f"lc_side_{s}", (sx * 0.3, ty, tz), (sx * 0.3, ty, 0.4), 0.04, STEEL)
+        # montant du cale-cuisses, puis longeron vers l'arrière : la traverse passe sous
+        # l'assise, pas dans les mollets quand les jambes sont pliées
+        k.beam(f"lc_side_{s}", (sx * 0.3, ty, tz), (sx * 0.3, ty, 0.43), 0.04, STEEL)
+        k.beam(f"lc_rail_{s}", (sx * 0.3, ty, 0.45), (sx * 0.3, 0.12, 0.45), 0.04, STEEL)
         levers[s] = k.beam(f"lc_lever_{s}", (0, 0, 0), (o.get("shin", 0.4), 0, 0), 0.04, STEEL)
         # poignées de chaque côté de l'assise
         k.rod(f"lc_grip_{s}", [(sx * hx, hy - 0.08, hz), (sx * hx, hy + 0.08, hz)], 0.015, RUBBER, True)
         k.beam(f"lc_grip_arm_{s}", (sx * hx, hy + 0.06, hz), (sx * 0.15, hy + 0.06, 0.5), 0.03, STEEL)
-    k.rod("lc_side_low", [(-0.3, ty, 0.42), (0.3, ty, 0.42)], 0.02)
+    k.rod("lc_side_low", [(-0.3, 0.1, 0.45), (0.3, 0.1, 0.45)], 0.02)
     for ob in action_gear(action, "Station"):
         machine._keep_box(ob, V(-0.28, -9, -9), V(0.28, 9, 9))
         drop_above(ob, 0.55, 0.2)            # poignées d'origine : elles entraient dans les cuisses
+    # bras fixe du bâti jusqu'à l'axe des leviers, à hauteur du genou
+    knee = k.at("LeftLowerLeg")
+    for s, _, sx in SIDES:
+        k.beam(f"lc_arm_{s}", (sx * 0.31, ty, knee.z), (sx * 0.31, knee.y, knee.z), 0.035, STEEL)
+        k.rod(f"lc_axis_{s}", [(sx * 0.295, knee.y, knee.z), (sx * 0.385, knee.y, knee.z)], 0.028, RUBBER)
     a0, a1 = o.get("flex", [0, 100])
 
     def pose(p, f):
@@ -746,7 +754,7 @@ def seated_leg_curl(o, action, rig, skel):
         K, F = V(0, K.y, K.z), V(0, F.y, F.z)
         d = (F - K).normalized()
         c = K + d * ((F - K).length - 0.05) + V(0, -d.z, d.y) * o.get("roll", 0.1)
-        k.bend(roller, [c - X * 0.24, c + X * 0.24])
+        k.bend(roller, [c - X * 0.32, c + X * 0.32])
         for s, _, sx in SIDES:
-            k.between(levers[s], K + X * sx * 0.27, c + X * sx * 0.27)
+            k.between(levers[s], K + X * sx * 0.35, c + X * sx * 0.35)
     return k.run(pose)

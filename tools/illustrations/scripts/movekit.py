@@ -135,6 +135,10 @@ class Kit:
         """Milieu des os gauche et droit, dans la pose de départ."""
         return (self.rest["Left" + bone] + self.rest["Right" + bone]) / 2
 
+    def mid_now(self, bone):
+        """Milieu des os gauche et droit, dans la pose actuelle."""
+        return (self.at("Left" + bone) + self.at("Right" + bone)) / 2
+
     def skin(self, without=()):
         self.update()
         return Skin(self.body_mesh, without)

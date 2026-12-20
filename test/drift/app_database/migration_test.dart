@@ -29,6 +29,7 @@ import 'generated/schema_v22.dart' as v22;
 import 'generated/schema_v23.dart' as v23;
 import 'generated/schema_v24.dart' as v24;
 import 'generated/schema_v25.dart' as v25;
+import 'generated/schema_v26.dart' as v26;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -1039,6 +1040,89 @@ void main() {
         expect(pike.muscleWeights, contains('abs:100'));
         expect(pike.muscleWeights, contains('obliques:50'));
         expect(pike.muscleWeights, isNot(contains('chest')));
+      },
+    );
+  });
+
+  test('v25 → v26 : muscles de six fiches complétés (D78)', () async {
+    const frontSquatId = '6af7e57a-e809-49a2-96f4-5a7d89993955';
+    const reverseGripId = '5e60f560-44f2-4f4f-944d-815d61ed3089';
+    const twistId = '240276c4-0816-4eeb-816a-d9eb6232c3ed';
+    const customId = 'my-squat';
+    v25.ExercisesData exercise(
+      String id,
+      String name,
+      String bodyPart,
+      String secondaryMuscles,
+      String muscleWeights, {
+      int isCustom = 0,
+    }) => v25.ExercisesData(
+      id: id,
+      createdAt: 0,
+      updatedAt: 0,
+      name: name,
+      nameNormalized: name.toLowerCase(),
+      equipment: 'barbell',
+      bodyPart: bodyPart,
+      trackingType: 'weightReps',
+      weightUnit: 'kg',
+      secondaryMuscles: secondaryMuscles,
+      muscleWeights: muscleWeights,
+      isCustom: isCustom,
+      isUnilateral: 0,
+    );
+    await verifier.testWithDataIntegrity(
+      oldVersion: 25,
+      newVersion: 26,
+      createOld: v25.DatabaseAtV25.new,
+      createNew: v26.DatabaseAtV26.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.exercises, [
+          exercise(
+            frontSquatId,
+            'Front Squat',
+            'glutes',
+            'lowerBack,hamstrings',
+            'glutes:100,lowerBack:50,hamstrings:50',
+          ),
+          exercise(
+            reverseGripId,
+            'Reverse Grip Lat Pulldown',
+            'biceps',
+            'shoulders,trapeziusUpper',
+            'biceps:100,shoulders:50,trapeziusUpper:50',
+          ),
+          exercise(
+            twistId,
+            'Russian Twist',
+            'obliques',
+            'quads',
+            'obliques:100,quads:50',
+          ),
+          // Un exercice perso n'est jamais modifié.
+          exercise(
+            customId,
+            'Mon squat',
+            'glutes',
+            'hamstrings',
+            'glutes:100,hamstrings:50',
+            isCustom: 1,
+          ),
+        ]);
+      },
+      validateItems: (newDb) async {
+        final rows = {
+          for (final row in await newDb.select(newDb.exercises).get())
+            row.id: row,
+        };
+        expect(rows[frontSquatId]!.bodyPart, 'glutes');
+        expect(rows[frontSquatId]!.muscleWeights, contains('quads:50'));
+        expect(rows[reverseGripId]!.bodyPart, 'lats');
+        expect(rows[reverseGripId]!.muscleWeights, contains('lats:100'));
+        expect(rows[reverseGripId]!.muscleWeights, contains('biceps:50'));
+        expect(rows[twistId]!.muscleWeights, contains('abs:50'));
+        expect(rows[customId]!.muscleWeights, 'glutes:100,hamstrings:50');
       },
     );
   });

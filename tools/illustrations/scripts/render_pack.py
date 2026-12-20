@@ -92,12 +92,17 @@ def action_fcurves(act):
 FINGERS = ("f_index", "f_middle", "f_ring", "f_pinky", "thumb", "palm")
 _mid = (action.frame_range[0] + action.frame_range[1]) / 2
 # "fingers_from" : pose des doigts reprise d'une autre animation (poing mieux formé)
-_src = bpy.data.actions[fix["fingers_from"]] if fix.get("fingers_from") else None
-_src_fc = {(f.data_path, f.array_index): f for f in action_fcurves(_src)} if _src else {}
-_src_mid = (_src.frame_range[0] + _src.frame_range[1]) / 2 if _src else 0
+#   (une seule main : "fingers_from_L" / "fingers_from_R")
+def _finger_source(key):
+    act = bpy.data.actions[fix[key]] if fix.get(key) else None
+    if not act:
+        return {}, 0
+    return {(f.data_path, f.array_index): f for f in action_fcurves(act)}, (act.frame_range[0] + act.frame_range[1]) / 2
+_srcs = {s: _finger_source(f"fingers_from_{s}" if fix.get(f"fingers_from_{s}") else "fingers_from") for s in "LR"}
 for fc in action_fcurves(action):
     bone = fc.data_path.split('"')[1] if fc.data_path.startswith("pose.bones[") else ""
     if bone.startswith(FINGERS):
+        _src_fc, _src_mid = _srcs["R" if ".R" in bone else "L"]
         other = _src_fc.get((fc.data_path, fc.array_index))
         v = other.evaluate(_src_mid) if other else fc.evaluate(_mid)
         for kp in fc.keyframe_points:

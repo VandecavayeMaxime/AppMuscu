@@ -173,6 +173,7 @@ void main() {
         'Plate Pullover',
         'Pull-Up',
         'Reverse Grip Bent Over Row',
+        'Reverse Grip Lat Pulldown',
         'Ring Muscle-Up',
         'Ring Row',
         'Rings Inverted Row',

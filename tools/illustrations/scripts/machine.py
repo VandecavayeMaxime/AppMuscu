@@ -4091,6 +4091,7 @@ def glute_bridge(gb, action, rig, skel):
     bsdf_b.inputs["Roughness"].default_value = 0.6
     me_b.materials.append(mat_b)
     sc.collection.objects.link(band_ob)
+    band_ob.hide_render = band_ob.hide_viewport = not gb.get("band", True)   # "band": false : sans élastique
 
     def aim(bn, joint, tip, want):
         h, t_ = J(joint), J(tip)

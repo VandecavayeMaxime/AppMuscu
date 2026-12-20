@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   /// 2. `dart run build_runner build` puis `dart run drift_dev make-migrations` ;
   /// 3. écrire l'étape `fromXToY` ci-dessous et compléter test/drift/.
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -408,6 +408,11 @@ class AppDatabase extends _$AppDatabase {
       // v25 : fiche Ball Pike corrigée (D78), même principe.
       from24To25: (m, schema) async {
         await _refreshBuiltIns(builtInExercisesFixedInV25);
+      },
+      // v26 : six fiches complétées (D78) — quadriceps des squats et fentes,
+      // abdos des rotations, dorsaux du tirage prise inversée.
+      from25To26: (m, schema) async {
+        await _refreshBuiltIns(builtInExercisesFixedInV26);
       },
     ),
     // À chaque ouverture : SQLite n'applique les clés étrangères que si on le demande.

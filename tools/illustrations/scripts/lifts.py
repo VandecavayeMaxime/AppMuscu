@@ -385,10 +385,13 @@ def goblet(o, action, rig, skel):
 # --- debout, bras libres ------------------------------------------------------
 @lift
 def arm_curl(o, action, rig, skel):
-    """Curl : coudes fixes, seul l'avant-bras tourne. grip : "neutral" (marteau) ou
-    "ez" (barre coudée, demi-supination)."""
-    k = Lift(o, action, rig, skel)
-    ez = o.get("grip") == "ez"
+    """Curl : coudes fixes, seul l'avant-bras tourne. grip : "neutral" (marteau),
+    "ez" (barre coudée, demi-supination), "sup" ou "pron" (avec haltères, ou barre
+    droite si "bar"). seat : garde le siège de l'animation reprise."""
+    k = Lift(o, action, rig, skel, keep=("Station",) if o.get("seat") else ())
+    grip = o.get("grip")
+    ez = grip == "ez"
+    bar0 = k.gear("Barbell_Bench_Press · Barbell", "curl_bar") if o.get("bar") else None
     tilt = math.radians(o.get("tilt", 22))
     if ez:
         bar = k.rod("ez_bar", radius=0.013, frame=True)
@@ -400,7 +403,7 @@ def arm_curl(o, action, rig, skel):
             z = o.get("plate", 0.6)
             pl.data.transform(Matrix.Diagonal((1, z, z, 1)) @ Matrix.Translation(-c))
             plates.append((side, pl))
-    else:
+    elif not bar0:
         k.dumbbells(o.get("scale", 1.0))
     a0, a1 = o.get("from", 12), o.get("to", 132)
 
@@ -413,7 +416,15 @@ def arm_curl(o, action, rig, skel):
             if ez:
                 k.limb(s, u, F + X * sx * o.get("fore_out", -0.12), X * -sx * math.cos(tilt) + T * math.sin(tilt))
             else:
-                k.limb(s, u, F + X * sx * o.get("fore_out", 0.05), T)
+                # "sup" : paumes vers le haut ; "pron" : paumes vers le bas
+                # ; "turn" : neutre en bas, paumes vers le haut en montant
+                A = {"sup": -X * sx, "pron": X * sx, "turn": mix(T, -X * sx, min(p * 1.6, 1) ** 2 * (3 - 2 * min(p * 1.6, 1)))}.get(grip, T)
+                k.limb(s, u, F + X * sx * o.get("fore_out", 0.05), A)
+        if bar0:
+            c = (k.fist("L") + k.fist("R")) / 2
+            k.put(bar0, c, X, up=F)
+            k.update()
+            return
         if not ez:
             k.carry()
             return

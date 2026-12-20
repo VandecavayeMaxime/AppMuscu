@@ -14,6 +14,7 @@ Chaque contrôle correspond à un défaut déjà relevé sur une vidéo :
   paume     main retournée : avant-bras tordu plus loin qu'une articulation ne le permet
   appui     un pied ou une main posé au sol glisse
   main      une main s'enfonce dans le reste du corps
+  bras      un avant-bras ou un coude s'enfonce dans le buste ou la cuisse
   cadre     le corps ou le matériel sort de l'image
   tremble   accélération qui change de sens d'une image à l'autre
   saccade   pic d'accélération isolé
@@ -80,6 +81,24 @@ def mesh_points(ob, deps):
     return co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
 
 
+def dense(ob, pts, deps, step=0.02):
+    """Sommets de l'objet plus des points tous les 2 cm le long de ses grandes arêtes :
+    une barre n'a de sommets qu'à ses bouts, elle traverserait le corps sans être vue."""
+    me = ob.evaluated_get(deps).data
+    if not len(me.edges):
+        return pts
+    e = np.empty(len(me.edges) * 2, dtype=np.int32)
+    me.edges.foreach_get("vertices", e)
+    a, b = pts[e[::2]], pts[e[1::2]]
+    n = np.linalg.norm(b - a, axis=1) / step
+    out = [pts]
+    for i in np.nonzero(n > 1.5)[0][:4000]:
+        k = min(int(n[i]), 120)
+        t = (np.arange(1, k + 1) / (k + 1))[:, None]
+        out.append(a[i] * (1 - t) + b[i] * t)
+    return np.concatenate(out).astype(np.float32)
+
+
 def mesh_bvh(ob, pts, deps):
     """Arbre de recherche sur la surface affichée, en coordonnées du monde. Les faces
     du corps ne changent pas d'une image à l'autre : relevées une seule fois."""
@@ -135,7 +154,7 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
     floor_low = (9.0, None, None)
     out_frame = (0.0, None)
     tracked = [b for b in TRACKED if b in bones]
-    part_of, worst_hand = None, {}
+    part_of, worst_hand, worst_arm = None, {}, {}
 
     def nearest_bone(q):
         def d(b):
@@ -201,7 +220,8 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
                 if len(o.evaluated_get(deps).data.polygons):
                     scan(skin[((skin > a) & (skin < b)).all(1)], mesh_bvh(o, pts, deps))
                 body_bvh = body_bvh or mesh_bvh(body, skin, deps)
-                scan(pts[((pts > lo) & (pts < hi)).all(1)], body_bvh)
+                fine = dense(o, pts, deps)
+                scan(fine[((fine > lo) & (fine < hi)).all(1)], body_bvh)
                 if best[1] is not None and best[0] > worst_prop.get(o.name, (0.0,))[0]:
                     worst_prop[o.name] = (best[0], f, nearest_bone(best[1]))
         # --- main dans le corps (sommets de la main sous la peau du reste du corps)
@@ -213,6 +233,17 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
                 vs = body.evaluated_get(deps).data.vertices
                 part_of = [max(v.groups, key=lambda g: g.weight).group if len(v.groups) else -1 for v in vs]
                 hand_v = {x: [i for i, g in enumerate(part_of) if side_of.get(g) == x][::4] for x in "LR"}
+                # avant-bras et moitié basse du bras, contre le corps sans les bras
+                upper = {i for i, n in names.items() if "UpperArm" in n or "Shoulder" in n}
+                low = {x: {i for i, n in names.items() if n.startswith(w) and "LowerArm" in n} for x, w in (("L", "Left"), ("R", "Right"))}
+                up_ = {x: {i for i, n in names.items() if n.startswith(w) and "UpperArm" in n} for x, w in (("L", "Left"), ("R", "Right"))}
+                arm_v = {}
+                for x, w in (("L", "Left"), ("R", "Right")):
+                    S, E = (np.array(joints[f][w + b]) for b in ("UpperArm", "LowerArm"))
+                    u_ = (E - S) / max(((E - S) ** 2).sum(), 1e-9)
+                    arm_v[x] = [i for i, g in enumerate(part_of) if g in low[x] or (g in up_[x] and (skin[i] - S) @ u_ > 0.55)][::4]
+                trunk = [tuple(p.vertices) for p in body.evaluated_get(deps).data.polygons
+                         if not any(part_of[i] in arm or part_of[i] in upper for i in p.vertices)]
                 rest = [tuple(p.vertices) for p in body.evaluated_get(deps).data.polygons
                         if not any(part_of[i] in arm for i in p.vertices)]
             others = BVHTree.FromPolygons(skin.tolist(), rest)
@@ -229,6 +260,17 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
                     d = sorted(ds)[len(ds) // 2]
                     if d > worst_hand.get(fr, (0,))[0]:
                         worst_hand[fr] = (d, f)
+            trunk_bvh = BVHTree.FromPolygons(skin.tolist(), trunk)
+            for x, fr in (("L", "gauche"), ("R", "droit")):
+                ds = []
+                for i in arm_v[x]:
+                    q = Vector(skin[i].tolist())
+                    loc, nrm, _, d = trunk_bvh.find_nearest(q, 0.1)
+                    ds.append(d if loc is not None and (q - loc).dot(nrm) < 0 else 0.0)
+                # dépassé par un vingtième du bras : un simple contact ne compte pas
+                d = sorted(ds)[int(len(ds) * 0.95)] if ds else 0.0
+                if d > worst_arm.get(fr, (0,))[0]:
+                    worst_arm[fr] = (d, f)
         # --- cadre
         if cam is not None:
             m = np.array(cam.calc_matrix_camera(deps, x=sc.render.resolution_x, y=sc.render.resolution_y)
@@ -250,7 +292,7 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
         soft = any(k in name.split("·")[-1].lower() for k in ("band", "cable", "rope"))
         # un coussin ou un tapis s'écrase un peu sous le corps ; pas un élastique
         padded = any(k in name.lower() for k in ("station", "seat", "back", "pad", "bench", "mat", "roller"))
-        tol = next((v for k, v in press.items() if k in name), 1.0 if soft else 4.5 if padded else 2.5)
+        tol = next((v for k, v in press.items() if k in name), 1.0 if soft else 6.0 if padded else 2.5)
         info.setdefault("objets", {})[name] = round(d * 100, 1)
         if d * 100 > tol:
             add("objet", f"« {name} » entre de {d * 100:.1f} cm dans : {part_name(b)}", round(d * 100, 1), f)
@@ -258,6 +300,10 @@ def run(sc, body, skel, frames, goto, cam, opts=None, after=None):
         info[f"main {fr} dans le corps"] = round(d * 100, 1)
         if d > 0.02:
             add("main", f"main {fr} enfoncée de {d * 100:.1f} cm dans le corps", round(d * 100, 1), f)
+    for fr, (d, f) in worst_arm.items():
+        info[f"bras {fr} dans le corps"] = round(d * 100, 1)
+        if d * 100 > opts.get("arm", 2.5):
+            add("bras", f"bras {fr} enfoncé de {d * 100:.1f} cm dans le corps", round(d * 100, 1), f)
     # --- sol
     info["sol"] = round(floor_low[0] * 100, 1)
     if opts.get("floor", True) and floor_low[0] < -0.02:

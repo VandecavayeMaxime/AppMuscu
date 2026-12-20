@@ -179,6 +179,7 @@ def arms(o, action, rig, skel):
 
 
 # mouvements avec charge (lifts.py), utilisables de la même façon
+import classics  # noqa: E402,F401  (s'ajoute à lifts.LIFTS)
 import lifts  # noqa: E402
 
 MOVES.update(lifts.LIFTS)

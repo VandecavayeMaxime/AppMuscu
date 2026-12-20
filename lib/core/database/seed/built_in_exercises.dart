@@ -1715,7 +1715,7 @@ const _builtIns = <_BuiltIn>[
   (
     id: '798791fe-ec47-43d3-a641-491989a676be',
     name: 'Bicycle Crunch',
-    secondaryMuscles: [BodyPart.quads],
+    secondaryMuscles: [BodyPart.abs, BodyPart.quads],
     equipment: Equipment.bodyweight,
     bodyPart: BodyPart.obliques,
     trackingType: TrackingType.reps,
@@ -3133,7 +3133,7 @@ const _builtIns = <_BuiltIn>[
   (
     id: '7242b72f-4541-4d92-b394-e72c2155c770',
     name: 'Dumbbell Split Squat',
-    secondaryMuscles: [BodyPart.hamstrings],
+    secondaryMuscles: [BodyPart.quads, BodyPart.hamstrings],
     equipment: Equipment.dumbbell,
     bodyPart: BodyPart.glutes,
     trackingType: TrackingType.weightReps,
@@ -3430,7 +3430,7 @@ const _builtIns = <_BuiltIn>[
   (
     id: '6af7e57a-e809-49a2-96f4-5a7d89993955',
     name: 'Front Squat',
-    secondaryMuscles: [BodyPart.lowerBack, BodyPart.hamstrings],
+    secondaryMuscles: [BodyPart.quads, BodyPart.lowerBack, BodyPart.hamstrings],
     equipment: Equipment.barbell,
     bodyPart: BodyPart.glutes,
     trackingType: TrackingType.weightReps,
@@ -5184,9 +5184,13 @@ const _builtIns = <_BuiltIn>[
   (
     id: '5e60f560-44f2-4f4f-944d-815d61ed3089',
     name: 'Reverse Grip Lat Pulldown',
-    secondaryMuscles: [BodyPart.shoulders, BodyPart.trapeziusUpper],
+    secondaryMuscles: [
+      BodyPart.biceps,
+      BodyPart.shoulders,
+      BodyPart.trapeziusUpper,
+    ],
     equipment: Equipment.cable,
-    bodyPart: BodyPart.biceps,
+    bodyPart: BodyPart.lats,
     trackingType: TrackingType.weightReps,
     instructions:
         '1. Assis face à la poulie haute, prise en supination, mains rapprochées.\n'
@@ -5196,7 +5200,7 @@ const _builtIns = <_BuiltIn>[
   (
     id: 'eaec95e4-9cca-4069-b72f-90f9484d17eb',
     name: 'Reverse Lunge',
-    secondaryMuscles: [BodyPart.hamstrings],
+    secondaryMuscles: [BodyPart.quads, BodyPart.hamstrings],
     equipment: Equipment.dumbbell,
     bodyPart: BodyPart.glutes,
     trackingType: TrackingType.weightReps,
@@ -5445,7 +5449,7 @@ const _builtIns = <_BuiltIn>[
   (
     id: '240276c4-0816-4eeb-816a-d9eb6232c3ed',
     name: 'Russian Twist',
-    secondaryMuscles: [BodyPart.quads],
+    secondaryMuscles: [BodyPart.abs, BodyPart.quads],
     equipment: Equipment.bodyweight,
     bodyPart: BodyPart.obliques,
     trackingType: TrackingType.reps,
@@ -7002,6 +7006,19 @@ const builtInExercisesFixedInV24 = <String>{
 /// épaules, obliques et quadriceps en secondaires (plus les pectoraux).
 const builtInExercisesFixedInV25 = <String>{
   '77ada746-1af8-444d-9cf6-4a7d566740ff', // Ball Pike
+};
+
+/// Fiches corrigées (migration v25 → v26, D78) : muscles manquants, vus en
+/// coloriant les vidéos 3D. Quadriceps ajoutés aux squats et fentes, abdos aux
+/// rotations ; tirage prise inversée : grand dorsal en principal, biceps en
+/// secondaire.
+const builtInExercisesFixedInV26 = <String>{
+  '6af7e57a-e809-49a2-96f4-5a7d89993955', // Front Squat
+  '7242b72f-4541-4d92-b394-e72c2155c770', // Dumbbell Split Squat
+  'eaec95e4-9cca-4069-b72f-90f9484d17eb', // Reverse Lunge
+  '5e60f560-44f2-4f4f-944d-815d61ed3089', // Reverse Grip Lat Pulldown
+  '240276c4-0816-4eeb-816a-d9eb6232c3ed', // Russian Twist
+  '798791fe-ec47-43d3-a641-491989a676be', // Bicycle Crunch
 };
 
 /// Nouveaux exercices intégrés (migration v12 → v13, D30) : bibliothèque

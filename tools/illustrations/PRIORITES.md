@@ -29,49 +29,49 @@ des statistiques d'utilisation). Cocher `[x]` une fois la vidéo validée et dan
 
 ## Priorité 2 : très courants
 
-- [ ] Close-Grip Bench Press ← Bench Press (Barbell)
-- [ ] Decline Bench Press ← Bench Press (Barbell)
-- [ ] Smith Machine Bench Press ← Bench Press (Barbell)
-- [ ] Chest Fly (Dumbbell) ← Bench Press (Dumbbell)
-- [ ] Cable Curl ← Bicep Curl (Barbell)
-- [ ] Machine Preacher Curl ← Preacher Curl (Barbell)
-- [ ] Concentration Curl
-- [ ] Single Arm Tricep Pushdown ← Tricep Pushdown (Cable)
-- [ ] Straight-Arm Pulldown ← Tricep Pushdown (Cable)
-- [ ] Reverse Grip Lat Pulldown ← Lat Pulldown (Cable)
-- [ ] Chest-Supported Dumbbell Row
-- [ ] Rear Delt Fly (Dumbbell)
-- [ ] Front Squat ← Squat (Barbell)
-- [ ] Sumo Deadlift ← Deadlift (Barbell)
-- [ ] Stiff-Leg Deadlift ← Romanian Deadlift
-- [ ] Hip Abduction (Machine)
-- [ ] Hip Adductor (Machine) ← Hip Abduction (Machine)
-- [ ] Cable Glute Kickback
-- [ ] Walking Lunge ← Lunge
-- [ ] Russian Twist
+- [x] Close-Grip Bench Press ← Bench Press (Barbell)
+- [x] Decline Bench Press ← Bench Press (Barbell)
+- [x] Smith Machine Bench Press ← Bench Press (Barbell)
+- [x] Chest Fly (Dumbbell) ← Bench Press (Dumbbell)
+- [x] Cable Curl ← Bicep Curl (Barbell)
+- [x] Machine Preacher Curl ← Preacher Curl (Barbell)
+- [x] Concentration Curl
+- [x] Single Arm Tricep Pushdown ← Tricep Pushdown (Cable)
+- [x] Straight-Arm Pulldown ← Tricep Pushdown (Cable)
+- [x] Reverse Grip Lat Pulldown ← Lat Pulldown (Cable)
+- [x] Chest-Supported Dumbbell Row
+- [x] Rear Delt Fly (Dumbbell)
+- [x] Front Squat ← Squat (Barbell)
+- [x] Sumo Deadlift ← Deadlift (Barbell)
+- [x] Stiff-Leg Deadlift ← Romanian Deadlift
+- [x] Hip Abduction (Machine)
+- [x] Hip Adductor (Machine) ← Hip Abduction (Machine)
+- [x] Cable Glute Kickback
+- [x] Walking Lunge ← Lunge
+- [x] Russian Twist
 
 ## Priorité 3 : pour compléter
 
-- [ ] Smith Machine Shoulder Press ← Overhead Press (Barbell)
-- [ ] Smith Machine Hip Thrust ← Hip Thrust (Barbell)
-- [ ] Dumbbell Split Squat ← Bulgarian Split Squat
-- [ ] Sumo Squat ← Goblet Squat
-- [ ] Reverse Lunge ← Lunge
-- [ ] Step-Up (Dumbbell)
-- [ ] Glute Bridge ← Banded Glute Bridge
-- [ ] Barbell Calf Raise ← Standing Calf Raise
-- [ ] Shrug (Barbell) ← Shrug (Dumbbell)
-- [ ] Upright Row (Barbell)
-- [ ] Seated Dumbbell Curl ← Incline Dumbbell Curl
-- [ ] Reverse Curl (Barbell) ← Bicep Curl (Barbell)
-- [ ] Wrist Curl (Dumbbell)
-- [ ] Tricep Kickback
-- [ ] Neutral Grip Pull Ups ← Pull-Up
-- [ ] Dumbbell Pullover
-- [ ] Good Morning (Barbell) ← Banded Good Morning
-- [ ] Kettlebell Swing
-- [ ] Side Plank ← Plank
-- [ ] Bicycle Crunch ← Crunch
+- [x] Smith Machine Shoulder Press ← Overhead Press (Barbell)
+- [x] Smith Machine Hip Thrust ← Hip Thrust (Barbell)
+- [x] Dumbbell Split Squat ← Bulgarian Split Squat
+- [x] Sumo Squat ← Goblet Squat
+- [x] Reverse Lunge ← Lunge
+- [x] Step-Up (Dumbbell)
+- [x] Glute Bridge ← Banded Glute Bridge
+- [x] Barbell Calf Raise ← Standing Calf Raise
+- [x] Shrug (Barbell) ← Shrug (Dumbbell)
+- [x] Upright Row (Barbell)
+- [x] Seated Dumbbell Curl ← Incline Dumbbell Curl
+- [x] Reverse Curl (Barbell) ← Bicep Curl (Barbell)
+- [x] Wrist Curl (Dumbbell)
+- [x] Tricep Kickback
+- [x] Neutral Grip Pull Ups ← Pull-Up
+- [x] Dumbbell Pullover
+- [x] Good Morning (Barbell) ← Banded Good Morning
+- [x] Kettlebell Swing
+- [x] Side Plank ← Plank
+- [x] Bicycle Crunch ← Crunch
 
 ## Ensuite
 
